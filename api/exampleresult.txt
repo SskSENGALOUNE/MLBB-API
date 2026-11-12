@@ -1,0 +1,2148 @@
+{
+    "code": 0,
+    "message": "success",
+    "dataid": 3409,
+    "data": {
+        "battleid": "249131774482918316",
+        "start_time": "2025-06-17 00:47:43",
+        "win_camp": 1,
+        "roomname": "test",
+        "state": "end",
+        "state_left_time": 0,
+        "game_time": 946,
+        "dataid": 3409,
+        "tortoise_left_time": 0,
+        "lord_left_time": 0,
+        "kill_lord_money_advantage": 0,
+        "paused": false,
+        "camp_list": [
+            {
+                "campid": 1,
+                "team_name": "",
+                "team_simple_name": "",
+                "team_id": 0,
+                "score": 32,
+                "kill_lord": 0,
+                "kill_tower": 8,
+                "total_money": 45100,
+                "player_list": [
+                    {
+                        "roleid": 219127224,
+                        "zoneid": 2252,
+                        "name": "formoon",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 1,
+                        "pos": 1,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 61,
+                        "skillid": 20030,
+                        "gold": 12947,
+                        "exp": 16673,
+                        "level": 15,
+                        "total_hurt": 38157,
+                        "total_damage": 79391,
+                        "total_heal": 34956,
+                        "total_damage_tower": 17901,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 14,
+                        "skill_left_time": 0,
+                        "rune_id": 20006,
+                        "kill_num": 18,
+                        "dead_num": 2,
+                        "assist_num": 0,
+                        "rune_map": {
+                            "1": 811,
+                            "2": 621,
+                            "3": 131
+                        },
+                        "equip_list": [
+                            2108,
+                            3101,
+                            3111,
+                            3102,
+                            3108
+                        ],
+                        "map_pos": {
+                            "x": 31.203125,
+                            "y": -2.0063477
+                        },
+                        "xpm": 1289,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 4756,
+                            "2": 468,
+                            "4": 1115,
+                            "6": 3460
+                        },
+                        "ban_order": 1,
+                        "pick_order": 7,
+                        "control_time_ms": 0,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 1,
+                        "zoneid": 0,
+                        "name": "Rehanvikneswaran",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 1,
+                        "pos": 2,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 3,
+                        "skillid": 20060,
+                        "gold": 8676,
+                        "exp": 14577,
+                        "level": 14,
+                        "total_hurt": 57407,
+                        "total_damage": 45528,
+                        "total_heal": 4322,
+                        "total_damage_tower": 320,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 20001,
+                        "kill_num": 6,
+                        "dead_num": 6,
+                        "assist_num": 4,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2303,
+                            3007,
+                            3009,
+                            3008,
+                            1001,
+                            1002
+                        ],
+                        "map_pos": {
+                            "x": -35.75,
+                            "y": 12.449219
+                        },
+                        "xpm": 925,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 3082,
+                            "4": 724,
+                            "6": 1722
+                        },
+                        "ban_order": 3,
+                        "pick_order": 10,
+                        "control_time_ms": 8400,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 2,
+                        "zoneid": 0,
+                        "name": "syafiisebatik",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 1,
+                        "pos": 3,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 2,
+                        "skillid": 20040,
+                        "gold": 8704,
+                        "exp": 15315,
+                        "level": 14,
+                        "total_hurt": 113655,
+                        "total_damage": 44865,
+                        "total_heal": 14744,
+                        "total_damage_tower": 816,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 21,
+                        "rune_id": 20001,
+                        "kill_num": 4,
+                        "dead_num": 5,
+                        "assist_num": 3,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2301,
+                            3201,
+                            2013,
+                            3208,
+                            1001,
+                            1001
+                        ],
+                        "map_pos": {
+                            "x": -20.050781,
+                            "y": 21.726562
+                        },
+                        "xpm": 972,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 3707,
+                            "4": 739,
+                            "6": 1110
+                        },
+                        "ban_order": 5,
+                        "pick_order": 11,
+                        "control_time_ms": 2590,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 3,
+                        "zoneid": 0,
+                        "name": "Debby",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 1,
+                        "pos": 4,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 22,
+                        "skillid": 20150,
+                        "gold": 6837,
+                        "exp": 11502,
+                        "level": 12,
+                        "total_hurt": 85065,
+                        "total_damage": 28072,
+                        "total_heal": 14126,
+                        "total_damage_tower": 354,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 20001,
+                        "kill_num": 3,
+                        "dead_num": 8,
+                        "assist_num": 4,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2301,
+                            2013,
+                            3004,
+                            1001,
+                            1001,
+                            1001
+                        ],
+                        "map_pos": {
+                            "x": -27.847656,
+                            "y": 16.605469
+                        },
+                        "xpm": 730,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 1942,
+                            "4": 763,
+                            "6": 984
+                        },
+                        "ban_order": 14,
+                        "pick_order": 18,
+                        "control_time_ms": 3432,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 4,
+                        "zoneid": 0,
+                        "name": "kakung",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 1,
+                        "pos": 5,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 13,
+                        "skillid": 20040,
+                        "gold": 8466,
+                        "exp": 14135,
+                        "level": 13,
+                        "total_hurt": 50187,
+                        "total_damage": 36309,
+                        "total_heal": 5873,
+                        "total_damage_tower": 5493,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 20001,
+                        "kill_num": 1,
+                        "dead_num": 5,
+                        "assist_num": 5,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2303,
+                            3004,
+                            3009,
+                            3008,
+                            1001
+                        ],
+                        "map_pos": {
+                            "x": -41.4375,
+                            "y": -7.9228516
+                        },
+                        "xpm": 897,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 3743,
+                            "4": 899,
+                            "6": 676
+                        },
+                        "ban_order": 16,
+                        "pick_order": 19,
+                        "control_time_ms": 14880,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    }
+                ],
+                "ban_hero_list": [
+                    0
+                ],
+                "kill_lord_advantage": null,
+                "enemy_area_get": [
+                    {
+                        "end_time": 120,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 300,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 480,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 720,
+                        "purple_buffer_num": 1,
+                        "orange_buffer_num": 1,
+                        "monster_gold": 231
+                    },
+                    {
+                        "end_time": 946,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    }
+                ],
+                "kill_tortoise": 0
+            },
+            {
+                "campid": 2,
+                "team_name": "",
+                "team_simple_name": "",
+                "team_id": 0,
+                "score": 24,
+                "kill_lord": 0,
+                "kill_tower": 6,
+                "total_money": 44463,
+                "player_list": [
+                    {
+                        "roleid": 17593019,
+                        "zoneid": 2021,
+                        "name": "introvertboii.",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 2,
+                        "pos": 6,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 10,
+                        "heroid": 1,
+                        "skillid": 20030,
+                        "gold": 11232,
+                        "exp": 16673,
+                        "level": 15,
+                        "total_hurt": 53460,
+                        "total_damage": 52029,
+                        "total_heal": 18669,
+                        "total_damage_tower": 1210,
+                        "dead": true,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 20012,
+                        "kill_num": 10,
+                        "dead_num": 7,
+                        "assist_num": 1,
+                        "rune_map": {
+                            "1": 1211,
+                            "2": 1221,
+                            "3": 132
+                        },
+                        "equip_list": [
+                            2305,
+                            3002,
+                            3005,
+                            3003,
+                            2011,
+                            3001
+                        ],
+                        "map_pos": {
+                            "x": -6.4335938,
+                            "y": -11.160156
+                        },
+                        "xpm": 1122,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 4071,
+                            "2": 352,
+                            "4": 471,
+                            "6": 3290
+                        },
+                        "ban_order": 2,
+                        "pick_order": 8,
+                        "control_time_ms": 15600,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 5,
+                        "zoneid": 0,
+                        "name": "Afiq",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 2,
+                        "pos": 7,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 5,
+                        "skillid": 20070,
+                        "gold": 9216,
+                        "exp": 14721,
+                        "level": 14,
+                        "total_hurt": 60645,
+                        "total_damage": 64484,
+                        "total_heal": 17692,
+                        "total_damage_tower": 7332,
+                        "dead": true,
+                        "revive_left_time": 20,
+                        "major_left_time": 1,
+                        "skill_left_time": 0,
+                        "rune_id": 20001,
+                        "kill_num": 5,
+                        "dead_num": 3,
+                        "assist_num": 3,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2304,
+                            3108,
+                            3110,
+                            3111,
+                            1101,
+                            1101
+                        ],
+                        "map_pos": {
+                            "x": -28.914062,
+                            "y": 15.5859375
+                        },
+                        "xpm": 934,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 3524,
+                            "4": 646,
+                            "6": 1998
+                        },
+                        "ban_order": 4,
+                        "pick_order": 9,
+                        "control_time_ms": 57500,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 6,
+                        "zoneid": 0,
+                        "name": "Daydayy",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 2,
+                        "pos": 8,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 15,
+                        "skillid": 20060,
+                        "gold": 8437,
+                        "exp": 13017,
+                        "level": 13,
+                        "total_hurt": 57759,
+                        "total_damage": 39803,
+                        "total_heal": 9378,
+                        "total_damage_tower": 4750,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 70,
+                        "rune_id": 20001,
+                        "kill_num": 4,
+                        "dead_num": 7,
+                        "assist_num": 3,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2304,
+                            3110,
+                            3111,
+                            3108,
+                            2101
+                        ],
+                        "map_pos": {
+                            "x": -33.203125,
+                            "y": -10.740234
+                        },
+                        "xpm": 826,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 2800,
+                            "4": 631,
+                            "6": 1958
+                        },
+                        "ban_order": 6,
+                        "pick_order": 12,
+                        "control_time_ms": 22500,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 7,
+                        "zoneid": 0,
+                        "name": "ABBlueHD",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 2,
+                        "pos": 9,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 18,
+                        "skillid": 20060,
+                        "gold": 8783,
+                        "exp": 13795,
+                        "level": 13,
+                        "total_hurt": 48649,
+                        "total_damage": 37854,
+                        "total_heal": 7960,
+                        "total_damage_tower": 3268,
+                        "dead": true,
+                        "revive_left_time": 12,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 20001,
+                        "kill_num": 4,
+                        "dead_num": 8,
+                        "assist_num": 3,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2305,
+                            3002,
+                            3015,
+                            3003,
+                            1002,
+                            1002
+                        ],
+                        "map_pos": {
+                            "x": -35.40625,
+                            "y": 12.6015625
+                        },
+                        "xpm": 875,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 3207,
+                            "2": 61,
+                            "4": 641,
+                            "6": 1826
+                        },
+                        "ban_order": 13,
+                        "pick_order": 17,
+                        "control_time_ms": 3960,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    },
+                    {
+                        "roleid": 8,
+                        "zoneid": 0,
+                        "name": "dini",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": false,
+                        "campid": 2,
+                        "pos": 10,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 11,
+                        "skillid": 20040,
+                        "gold": 6825,
+                        "exp": 10984,
+                        "level": 12,
+                        "total_hurt": 73114,
+                        "total_damage": 30736,
+                        "total_heal": 6730,
+                        "total_damage_tower": 3480,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 20001,
+                        "kill_num": 1,
+                        "dead_num": 7,
+                        "assist_num": 2,
+                        "rune_map": {
+                            "1": 111
+                        },
+                        "equip_list": [
+                            2302,
+                            3004,
+                            3009,
+                            1001,
+                            1001,
+                            1001
+                        ],
+                        "map_pos": {
+                            "x": 52.117188,
+                            "y": 1
+                        },
+                        "xpm": 697,
+                        "hit_rate": null,
+                        "gold_map": {
+                            "1": 2047,
+                            "4": 480,
+                            "6": 1250
+                        },
+                        "ban_order": 15,
+                        "pick_order": 20,
+                        "control_time_ms": 2800,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    }
+                ],
+                "ban_hero_list": [
+                    10
+                ],
+                "kill_lord_advantage": null,
+                "enemy_area_get": [
+                    {
+                        "end_time": 120,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 300,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 480,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 720,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    },
+                    {
+                        "end_time": 946,
+                        "purple_buffer_num": 0,
+                        "orange_buffer_num": 0,
+                        "monster_gold": 0
+                    }
+                ],
+                "kill_tortoise": 0
+            },
+            {
+                "campid": 5,
+                "team_name": "",
+                "team_simple_name": "",
+                "team_id": 0,
+                "score": 0,
+                "kill_lord": 0,
+                "kill_tower": 0,
+                "total_money": 0,
+                "player_list": [
+                    {
+                        "roleid": 167301085,
+                        "zoneid": 2866,
+                        "name": "TechnoBladeX",
+                        "team_name": "",
+                        "team_simple_name": "",
+                        "team_id": 0,
+                        "judger": true,
+                        "campid": 5,
+                        "pos": 11,
+                        "banning": false,
+                        "picking": false,
+                        "ban_heroid": 0,
+                        "heroid": 0,
+                        "skillid": 0,
+                        "gold": 0,
+                        "exp": 0,
+                        "level": 1,
+                        "total_hurt": 0,
+                        "total_damage": 0,
+                        "total_heal": 0,
+                        "total_damage_tower": 0,
+                        "dead": false,
+                        "revive_left_time": 0,
+                        "major_left_time": 0,
+                        "skill_left_time": 0,
+                        "rune_id": 0,
+                        "kill_num": 0,
+                        "dead_num": 0,
+                        "assist_num": 0,
+                        "rune_map": null,
+                        "equip_list": null,
+                        "map_pos": {
+                            "x": 0,
+                            "y": 0
+                        },
+                        "xpm": 0,
+                        "hit_rate": null,
+                        "gold_map": null,
+                        "ban_order": 0,
+                        "pick_order": 0,
+                        "control_time_ms": 0,
+                        "total_heal_other": 0,
+                        "max_health_point": 0,
+                        "cur_health_point": 0,
+                        "max_mana": 0,
+                        "cur_mana": 0,
+                        "physical_defense": 0,
+                        "magic_defense": 0
+                    }
+                ],
+                "ban_hero_list": null,
+                "kill_lord_advantage": null,
+                "enemy_area_get": null,
+                "kill_tortoise": 0
+            }
+        ],
+        "incre_event_list": [
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 48
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 15,
+                "game_time": 48,
+                "killer_id": 6,
+                "killer_camp": 2,
+                "killer_name": "Daydayy",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby",
+                "assister": [
+                    7
+                ],
+                "extra_param": [
+                    "first_blood"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 76
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 76,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 219127224,
+                "killed_camp": 1,
+                "killed_name": "formoon"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 88
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 22,
+                "game_time": 88,
+                "killer_id": 3,
+                "killer_camp": 1,
+                "killer_name": "Debby",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy",
+                "assister": [
+                    4
+                ]
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 1,
+                "game_time": 120
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 2,
+                "game_time": 120
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 160
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 160,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii."
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 214
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 214,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini",
+                "assister": [
+                    2
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 230
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 230,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "killed_id": 1,
+                "killed_camp": 1,
+                "killed_name": "Rehanvikneswaran"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 259
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 18,
+                "game_time": 259,
+                "killer_id": 7,
+                "killer_camp": 2,
+                "killer_name": "ABBlueHD",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby",
+                "assister": [
+                    6
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 271
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 271,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "killed_id": 2,
+                "killed_camp": 1,
+                "killed_name": "syafiisebatik",
+                "assister": [
+                    8
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 280
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 280,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii."
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 298
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 22,
+                "game_time": 298,
+                "killer_id": 3,
+                "killer_camp": 1,
+                "killer_name": "Debby",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD",
+                "assister": [
+                    4
+                ]
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 1,
+                "game_time": 300
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 2,
+                "game_time": 300
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 320
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 320,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "tower_name": "mid_outer"
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 356
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "game_time": 356,
+                "killer_camp": 1,
+                "tower_name": "up_outer"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 358
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 358,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii."
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 366
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 15,
+                "game_time": 366,
+                "killer_id": 6,
+                "killer_camp": 2,
+                "killer_name": "Daydayy",
+                "killed_id": 4,
+                "killed_camp": 1,
+                "killed_name": "kakung"
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 372
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 372,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "tower_name": "mid_mid"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 393
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 2,
+                "game_time": 393,
+                "killer_id": 2,
+                "killer_camp": 1,
+                "killer_name": "syafiisebatik",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini",
+                "assister": [
+                    1
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 395
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 395,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD",
+                "assister": [
+                    3
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 402
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 402,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "killed_id": 1,
+                "killed_camp": 1,
+                "killed_name": "Rehanvikneswaran"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 403
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 403,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy",
+                "extra_param": [
+                    "double_kill"
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 437
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "game_time": 437,
+                "killer_camp": 1,
+                "tower_name": "up_mid"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 437
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 437,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii."
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 446
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 11,
+                "game_time": 446,
+                "killer_id": 8,
+                "killer_camp": 2,
+                "killer_name": "dini",
+                "killed_id": 2,
+                "killed_camp": 1,
+                "killed_name": "syafiisebatik"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 453
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 453,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini",
+                "assister": [
+                    2
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 461
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 461,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy"
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 469
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 469,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "tower_name": "down_outer"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 471
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 13,
+                "game_time": 471,
+                "killer_id": 4,
+                "killer_camp": 1,
+                "killer_name": "kakung",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 475
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 475,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "killed_id": 5,
+                "killed_camp": 2,
+                "killed_name": "Afiq"
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 1,
+                "game_time": 480
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 2,
+                "game_time": 480
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 499
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 15,
+                "game_time": 499,
+                "killer_id": 6,
+                "killer_camp": 2,
+                "killer_name": "Daydayy",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 501
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 501,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy",
+                "assister": [
+                    3
+                ],
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 562
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 22,
+                "game_time": 562,
+                "killer_id": 3,
+                "killer_camp": 1,
+                "killer_name": "Debby",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD",
+                "assister": [
+                    4
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 567
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 15,
+                "game_time": 567,
+                "killer_id": 6,
+                "killer_camp": 2,
+                "killer_name": "Daydayy",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby",
+                "assister": [
+                    7
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 604
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 604,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini",
+                "assister": [
+                    1,
+                    2
+                ],
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 608
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 608,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 4,
+                "killed_camp": 1,
+                "killed_name": "kakung",
+                "assister": [
+                    6
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 615
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 615,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD",
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 624
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 624,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 1,
+                "killed_camp": 1,
+                "killed_name": "Rehanvikneswaran"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 628
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 628,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy",
+                "assister": [
+                    3
+                ],
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 640
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "game_time": 640,
+                "killer_camp": 1,
+                "tower_name": "down_mid"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 645
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 645,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 669
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 669,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "killed_id": 4,
+                "killed_camp": 1,
+                "killed_name": "kakung",
+                "assister": [
+                    8
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 2,
+                "game_time": 675
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 675,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "tower_name": "down_outer"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 679
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 18,
+                "game_time": 679,
+                "killer_id": 7,
+                "killer_camp": 2,
+                "killer_name": "ABBlueHD",
+                "killed_id": 2,
+                "killed_camp": 1,
+                "killed_name": "syafiisebatik",
+                "assister": [
+                    17593019
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 683
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 683,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 688
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 688,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD",
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 2,
+                "game_time": 705
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 705,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "tower_name": "down_mid"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 711
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 711,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby",
+                "assister": [
+                    6
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 2,
+                "game_time": 713
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 713,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "tower_name": "mid_outer"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 717
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 717,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "killed_id": 5,
+                "killed_camp": 2,
+                "killed_name": "Afiq",
+                "assister": [
+                    4
+                ]
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 1,
+                "game_time": 720
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 2,
+                "game_time": 720
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 725
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 725,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 4,
+                "killed_camp": 1,
+                "killed_name": "kakung",
+                "assister": [
+                    5
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 727
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 727,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 1,
+                "killed_camp": 1,
+                "killed_name": "Rehanvikneswaran",
+                "extra_param": [
+                    "double_kill"
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 2,
+                "game_time": 731
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 2,
+                "game_time": 731,
+                "killer_camp": 2,
+                "tower_name": "mid_mid"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 735
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 735,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii.",
+                "assister": [
+                    1
+                ],
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 745
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 745,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy",
+                "extra_param": [
+                    "double_kill",
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 748
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 748,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini",
+                "extra_param": [
+                    "triple_kill",
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 774
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 774,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "tower_name": "mid_inner"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 781
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 2,
+                "game_time": 781,
+                "killer_id": 2,
+                "killer_camp": 1,
+                "killer_name": "syafiisebatik",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 809
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 3,
+                "game_time": 809,
+                "killer_id": 1,
+                "killer_camp": 1,
+                "killer_name": "Rehanvikneswaran",
+                "killed_id": 8,
+                "killed_camp": 2,
+                "killed_name": "dini",
+                "assister": [
+                    4
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 810
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 810,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 6,
+                "killed_camp": 2,
+                "killed_name": "Daydayy",
+                "assister": [
+                    3
+                ],
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 812
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 812,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 2,
+                "killed_camp": 1,
+                "killed_name": "syafiisebatik"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 824
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 824,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii.",
+                "extra_param": [
+                    "lengendary"
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 824
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 824,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 219127224,
+                "killed_camp": 1,
+                "killed_name": "formoon"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 834
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 834,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby",
+                "assister": [
+                    7
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 1,
+                "game_time": 837
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 1,
+                "game_time": 837,
+                "killer_camp": 1,
+                "tower_name": "up_inner"
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 2,
+                "game_time": 864
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 2,
+                "game_time": 864,
+                "killer_camp": 2,
+                "tower_name": "up_outer"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 871
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 18,
+                "game_time": 871,
+                "killer_id": 7,
+                "killer_camp": 2,
+                "killer_name": "ABBlueHD",
+                "killed_id": 2,
+                "killed_camp": 1,
+                "killed_name": "syafiisebatik",
+                "assister": [
+                    5
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 894
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 18,
+                "game_time": 894,
+                "killer_id": 7,
+                "killer_camp": 2,
+                "killer_name": "ABBlueHD",
+                "killed_id": 3,
+                "killed_camp": 1,
+                "killed_name": "Debby",
+                "assister": [
+                    5
+                ]
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 2,
+                "game_time": 899
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 2,
+                "heroid": 1,
+                "game_time": 899,
+                "killer_id": 17593019,
+                "killer_camp": 2,
+                "killer_name": "introvertboii.",
+                "killed_id": 1,
+                "killed_camp": 1,
+                "killed_name": "Rehanvikneswaran"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 903
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 61,
+                "game_time": 903,
+                "killer_id": 219127224,
+                "killer_camp": 1,
+                "killer_name": "formoon",
+                "killed_id": 17593019,
+                "killed_camp": 2,
+                "killed_name": "introvertboii.",
+                "assister": [
+                    1
+                ]
+            },
+            {
+                "event_type": "camp_kill_tower",
+                "campid": 2,
+                "game_time": 906
+            },
+            {
+                "event_type": "kill_tower",
+                "campid": 2,
+                "heroid": 5,
+                "game_time": 906,
+                "killer_id": 5,
+                "killer_camp": 2,
+                "killer_name": "Afiq",
+                "tower_name": "up_mid"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 918
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 2,
+                "game_time": 918,
+                "killer_id": 2,
+                "killer_camp": 1,
+                "killer_name": "syafiisebatik",
+                "killed_id": 7,
+                "killed_camp": 2,
+                "killed_name": "ABBlueHD"
+            },
+            {
+                "event_type": "camp_kill_hero",
+                "campid": 1,
+                "game_time": 926
+            },
+            {
+                "event_type": "kill_hero",
+                "campid": 1,
+                "heroid": 2,
+                "game_time": 926,
+                "killer_id": 2,
+                "killer_camp": 1,
+                "killer_name": "syafiisebatik",
+                "killed_id": 5,
+                "killed_camp": 2,
+                "killed_name": "Afiq",
+                "extra_param": [
+                    "double_kill"
+                ]
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 1,
+                "game_time": 946
+            },
+            {
+                "event_type": "enemy_area_get_data",
+                "campid": 2,
+                "game_time": 946
+            },
+            {
+                "event_type": "camp_kill_lord_advantage",
+                "game_time": 946
+            }
+        ],
+        "rune_2023": true,
+        "banpick_paused": false,
+        "game_patch": ""
+    }
+}

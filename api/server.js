@@ -1,0 +1,476 @@
+const express = require("express");
+const axios = require("axios");
+const path = require("path");
+const fs = require("fs");
+const { Jimp, HorizontalAlign, VerticalAlign } = require("jimp");
+
+
+const equipNames = require("./equipNames");
+const app = express();
+
+const AUTHKEY = "0cbbfbda50bce5c8ecf22261bce45283";
+// Change with the PORT environment variable when 3000 is taken, e.g. PORT=3100 npm start
+const PORT = Number(process.env.PORT) || 3000;
+const API_BASE = "https://esportsdata-sg.mobilelegends.com";
+// Only re-check which battle is latest every few seconds, so each vMix poll costs one API call instead of two
+const BATTLE_LIST_TTL = 5000;
+
+let currentDataId = 0;
+let cachedBattleId = null;
+let cachedBattleIdAt = 0;
+// Last good responses, served again when the API errors (e.g. 10012 "request fast") so graphics don't go blank
+let lastVmixData = null;
+let lastPostData = null;
+// What the admin page shows; updated on every /vmix-data poll
+let liveStatus = {};
+
+// Settings changed from the admin page, kept in settings.json so they survive a restart
+const SETTINGS_FILE = path.join(__dirname, "settings.json");
+// teams: display names per side (campid 1 = blue, 2 = red); empty means use the name from the API
+// players: per Game ID (roleid) settings, e.g. { "56852599": { lane: "jungle" } }
+const DEFAULT_SETTINGS = {
+  judgeId: "76751172",
+  teams: { 1: { name: "", short: "" }, 2: { name: "", short: "" } },
+  players: {}
+};
+
+// Pick slots in the Draft pick PSD, in order (left to right for the blue side, mirrored for red)
+const LANES = ["exp", "jungle", "mid", "roam", "gold"];
+const PLAYER_DIR = path.join(__dirname, "images", "players");
+// Twice the 151x301 pick slot in the PSD, so photos stay sharp
+const PLAYER_PHOTO_SIZE = { w: 302, h: 602 };
+
+function loadSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) };
+  } catch (err) {
+    if (err.code !== "ENOENT") console.error("Could not read settings.json, using defaults:", err.message);
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+let settings = loadSettings();
+
+function saveSettings() {
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+}
+
+// The API's team names are set in-game and can differ between endpoints, so the admin page can override them
+function displayTeam(campid, apiName, apiShort) {
+  const custom = settings.teams?.[campid] || {};
+  return {
+    name: custom.name || apiName || `Camp ${campid}`,
+    short: custom.short || apiShort || ""
+  };
+}
+
+function apiError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+async function fetchBattleList(judgeId) {
+  const judgeRes = await axios.post(`${API_BASE}/battlelist/judge?authkey=${AUTHKEY}&judgeid=${judgeId}`);
+  return judgeRes.data;
+}
+
+async function getLatestBattleId() {
+  if (cachedBattleId && Date.now() - cachedBattleIdAt < BATTLE_LIST_TTL) return cachedBattleId;
+
+  const { code, message, result } = await fetchBattleList(settings.judgeId);
+
+  if (code === 0 && Array.isArray(result) && result.length > 0) {
+    const battleId = result[0].battleid;
+    if (battleId !== cachedBattleId) currentDataId = 0; // dataid belongs to a single battle
+    cachedBattleId = battleId;
+    cachedBattleIdAt = Date.now();
+    return battleId;
+  }
+  // Rate limited or other API error: keep using the battle we already know
+  if (cachedBattleId) return cachedBattleId;
+  if (code === 0) throw apiError("No battles found", 404);
+  throw apiError(`MLBB API error ${code}: ${message}`, 503);
+}
+
+// Serve local hero images
+app.use('/images', express.static(path.join(__dirname, 'images')));
+
+// Helper to get hero image path based on ID and type (pick or ban)
+function getHeroImage(heroId, type = 'pick') {
+  const basePath = path.join(__dirname, `images/${type}`);
+  const extensions = ['.JPG', '.jpg', '.png', '.jpeg'];
+  for (const ext of extensions) {
+    const filePath = path.join(basePath, `${heroId}${ext}`);
+    if (fs.existsSync(filePath)) {
+      return `http://localhost:${PORT}/images/${type}/${heroId}${ext}`;
+    }
+  }
+  return '';
+}
+
+// Player photos are stored as images/players/<roleid>.png; _default.png is the silhouette for players without one
+function playerPhotoPath(roleid) {
+  return path.join(PLAYER_DIR, `${roleid}.png`);
+}
+
+function getPlayerImage(roleid, { fallback = true } = {}) {
+  for (const file of [`${roleid}.png`, ...(fallback ? ["_default.png"] : [])]) {
+    const filePath = path.join(PLAYER_DIR, file);
+    if (fs.existsSync(filePath)) {
+      // ?v= changes when the photo is replaced, so vMix doesn't keep showing a cached old photo
+      return `http://localhost:${PORT}/images/players/${file}?v=${Math.round(fs.statSync(filePath).mtimeMs)}`;
+    }
+  }
+  return '';
+}
+
+// One entry per pick slot (EXP, Jungle, Mid, Roam, Gold). Players without a lane, or whose lane
+// another player already has, fill the remaining slots in seat order
+function laneSlots(players) {
+  const slots = LANES.map(lane => players.find(p => p.lane === lane) || null);
+  const rest = players.filter(p => !slots.includes(p)).sort((a, b) => (a.pos || 0) - (b.pos || 0));
+  return slots.map((p, i) => ({ slot_lane: LANES[i], ...(p || rest.shift() || {}) }));
+}
+
+
+// ------------------- /vmix-data (Live Game Data with Pick/Ban Orders) -------------------
+app.get("/vmix-data", async (req, res) => {
+  try {
+    const battleId = await getLatestBattleId();
+
+    const dataRes = await axios.post(
+      `${API_BASE}/battledata?authkey=${AUTHKEY}&battleid=${battleId}&dataid=${currentDataId}`
+    );
+    const battleData = dataRes.data;
+    if (battleData.code !== 0) throw apiError(`MLBB API error ${battleData.code}: ${battleData.message}`, 503);
+
+    currentDataId = battleData.dataid;
+    const state = battleData.data?.state;
+    liveStatus = {
+      battleId,
+      roomname: battleData.data?.roomname,
+      state,
+      gameTime: battleData.data?.game_time,
+      // Names as the API sends them, so the admin page can show them next to the overrides
+      apiTeams: (battleData.data?.camp_list || [])
+        .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
+        .map(camp => ({ campid: camp.campid, name: camp.team_name, short: camp.team_simple_name })),
+      // Players in the room, for the admin page's photo and lane settings
+      players: (battleData.data?.camp_list || []).flatMap(camp => (camp.player_list || [])
+        .filter(p => !p.judger)
+        .map(p => ({ campid: camp.campid, roleid: p.roleid, name: p.name, pos: p.pos }))),
+      updatedAt: Date.now(),
+      error: null
+    };
+
+    // Add draft pick and ban list by order
+    const pickList = [];
+    const banList = [];
+
+    if (battleData?.data?.camp_list && typeof battleData.data.game_time !== 'undefined') {
+      const gameTime = battleData.data.game_time;
+      const minutes = String(Math.floor(gameTime / 60)).padStart(2, '0');
+      const seconds = String(gameTime % 60).padStart(2, '0');
+      const formattedTime = `${minutes}:${seconds}`;
+
+      // Drop the referee camp (campid 5, all judger accounts) so only the two teams remain
+      battleData.data.camp_list = battleData.data.camp_list
+        .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
+        .map(camp => {
+        const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name);
+        const teamName = team.name;
+        camp.team_name = team.name;
+        camp.team_simple_name = team.short;
+        camp.game_time = formattedTime;
+        camp.total_money = (typeof camp.total_money === 'number' && camp.total_money >= 1000)
+          ? Math.round(camp.total_money / 100) / 10 + 'k'
+          : camp.total_money?.toString() || '0';
+
+        // Add state_left_time to each camp (if available at top level)
+        camp.state_left_time = battleData?.data?.state_left_time;
+
+        camp.player_list = camp.player_list.map(player => {
+          const pickImage = (player.heroid) ? getHeroImage(player.heroid, 'pick') : '';
+          const banImage = (player.ban_heroid) ? getHeroImage(player.ban_heroid, 'ban') : '';
+          const playerImage = getPlayerImage(player.roleid);
+          const lane = settings.players?.[player.roleid]?.lane || "";
+
+          // Add to pick/ban lists (use roleid instead of player name)
+          if (player.pick_order !== undefined) {
+            pickList.push({
+              pick_order: player.pick_order,
+              hero_id: player.heroid,
+              roleid: player.roleid,
+              player_name: player.name,
+              player_image: playerImage,
+              lane,
+              team: teamName,
+              equip_list: player.equip_list,
+              equip_names: Array.isArray(player.equip_list) ? player.equip_list.map(eid => equipNames[eid] || "") : []
+            });
+          }
+          if (player.ban_order !== undefined) {
+            banList.push({
+              ban_order: player.ban_order,
+              hero_id: player.ban_heroid,
+              roleid: player.roleid,
+              team: teamName,
+              equip_list: player.equip_list,
+              equip_names: Array.isArray(player.equip_list) ? player.equip_list.map(eid => equipNames[eid] || "") : []
+            });
+          }
+
+          return {
+            ...player,
+            pick_image: pickImage,
+            ban_image: banImage,
+            player_image: playerImage,
+            // Player photo until a hero is picked, then the hero
+            slot_image: pickImage || playerImage,
+            lane,
+            equip_names: Array.isArray(player.equip_list) ? player.equip_list.map(eid => equipNames[eid] || "") : []
+          };
+        });
+        camp.lane_slots = laneSlots(camp.player_list);
+
+        return camp;
+      });
+    }
+
+    // Sort pick/ban lists by order
+    pickList.sort((a, b) => a.pick_order - b.pick_order);
+    banList.sort((a, b) => a.ban_order - b.ban_order);
+
+    // Print draft pick/ban lists and camp_list in terminal for debugging
+    // console.log('Draft Picks:', JSON.stringify(pickList, null, 2));
+    // console.log('Draft Bans:', JSON.stringify(banList, null, 2));
+    // console.log('Camp List:', JSON.stringify(battleData.data.camp_list, null, 2));
+
+    // If the game state is 'end', automatically trigger the /postdata logic
+    // if (state === 'end') {
+    //   try {
+    //     const judgeRes = await axios.post(`https://esportsdata-sg.mobilelegends.com/battlelist/judge?authkey=${AUTHKEY}&judgeid=${JUDGEID}`);
+    //     const battles = judgeRes.data.result;
+    //     if (battles && battles.length > 0) {
+    //       const latestBattle = battles[0];
+    //       const battleId = latestBattle.battleid;
+    //       const postRes = await axios.post(`https://esportsdata-sg.mobilelegends.com/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
+    //       const postData = postRes.data;
+    //       // Optionally, log or process postData here
+    //       console.log('Auto /postdata result:', JSON.stringify(postData, null, 2));
+    //     }
+    //   } catch (err) {
+    //     console.error('Auto /postdata error:', err.message);
+    //   }
+    // }
+
+    lastVmixData = {
+      ...battleData,
+      state_left_time: battleData?.data?.state_left_time,
+      draft: {
+        picks: pickList,
+        bans: banList
+      }
+    };
+    res.json(lastVmixData);
+  } catch (error) {
+    console.error("Error in /vmix-data:", error.message);
+    liveStatus = { ...liveStatus, error: error.message, errorAt: Date.now() };
+    if (lastVmixData) return res.json({ ...lastVmixData, stale: true });
+    res.status(error.status || 500).json({ error: error.message || "Error retrieving data" });
+  }
+});
+
+// ------------------- /postdata (Match Result Data with MVPs) -------------------
+app.get("/postdata", async (req, res) => {
+  try {
+    const battleId = await getLatestBattleId();
+
+    const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
+    const postData = postRes.data;
+    if (postData.code !== 0) throw apiError(`MLBB API error ${postData.code}: ${postData.message}`, 503);
+
+
+    const gameTime = postData?.data?.game_time || 0;
+    const minutes = String(Math.floor(gameTime / 60)).padStart(2, '0');
+    const seconds = String(gameTime % 60).padStart(2, '0');
+    const formattedTime = `${minutes}:${seconds}`;
+    const winCamp = postData?.data?.win_camp;
+
+    // Players are in data.hero_list (flat, tagged with campid); camp_list holds team info only
+    const camps = postData?.data?.camp_list || [];
+    const players = (postData?.data?.hero_list || []).filter(p => !p.judger);
+
+    const mvpResults = camps.map(camp => {
+      const campPlayers = players.filter(p => p.campid === camp.campid);
+      // API flags the winning MVP; the losing side often has no flag, so fall back to
+      // highest post-game rating (score), then kill + assist, then gold
+      let mvp = campPlayers.find(p => p.mvp === true);
+      if (!mvp && campPlayers.length > 0) {
+        mvp = campPlayers.reduce((best, p) => {
+          if ((p.score || 0) !== (best.score || 0)) return (p.score || 0) > (best.score || 0) ? p : best;
+          const bestKA = (best.kill_num || 0) + (best.assist_num || 0);
+          const pKA = (p.kill_num || 0) + (p.assist_num || 0);
+          if (pKA !== bestKA) return pKA > bestKA ? p : best;
+          return (p.total_money || 0) > (best.total_money || 0) ? p : best;
+        });
+      }
+      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name);
+      return {
+        team: team.name,
+        team_short: team.short,
+        is_win: camp.campid === winCamp,
+        mvp: mvp ? {
+          player_name: mvp.name,
+          heroid: mvp.heroid,
+          pick_image: getHeroImage(mvp.heroid, 'pick'),
+          kill: mvp.kill_num,
+          death: mvp.dead_num,
+          assist: mvp.assist_num,
+          gold: mvp.total_money,
+          rating: mvp.score
+        } : null
+      };
+    });
+
+    const winningResult = mvpResults.find(r => r.is_win);
+
+    lastPostData = {
+      battle_id: battleId,
+      duration: formattedTime,
+      winner_team: winningResult ? winningResult.team : null,
+      winner_mvp_name: winningResult?.mvp ? winningResult.mvp.player_name : null,
+      mvps: mvpResults
+    };
+    res.json(lastPostData);
+  } catch (error) {
+    console.error("Error in /postdata:", error.message);
+    if (lastPostData) return res.json({ ...lastPostData, stale: true });
+    res.status(error.status || 500).json({ error: error.message || "Error retrieving post-match data" });
+  }
+});
+
+// ------------------- /admin (change settings without editing code) -------------------
+const isRoleId = value => /^\d+$/.test(String(value));
+
+// Registered before the global JSON parser, which would reject photos over its 100kb default
+app.post("/api/players/:roleid/photo", express.json({ limit: "15mb" }), async (req, res) => {
+  const { roleid } = req.params;
+  if (!isRoleId(roleid)) return res.status(400).json({ error: "Game ID ไม่ถูกต้อง" });
+
+  const match = /^data:image\/(png|jpe?g);base64,(.+)$/.exec(req.body?.image || "");
+  if (!match) return res.status(400).json({ error: "รองรับเฉพาะไฟล์ PNG หรือ JPG" });
+
+  try {
+    const image = await Jimp.read(Buffer.from(match[2], "base64"));
+    // Fill the pick slot's shape, keeping the top of the photo (the face) when cropping
+    image.cover({ ...PLAYER_PHOTO_SIZE, align: HorizontalAlign.CENTER | VerticalAlign.TOP });
+    fs.mkdirSync(PLAYER_DIR, { recursive: true });
+    fs.writeFileSync(playerPhotoPath(roleid), await image.getBuffer("image/png"));
+    res.json({ roleid, player_image: getPlayerImage(roleid) });
+  } catch (error) {
+    console.error("Error in photo upload:", error.message);
+    res.status(400).json({ error: "อ่านไฟล์รูปไม่ได้: " + error.message });
+  }
+});
+
+app.delete("/api/players/:roleid/photo", (req, res) => {
+  const { roleid } = req.params;
+  if (!isRoleId(roleid)) return res.status(400).json({ error: "Game ID ไม่ถูกต้อง" });
+  fs.rmSync(playerPhotoPath(roleid), { force: true });
+  res.json({ roleid, player_image: getPlayerImage(roleid) });
+});
+
+app.use(express.json());
+
+app.post("/api/players/:roleid", (req, res) => {
+  const { roleid } = req.params;
+  const lane = String(req.body?.lane ?? "");
+  if (!isRoleId(roleid)) return res.status(400).json({ error: "Game ID ไม่ถูกต้อง" });
+  if (lane && !LANES.includes(lane)) return res.status(400).json({ error: "เลนไม่ถูกต้อง" });
+
+  try {
+    settings = { ...settings, players: { ...settings.players, [roleid]: { ...settings.players?.[roleid], lane } } };
+    saveSettings();
+    res.json({ roleid, lane });
+  } catch (error) {
+    console.error("Error in /api/players:", error.message);
+    res.status(500).json({ error: "บันทึกไม่สำเร็จ: " + error.message });
+  }
+});
+
+app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+
+app.get("/api/status", (req, res) => {
+  const players = (liveStatus.players || []).map(p => ({
+    ...p,
+    lane: settings.players?.[p.roleid]?.lane || "",
+    photo: getPlayerImage(p.roleid, { fallback: false })
+  }));
+  res.json({ judgeId: settings.judgeId, teams: settings.teams, lanes: LANES, players, live: liveStatus });
+});
+
+app.post("/api/teams", (req, res) => {
+  const clean = value => String(value ?? "").trim().slice(0, 40);
+  const teams = {};
+  for (const campid of [1, 2]) {
+    const t = req.body?.teams?.[campid] || {};
+    teams[campid] = { name: clean(t.name), short: clean(t.short) };
+  }
+  try {
+    settings = { ...settings, teams };
+    saveSettings();
+    res.json({ teams });
+  } catch (error) {
+    console.error("Error in /api/teams:", error.message);
+    res.status(500).json({ error: "บันทึกไม่สำเร็จ: " + error.message });
+  }
+});
+
+app.post("/api/settings", async (req, res) => {
+  const judgeId = String(req.body?.judgeId ?? "").trim();
+  if (!/^\d+$/.test(judgeId)) return res.status(400).json({ error: "Judge ID ต้องเป็นตัวเลขเท่านั้น" });
+
+  try {
+    // Check the ID with the MLBB API before saving; retry briefly if rate limited
+    let data;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      data = await fetchBattleList(judgeId);
+      if (data.code !== 10012) break;
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    if (data.code === 10006) return res.status(400).json({ error: `Judge ID ${judgeId} ไม่ใช่บัญชีกรรมการ (MLBB API error 10006)` });
+    if (data.code !== 0) return res.status(503).json({ error: `ตรวจสอบกับ MLBB API ไม่ได้ (error ${data.code}: ${data.message}) ลองใหม่อีกครั้ง` });
+
+    settings = { ...settings, judgeId };
+    saveSettings();
+
+    const battles = Array.isArray(data.result) ? data.result : [];
+
+    // Forget everything from the previous judge so vMix doesn't keep showing their battle.
+    // Reuse the battle list we just fetched, so the next poll doesn't hit the rate limit asking again.
+    cachedBattleId = battles.length > 0 ? battles[0].battleid : null;
+    cachedBattleIdAt = battles.length > 0 ? Date.now() : 0;
+    currentDataId = 0;
+    lastVmixData = null;
+    lastPostData = null;
+    liveStatus = {};
+
+    res.json({ judgeId, battleCount: battles.length, recentBattles: battles.slice(0, 5) });
+  } catch (error) {
+    console.error("Error in /api/settings:", error.message);
+    res.status(500).json({ error: "บันทึกไม่สำเร็จ: " + error.message });
+  }
+});
+
+// Express 5 calls this callback with an error too, e.g. when the port is taken
+app.listen(PORT, err => {
+  if (err?.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already used by another program. Close it, or start on another port, e.g. PORT=3100 npm start`);
+    process.exit(1);
+  }
+  if (err) throw err;
+  console.log(`Proxy running at http://localhost:${PORT}/vmix-data`);
+  console.log(`Admin page:      http://localhost:${PORT}/admin`);
+});

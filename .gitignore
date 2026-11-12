@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Large design source files (too big for GitHub, >100MB each)
+PSD/
+*.psd
+
+# Build / dist output
+.dist/
+dist/
+
+# Per-machine settings saved from the /admin page
+settings.json
+
+# OS files
+.DS_Store
+**/.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment / secrets
+.env
+.env.*
+*.key
+*.pem
