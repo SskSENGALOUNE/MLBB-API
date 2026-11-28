@@ -1,2 +1,7 @@
 # Per-machine settings saved from the /admin page
 settings.json
+
+# Secrets (authkey); copy .env.example to .env
+.env
+.env.*
+!.env.example

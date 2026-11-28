@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draft Overlay</title>
+<!-- Display font; if the vMix machine is offline it falls back to Impact / system fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    Draft pick/ban overlay for a vMix Web Browser input, 1920x1080.
+    URL options:  ?bg=1   dark background (full-screen draft scene) instead of transparent
+                  ?demo=1 fake draft that plays by itself, for previewing the design
+    Optional images (served from api/images):
+      logo/event.png      event logo, top of the centre panel
+      teams/<SHORT>.png   team logo, named after the team's short name set in /admin (e.g. teams/LEON.png)
+      lanes/<lane>.png    lane icon (exp, jungle, mid, roam, gold) instead of the built-in one
+
+    Layout (px): 24 margin | 5 cards × 142 + 4 gaps × 8 | 10 | centre 368 | 10 | 5 cards | 24 margin
+  */
+  :root {
+    --blue: #2f8cff;
+    --red: #ff3b4e;
+    --panel: rgba(8, 12, 22, 0.92);
+    --slot: #121a2b;
+    --line: rgba(255, 255, 255, 0.14);
+    --text: #ffffff;
+    --muted: #9aa6bd;
+    --warn: #ffc94a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: transparent; color: var(--text);
+    font-family: "Oswald", Impact, "Arial Narrow", "Noto Sans Thai", "Noto Sans Lao", sans-serif;
+  }
+  body.bg {
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(47, 140, 255, 0.25), transparent 55%),
+      radial-gradient(ellipse at 80% 0%, rgba(255, 59, 78, 0.25), transparent 55%),
+      #070a12;
+  }
+  /* Designed at 1920x1080; fit() scales it to any window, so it previews fine in a normal browser */
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .side-1 { --side: var(--blue); --side-soft: rgba(47, 140, 255, .25); }
+  .side-2 { --side: var(--red); --side-soft: rgba(255, 59, 78, .25); }
+
+  /* ---------- centre panel: event logo · team logos + turn arrow · phase + timer ---------- */
+  .center {
+    position: absolute; bottom: 24px; left: 50%; width: 368px; height: 366px; transform: translateX(-50%);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--panel); border: 2px solid var(--line);
+  }
+  .center .event { height: 100px; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
+  .center .event img { max-width: 300px; max-height: 80px; object-fit: contain; display: none; }
+  .center .event .event-text { font-size: 30px; letter-spacing: 12px; color: var(--muted); }
+  .center.has-event-logo .event img { display: block; }
+  .center.has-event-logo .event .event-text { display: none; }
+
+  .center .match { flex: 1; display: grid; grid-template-columns: 1fr 92px 1fr; align-items: center; padding: 0 8px; }
+  .tm { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+  .tm .logo { width: 90px; height: 90px; display: grid; place-items: center; }
+  .tm .logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: none; }
+  .tm .logo .badge {
+    width: 72px; height: 72px; display: grid; place-items: center;
+    background: var(--side); font-size: 24px; font-weight: 700;
+  }
+  .tm.has-logo .logo img { display: block; }
+  .tm.has-logo .logo .badge { display: none; }
+  .tm .short {
+    font-size: 26px; font-weight: 700; text-transform: uppercase; line-height: 1;
+    max-width: 124px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: color .3s;
+  }
+  .tm.active .short { color: var(--side); }
+
+  /* Arrow points at the side whose turn it is (ban or pick); it flips with a little bounce */
+  .arrow { display: grid; place-items: center; opacity: 0; transition: opacity .3s; color: var(--turn, var(--red)); }
+  .arrow.on { opacity: 1; }
+  .arrow .flip { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+  .arrow.right .flip { transform: scaleX(-1); }
+  .arrow svg {
+    display: block; width: 74px; height: 60px;
+    filter: drop-shadow(0 0 10px var(--turn, var(--red)));
+    animation: nudge 1s ease-in-out infinite;
+  }
+  @keyframes nudge { 50% { transform: translateX(-9px); } }
+
+  .strip {
+    height: 66px; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center;
+    border-top: 1px solid var(--line);
+    background: linear-gradient(90deg, rgba(47, 140, 255, .3), transparent 38%, transparent 62%, rgba(255, 59, 78, .3));
+  }
+  .strip .action, .strip .who {
+    padding: 0 12px; font-size: 22px; letter-spacing: 3px; font-weight: 700; color: var(--turn, var(--muted));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .strip .action { text-align: right; }
+  .strip .time {
+    height: 100%; display: grid; place-items: center; background: rgba(0, 0, 0, .55);
+    font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .strip .time.small { font-size: 18px; letter-spacing: 1px; }
+  .strip .time.low { color: var(--warn); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+
+  /* ---------- bans: one strip right above each player's card (the hero that player banned) ---------- */
+  .bans { position: absolute; bottom: 330px; display: flex; gap: 8px; }
+  .bans.side-1 { left: 24px; }
+  .bans.side-2 { right: 24px; flex-direction: row-reverse; }
+  .ban {
+    position: relative; width: 142px; height: 60px; overflow: hidden;
+    background: var(--slot); border: 2px solid var(--line);
+  }
+  /* Banned hero pops in at full colour, then fades to grey and gets a red ✕ */
+  .ban img {
+    display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 18%;
+    opacity: 0; transform: scale(1.35);
+    transition: opacity .35s ease, transform .6s cubic-bezier(.16, 1, .3, 1), filter .6s ease .45s;
+  }
+  .ban.filled img { opacity: 1; transform: scale(1); filter: grayscale(1) brightness(.7); }
+  .ban::after {
+    content: "✕"; position: absolute; top: 4px; right: 7px; font: 700 22px/1 system-ui, sans-serif;
+    color: var(--red); text-shadow: 0 0 6px rgba(0, 0, 0, .8);
+    transform: scale(0); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .ban.filled::after { transform: scale(1); transition-delay: .45s; }
+  .ban.active { border-color: var(--side); animation: slotPulse 1s ease-in-out infinite; }
+
+  /* ---------- pick cards ---------- */
+  .cards { position: absolute; bottom: 24px; display: flex; gap: 8px; }
+  .cards.side-1 { left: 24px; }
+  .cards.side-2 { right: 24px; flex-direction: row-reverse; }
+  .card {
+    position: relative; width: 142px; height: 300px; overflow: hidden;
+    background: var(--slot); border: 2px solid var(--line);
+  }
+  .card::before { /* team colour strip */
+    content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 5px; background: var(--side);
+  }
+  .card img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center top;
+  }
+  /* Three stages per card: lane icon (waiting) → player photo (their turn) → hero (locked in) */
+  .card .lane-icon {
+    position: absolute; inset: 0; display: grid; place-items: center; color: var(--side);
+    background: radial-gradient(circle at 50% 42%, var(--side-soft), transparent 68%);
+    transition: opacity .45s ease, transform .6s cubic-bezier(.16, 1, .3, 1);
+  }
+  .card .lane-icon svg { width: 72px; height: 72px; margin-top: -34px; filter: drop-shadow(0 0 14px var(--side-soft)); }
+  /* Optional custom icon from images/lanes/<lane>.png replaces the built-in one */
+  .card .lane-icon img { position: static; width: 96px; height: 96px; object-fit: contain; margin-top: -34px; display: none; }
+  .card.has-lane-img .lane-icon img { display: block; }
+  .card.has-lane-img .lane-icon svg { display: none; }
+  .card.picking .lane-icon, .card.locked .lane-icon { opacity: 0; transform: scale(.75); }
+
+  /* Player photo slides up when it's their turn to pick */
+  .card .photo {
+    opacity: 0; transform: translateY(40px) scale(1.06);
+    transition: opacity .5s ease, transform .8s cubic-bezier(.16, 1, .3, 1);
+  }
+  .card.picking .photo { opacity: 1; transform: none; }
+  .card.locked .photo {
+    opacity: 0; transform: scale(1.08);
+    transition: opacity .7s ease .25s, transform 1.2s cubic-bezier(.2, .8, .2, 1);
+  }
+  /* Hero reveal: wipes up from the bottom while settling from a zoomed, bright blur into focus */
+  .card .hero {
+    opacity: 0; clip-path: inset(100% 0 0 0); transform: scale(1.18); filter: brightness(1.9) blur(8px);
+    transition:
+      clip-path .75s cubic-bezier(.65, 0, .35, 1),
+      transform 1.3s cubic-bezier(.16, 1, .3, 1),
+      filter 1s cubic-bezier(.16, 1, .3, 1),
+      opacity .3s ease;
+  }
+  .card.locked .hero { opacity: 1; clip-path: inset(0 0 0 0); transform: scale(1); filter: none; }
+  /* Light sweep across the card right after the reveal */
+  .card .shine {
+    position: absolute; inset: 0; pointer-events: none; transform: translateX(-130%);
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%);
+  }
+  .card.just-locked .shine { animation: shine 1.1s cubic-bezier(.4, 0, .2, 1) .35s; }
+  .card.just-locked { animation: lockGlow 1.4s ease-out; }
+  .card .shade {
+    position: absolute; inset: auto 0 0 0; height: 46%; z-index: 1;
+    background: linear-gradient(to top, rgba(4, 7, 14, .96) 15%, transparent);
+  }
+  .card .info { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 9px; }
+  .card .lane { font-size: 13px; letter-spacing: 2px; color: var(--side); }
+  .card .pname {
+    font-size: 21px; font-weight: 700; text-transform: uppercase; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card .status {
+    position: absolute; z-index: 3; top: 14px; left: 0; right: 0; text-align: center;
+    font-size: 15px; letter-spacing: 3px; display: none;
+  }
+  .card.picking { border-color: var(--side); animation: slotPulse 1s ease-in-out infinite; }
+  .card.picking .status { display: block; animation: blink 1s steps(2) infinite; }
+
+  @keyframes slotPulse {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    50% { box-shadow: 0 0 24px 4px var(--side); }
+  }
+  @keyframes shine { to { transform: translateX(130%); } }
+  @keyframes lockGlow {
+    0% { box-shadow: 0 0 0 0 transparent; }
+    30% { box-shadow: 0 0 36px 6px var(--side); border-color: var(--side); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+
+  .debug {
+    position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+    font: 14px/1 system-ui, sans-serif; color: var(--muted); display: none;
+  }
+  body.show-debug .debug { display: block; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="bans side-1" id="bans-1"></div>
+  <div class="bans side-2" id="bans-2"></div>
+  <div class="cards side-1" id="cards-1"></div>
+  <div class="cards side-2" id="cards-2"></div>
+
+  <div class="center" id="center">
+    <div class="event"><img id="event-logo" alt=""><div class="event-text">DRAFT</div></div>
+    <div class="match">
+      <div class="tm side-1" id="tm-1"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div></div>
+      <div class="arrow" id="arrow">
+        <div class="flip"><svg viewBox="0 0 100 80"><path d="M0 40 L42 0 V22 H100 V58 H42 V80 Z" fill="currentColor"/></svg></div>
+      </div>
+      <div class="tm side-2" id="tm-2"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div></div>
+    </div>
+    <div class="strip" id="strip">
+      <div class="action" id="phase"></div>
+      <div class="time" id="time"></div>
+      <div class="who" id="who"></div>
+    </div>
+  </div>
+
+  <div class="debug" id="debug"></div>
+</div>
+
+<script>
+const POLL_MS = 1000;
+const params = new URLSearchParams(location.search);
+if (params.has("bg")) document.body.classList.add("bg");
+if (params.has("debug")) document.body.classList.add("show-debug");
+
+const LANE_LABEL = { exp: "EXP LANE", jungle: "JUNGLE", mid: "MID LANE", roam: "ROAM", gold: "GOLD LANE" };
+const PHASE_LABEL = {
+  init: "WAITING", ban: "BAN PHASE", pick: "PICK PHASE", adjust: "ADJUST",
+  loading: "LOADING", play: "IN GAME", end: "GAME END"
+};
+const SIDE_NAME = { 1: "BLUE", 2: "RED" };
+const SIDE_COLOR = { 1: "var(--blue)", 2: "var(--red)" };
+const DEFAULT_PHOTO = "/images/players/_default.png";
+
+// The server builds image URLs as http://localhost:PORT/...; load them from whatever host served
+// this page instead, so it also works when vMix runs on another computer
+const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
+
+// Load an optional image file; `onClass` goes on `holder` only when the file exists
+function optionalImage(img, holder, onClass, url) {
+  holder.classList.remove(onClass);
+  img.onload = () => holder.classList.add(onClass);
+  img.onerror = () => holder.classList.remove(onClass);
+  if (url) img.src = url; else img.removeAttribute("src");
+}
+
+// ---------- build the fixed slots once, then only update them ----------
+const slots = { 1: { cards: [], bans: [] }, 2: { cards: [], bans: [] } };
+for (const side of [1, 2]) {
+  for (let i = 0; i < 5; i++) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<div class="lane-icon"><svg viewBox="0 0 100 100" fill="currentColor"></svg><img alt=""></div>
+      <img class="photo" alt=""><img class="hero" alt=""><div class="shine"></div>
+      <div class="shade"></div><div class="status">PICKING</div>
+      <div class="info"><div class="lane"></div><div class="pname"></div></div>`;
+    document.getElementById(`cards-${side}`).appendChild(card);
+    slots[side].cards.push({ el: card, photo: card.querySelector(".photo"), img: card.querySelector(".hero"), heroId: 0 });
+
+    const ban = document.createElement("div");
+    ban.className = "ban";
+    ban.innerHTML = `<img alt="">`;
+    document.getElementById(`bans-${side}`).appendChild(ban);
+    slots[side].bans.push({ el: ban, img: ban.querySelector("img"), heroId: 0 });
+  }
+}
+
+const center = document.getElementById("center");
+optionalImage(document.getElementById("event-logo"), center, "has-event-logo", "/images/logo/event.png");
+
+// Built-in lane icons (drawn in the team colour). Put images/lanes/<lane>.png on the server to use your own
+const LANE_ICON = {
+  // sword
+  exp: `<path d="M50 6 L59 19 V60 H41 V19 Z"/><rect x="28" y="60" width="44" height="8" rx="3"/>
+        <rect x="45" y="68" width="10" height="17"/><circle cx="50" cy="90" r="6"/>`,
+  // three claw marks
+  jungle: `<path d="M22 14 Q36 48 24 88 L33 88 Q46 48 31 12 Z"/><path d="M44 10 Q58 48 46 92 L55 92 Q68 48 53 8 Z"/>
+           <path d="M66 14 Q80 48 68 88 L77 88 Q90 48 75 12 Z"/>`,
+  // star
+  mid: `<polygon points="50,6 61,38 95,38 67,58 78,92 50,72 22,92 33,58 5,38 39,38"/>`,
+  // shield
+  roam: `<path d="M50 6 L88 20 V48 C88 72 70 88 50 96 C30 88 12 72 12 48 V20 Z"/>`,
+  // crosshair (marksman)
+  gold: `<circle cx="50" cy="50" r="32" fill="none" stroke="currentColor" stroke-width="9"/>
+         <rect x="45" y="4" width="10" height="26" rx="2"/><rect x="45" y="70" width="10" height="26" rx="2"/>
+         <rect x="4" y="45" width="26" height="10" rx="2"/><rect x="70" y="45" width="26" height="10" rx="2"/>
+         <circle cx="50" cy="50" r="9"/>`
+};
+
+function setLaneIcon(slot, lane) {
+  if (slot.lane === lane) return;
+  slot.lane = lane;
+  slot.el.querySelector(".lane-icon svg").innerHTML = LANE_ICON[lane] || "";
+  optionalImage(slot.el.querySelector(".lane-icon img"), slot.el, "has-lane-img", lane ? `/images/lanes/${lane}.png` : "");
+}
+
+// Team logo file is named after the short name from /admin (e.g. images/teams/LEON.png)
+function setTeam(side, team, active) {
+  const tm = document.getElementById(`tm-${side}`);
+  const label = team.short || team.name || SIDE_NAME[side];
+  tm.querySelector(".short").textContent = label;
+  tm.querySelector(".badge").textContent = label.slice(0, 3);
+  tm.classList.toggle("active", active);
+  const key = team.short || team.name || "";
+  if (tm.dataset.key !== key) {
+    tm.dataset.key = key;
+    optionalImage(tm.querySelector(".logo img"), tm, "has-logo", key ? `/images/teams/${encodeURIComponent(key)}.png` : "");
+  }
+  return label;
+}
+
+function setImage(img, url) {
+  url = localUrl(url);
+  if (url && img.getAttribute("src") !== url) img.src = url;
+  img.style.visibility = url ? "visible" : "hidden";
+}
+
+// Show a hero in a pick or ban slot. The image is downloaded and decoded first, so the reveal
+// animation never plays on a half-loaded picture; `cls` is the class that triggers the CSS transition
+function setHero(slot, heroId, url, cls) {
+  if (heroId === slot.heroId) return;
+  slot.heroId = heroId;
+  if (!heroId) { // cleared (new game): transition back to the empty slot / player photo
+    slot.el.classList.remove(cls, "just-locked");
+    return;
+  }
+  slot.img.src = localUrl(url);
+  slot.img.decode().catch(() => {}).then(() => {
+    if (slot.heroId !== heroId) return; // changed again while loading
+    slot.el.classList.add(cls);
+    slot.el.classList.remove("just-locked");
+    void slot.el.offsetWidth; // restart the one-off glow and shine animations
+    slot.el.classList.add("just-locked");
+  });
+}
+
+// ---------- countdown: synced from each poll, ticks locally in between ----------
+let clock = { left: 0, syncedAt: 0, paused: false, state: "" };
+function renderClock() {
+  const el = document.getElementById("time");
+  const counting = ["ban", "pick", "adjust"].includes(clock.state);
+  el.classList.toggle("small", clock.paused);
+  if (!counting) { el.textContent = ""; el.classList.remove("low"); return; }
+  if (clock.paused) { el.textContent = "PAUSED"; el.classList.remove("low"); return; }
+  const left = Math.max(0, Math.ceil(clock.left - (Date.now() - clock.syncedAt) / 1000));
+  el.textContent = left;
+  el.classList.toggle("low", left <= 10 && left > 0);
+}
+setInterval(renderClock, 200);
+
+// ---------- render one /draft response ----------
+function render(data) {
+  const state = data.state || "";
+  const turn = data.turn;
+  clock = { left: Number(data.state_left_time) || 0, syncedAt: Date.now(), paused: !!data.paused, state };
+  renderClock();
+
+  const labels = {};
+  for (const side of [1, 2]) {
+    const team = (data.teams || []).find(t => t.campid === side) || {};
+    labels[side] = setTeam(side, team, !!turn && turn.campid === side);
+
+    const players = (team.players || []).slice(0, 5);
+    players.forEach((p, i) => {
+      const slot = slots[side].cards[i];
+      setLaneIcon(slot, p.lane);
+      setImage(slot.photo, p.player_image || DEFAULT_PHOTO);
+      setHero(slot, p.hero_id || 0, p.hero_image, "locked");
+      slot.el.classList.toggle("picking", !!p.picking && !p.hero_id);
+      slot.el.querySelector(".lane").textContent = LANE_LABEL[p.lane] || (p.lane || "").toUpperCase();
+      slot.el.querySelector(".pname").textContent = p.name || "";
+    });
+
+    // Ban strip i sits above card i, so it shows the hero that same player banned
+    slots[side].bans.forEach((slot, i) => {
+      const p = players[i] || {};
+      setHero(slot, p.ban_hero_id || 0, p.ban_image, "filled");
+      slot.el.classList.toggle("active", !!p.banning);
+    });
+  }
+
+  // Turn: arrow points at that side; strip reads "BANNING 34 LEON" / "PICKING 41 TEN"
+  const arrow = document.getElementById("arrow");
+  const strip = document.getElementById("strip");
+  arrow.classList.toggle("on", !!turn);
+  if (turn) {
+    arrow.classList.toggle("right", turn.campid === 2);
+    arrow.style.setProperty("--turn", SIDE_COLOR[turn.campid]);
+    strip.style.setProperty("--turn", SIDE_COLOR[turn.campid]);
+    document.getElementById("phase").textContent = turn.action === "ban" ? "BANNING" : "PICKING";
+    document.getElementById("who").textContent = labels[turn.campid] || "";
+  } else {
+    strip.style.removeProperty("--turn");
+    document.getElementById("phase").textContent = PHASE_LABEL[state] || state.toUpperCase();
+    document.getElementById("who").textContent = "";
+  }
+}
+
+// ---------- data source: the live /draft endpoint, or a fake draft with ?demo=1 ----------
+async function poll() {
+  try {
+    const res = await fetch("/draft", { cache: "no-store" });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    render(data);
+    document.getElementById("debug").textContent =
+      `${data.state} · ${new Date().toLocaleTimeString()}${data.stale ? " · stale" : ""}`;
+  } catch (err) {
+    // Keep showing the last good draft; the next poll will try again
+    document.getElementById("debug").textContent = "error: " + err.message;
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+function startDemo() {
+  const lanes = ["exp", "jungle", "mid", "roam", "gold"];
+  const names = { 1: ["Ace", "Nova", "Kairo", "Mint", "Zed"], 2: ["Rook", "Vex", "Luna", "Tank", "Blaze"] };
+  // MLBB tournament order: 3 bans each, picks 1-2-2-1, 2 bans each, picks 1-2-1
+  const steps = [
+    [1, "ban"], [2, "ban"], [1, "ban"], [2, "ban"], [1, "ban"], [2, "ban"],
+    [1, "pick"], [2, "pick", 2], [1, "pick", 2], [2, "pick"],
+    [2, "ban"], [1, "ban"], [2, "ban"], [1, "ban"],
+    [2, "pick"], [1, "pick", 2], [2, "pick"]
+  ];
+  let step = 0, hero = 7;
+  const teams = [1, 2].map(campid => ({
+    campid, name: campid === 1 ? "Team Aurora" : "Team Inferno", short: campid === 1 ? "AUR" : "INF",
+    players: lanes.map((lane, i) => ({
+      lane, name: names[campid][i], hero_id: 0, picking: false,
+      player_image: "/images/players/_default.png",
+      ban_hero_id: 0, ban_image: "", banning: false
+    }))
+  }));
+  function frame(state, turn) {
+    return { state, state_left_time: state === "adjust" ? 30 : 4, paused: false, turn, teams };
+  }
+  function tick() {
+    teams.forEach(t => t.players.forEach(p => { p.picking = false; p.banning = false; }));
+    // lock in what the previous step was choosing
+    if (step > 0) {
+      const [side, action, count = 1] = steps[step - 1];
+      const t = teams[side - 1];
+      for (let n = 0; n < count; n++) {
+        if (action === "ban") {
+          const b = t.players.find(x => !x.ban_hero_id);
+          if (b) { b.ban_hero_id = hero; b.ban_image = `/images/pick/${hero}.png`; }
+        } else {
+          const p = t.players.find(x => !x.hero_id);
+          if (p) { p.hero_id = hero; p.hero_image = `/images/pick/${hero}.png`; }
+        }
+        hero += 5;
+      }
+    }
+    if (step >= steps.length) {
+      render(frame("adjust", null));
+      setTimeout(() => {
+        teams.forEach(t => t.players.forEach(p => { p.hero_id = 0; p.hero_image = ""; p.ban_hero_id = 0; p.ban_image = ""; }));
+        step = 0; hero = 7; tick();
+      }, 6000);
+      return;
+    }
+    const [side, action, count = 1] = steps[step];
+    const t = teams[side - 1];
+    if (action === "ban") {
+      const b = t.players.find(x => !x.ban_hero_id); if (b) b.banning = true;
+    } else {
+      t.players.filter(x => !x.hero_id).slice(0, count).forEach(p => p.picking = true);
+    }
+    render(frame(action, { campid: side, action }));
+    step++;
+    setTimeout(tick, 4000);
+  }
+  tick();
+}
+
+// Scale the 1920x1080 stage to the window (exactly 1x in a 1920x1080 vMix input), centred
+function fit() {
+  const stage = document.querySelector(".stage");
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform =
+    `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit);
+fit();
+
+// Draw the empty layout (default team names, lanes) until the first data arrives
+render({
+  state: "init",
+  teams: [1, 2].map(campid => ({
+    campid,
+    players: ["exp", "jungle", "mid", "roam", "gold"].map(lane => ({ lane }))
+  }))
+});
+
+params.has("demo") ? startDemo() : poll();
+</script>
+</body>
+</html>

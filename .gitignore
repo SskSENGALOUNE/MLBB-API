@@ -23,5 +23,6 @@ npm-debug.log*
 # Environment / secrets
 .env
 .env.*
+!.env.example
 *.key
 *.pem

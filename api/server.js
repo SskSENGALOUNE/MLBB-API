@@ -8,10 +8,21 @@ const { Jimp, HorizontalAlign, VerticalAlign } = require("jimp");
 const equipNames = require("./equipNames");
 const app = express();
 
-const AUTHKEY = "0cbbfbda50bce5c8ecf22261bce45283";
-// Change with the PORT environment variable when 3000 is taken, e.g. PORT=3100 npm start
+// Settings and secrets come from api/.env (not committed; copy .env.example to start).
+// Values already set in the real environment win, e.g. PORT=3100 npm start
+try {
+  process.loadEnvFile(path.join(__dirname, ".env"));
+} catch (err) {
+  if (err.code !== "ENOENT") throw err;
+}
+
+const AUTHKEY = process.env.MLBB_AUTHKEY;
+if (!AUTHKEY) {
+  console.error("MLBB_AUTHKEY is missing. Copy .env.example to .env in the api folder and put the authkey in it.");
+  process.exit(1);
+}
 const PORT = Number(process.env.PORT) || 3000;
-const API_BASE = "https://esportsdata-sg.mobilelegends.com";
+const API_BASE = process.env.MLBB_API_BASE || "https://esportsdata-sg.mobilelegends.com";
 // Only re-check which battle is latest every few seconds, so each vMix poll costs one API call instead of two
 const BATTLE_LIST_TTL = 5000;
 
@@ -133,9 +144,132 @@ function laneSlots(players) {
   return slots.map((p, i) => ({ slot_lane: LANES[i], ...(p || rest.shift() || {}) }));
 }
 
+// Trim the full /vmix-data response down to only the fields the overlays use.
+// Returned by /vmix-data?slim=1 so vMix sees a small, flat, predictable table.
+// view: "ingame" = scoreboard only (no draft), "draft" = pick/ban only (no player stats),
+// anything else = both.
+function buildSlimVmix(data, picks, bans, view) {
+  const d = data || {};
+  const gt = Number(d.game_time) || 0;
+  const game_time = `${String(Math.floor(gt / 60)).padStart(2, '0')}:${String(gt % 60).padStart(2, '0')}`;
+
+  const teams = (d.camp_list || []).map(camp => ({
+    campid: camp.campid,
+    name: camp.team_name || "",
+    short: camp.team_simple_name || "",
+    score: camp.score ?? 0,
+    money: camp.total_money ?? "0",
+    tower: camp.kill_tower ?? 0,
+    tortoise: camp.kill_tortoise ?? 0,
+    lord: camp.kill_lord ?? 0,
+    // One entry per lane slot (EXP, Jungle, Mid, Roam, Gold), always 5
+    players: (camp.lane_slots || []).map(p => ({
+      lane: p.slot_lane,
+      name: p.name || "",
+      hero_id: p.heroid || 0,
+      image: p.slot_image || "",       // hero if picked, else player photo
+      hero_image: p.pick_image || "",
+      player_image: p.player_image || "",
+      ban_image: p.ban_image || "",
+      ban_hero_id: p.ban_heroid || 0,
+      kill: p.kill_num ?? 0,
+      death: p.dead_num ?? 0,
+      assist: p.assist_num ?? 0,
+      items: p.equip_names || [],
+      picking: !!p.picking,
+      banning: !!p.banning
+    }))
+  }));
+
+  const draft = {
+    picks: (picks || []).map(p => ({
+      order: p.pick_order,
+      hero_id: p.hero_id,
+      image: getHeroImage(p.hero_id, 'pick'),
+      player: p.player_name,
+      team: p.team,
+      lane: p.lane
+    })),
+    bans: (bans || []).map(b => ({
+      order: b.ban_order,
+      hero_id: b.hero_id,
+      image: getHeroImage(b.hero_id, 'ban'),
+      team: b.team
+    }))
+  };
+
+  // /ingame — scoreboard + players only (drop the draft block)
+  if (view === "ingame") {
+    return { state: d.state || "", game_time, roomname: d.roomname || "", teams };
+  }
+  // /draft — pick/ban only (drop per-player stats). Also carries what /draft-overlay needs:
+  // the countdown, whose turn it is, each team's 5 pick slots and its bans in order
+  if (view === "draft") {
+    const camps = d.camp_list || [];
+    // The API flags the player(s) currently banning or picking; two players can pick at once
+    let turn = null;
+    for (const camp of camps) {
+      for (const p of camp.player_list || []) {
+        if (p.banning || p.picking) turn = { campid: camp.campid, action: p.banning ? "ban" : "pick" };
+      }
+    }
+    return {
+      state: d.state || "",
+      state_left_time: d.state_left_time ?? 0,
+      paused: !!(d.paused || d.banpick_paused),
+      game_time,
+      turn,
+      teams: teams.map(t => {
+        const camp = camps.find(c => c.campid === t.campid) || {};
+        return {
+          campid: t.campid,
+          name: t.name,
+          short: t.short,
+          players: t.players.map(p => ({
+            lane: p.lane, name: p.name, hero_id: p.hero_id, image: p.image,
+            hero_image: p.hero_image, player_image: p.player_image, picking: p.picking,
+            // The hero this player banned, as the large pick art so it stays sharp in the wide ban strip
+            ban_hero_id: p.ban_hero_id,
+            ban_image: p.ban_hero_id ? getHeroImage(p.ban_hero_id, "pick") : "",
+            banning: p.banning
+          })),
+          // Every player has a ban slot (ban_order); ban_heroid 0 means not banned yet or skipped
+          bans: (camp.player_list || [])
+            .filter(p => p.ban_order !== undefined)
+            .sort((a, b) => a.ban_order - b.ban_order)
+            .map(p => ({ order: p.ban_order, hero_id: p.ban_heroid || 0, image: p.ban_image || "", banning: !!p.banning }))
+        };
+      }),
+      draft
+    };
+  }
+  // default — everything
+  return { state: d.state || "", game_time, roomname: d.roomname || "", teams, draft };
+}
+
+
+// The seat-based lane for a Game ID, read from the last live /vmix-data (which already
+// slotted players by lane/seat). Lets /postdata report a lane even though it has no pos field.
+function seatLaneFor(roleid) {
+  for (const camp of lastVmixData?.data?.camp_list || []) {
+    const slot = (camp.lane_slots || []).find(s => String(s.roleid) === String(roleid));
+    if (slot && slot.slot_lane) return slot.slot_lane;
+  }
+  return "";
+}
+
 
 // ------------------- /vmix-data (Live Game Data with Pick/Ban Orders) -------------------
-app.get("/vmix-data", async (req, res) => {
+// Same handler serves three routes:
+//   /vmix-data         full raw data (add ?slim=1 for the trimmed shape)
+//   /ingame            trimmed scoreboard + players only
+//   /draft             trimmed pick/ban only
+app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
+  // Which trimmed view to send: the route decides, or ?view= / ?slim= on /vmix-data
+  const view = req.path === "/ingame" ? "ingame"
+    : req.path === "/draft" ? "draft"
+    : req.query.view;
+  const slim = view !== undefined || req.query.slim !== undefined;
   try {
     const battleId = await getLatestBattleId();
 
@@ -273,11 +407,17 @@ app.get("/vmix-data", async (req, res) => {
         bans: banList
       }
     };
+    if (slim) return res.json(buildSlimVmix(lastVmixData.data, pickList, banList, view));
     res.json(lastVmixData);
   } catch (error) {
     console.error("Error in /vmix-data:", error.message);
     liveStatus = { ...liveStatus, error: error.message, errorAt: Date.now() };
-    if (lastVmixData) return res.json({ ...lastVmixData, stale: true });
+    if (lastVmixData) {
+      if (slim) {
+        return res.json({ ...buildSlimVmix(lastVmixData.data, lastVmixData.draft?.picks, lastVmixData.draft?.bans, view), stale: true });
+      }
+      return res.json({ ...lastVmixData, stale: true });
+    }
     res.status(error.status || 500).json({ error: error.message || "Error retrieving data" });
   }
 });
@@ -299,7 +439,10 @@ app.get("/postdata", async (req, res) => {
     const winCamp = postData?.data?.win_camp;
 
     // Players are in data.hero_list (flat, tagged with campid); camp_list holds team info only
-    const camps = postData?.data?.camp_list || [];
+    // Blue then red only, so mvps[0] is always blue and mvps[1] red (camp_list can include the referee camp 5)
+    const camps = (postData?.data?.camp_list || [])
+      .filter(camp => camp.campid === 1 || camp.campid === 2)
+      .sort((a, b) => a.campid - b.campid);
     const players = (postData?.data?.hero_list || []).filter(p => !p.judger);
 
     const mvpResults = camps.map(camp => {
@@ -324,7 +467,9 @@ app.get("/postdata", async (req, res) => {
         mvp: mvp ? {
           player_name: mvp.name,
           heroid: mvp.heroid,
+          lane: settings.players?.[mvp.roleid]?.lane || seatLaneFor(mvp.roleid) || "",
           pick_image: getHeroImage(mvp.heroid, 'pick'),
+          player_image: getPlayerImage(mvp.roleid),
           kill: mvp.kill_num,
           death: mvp.dead_num,
           assist: mvp.assist_num,
@@ -401,6 +546,8 @@ app.post("/api/players/:roleid", (req, res) => {
 });
 
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+// Draft pick/ban graphic for a vMix Web Browser input (1920x1080, transparent; add ?bg=1 for a dark background)
+app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
 
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => ({
@@ -472,5 +619,9 @@ app.listen(PORT, err => {
   }
   if (err) throw err;
   console.log(`Proxy running at http://localhost:${PORT}/vmix-data`);
+  console.log(`Proxy running at http://localhost:${PORT}/ingame`);
+  console.log(`Proxy running at http://localhost:${PORT}/draft`);
+  console.log(`Draft overlay:   http://localhost:${PORT}/draft-overlay`);
+
   console.log(`Admin page:      http://localhost:${PORT}/admin`);
 });
