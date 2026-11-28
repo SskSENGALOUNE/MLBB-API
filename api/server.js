@@ -42,8 +42,11 @@ const SETTINGS_FILE = path.join(__dirname, "settings.json");
 const DEFAULT_SETTINGS = {
   judgeId: "76751172",
   teams: { 1: { name: "", short: "" }, 2: { name: "", short: "" } },
-  players: {}
+  players: {},
+  // Last judge IDs that passed the check in /admin, newest first, for one-click switching
+  recentJudges: []
 };
+const MAX_RECENT_JUDGES = 5;
 
 // Pick slots in the Draft pick PSD, in order (left to right for the blue side, mirrored for red)
 const LANES = ["exp", "jungle", "mid", "roam", "gold"];
@@ -555,7 +558,9 @@ app.get("/api/status", (req, res) => {
     lane: settings.players?.[p.roleid]?.lane || "",
     photo: getPlayerImage(p.roleid, { fallback: false })
   }));
-  res.json({ judgeId: settings.judgeId, teams: settings.teams, lanes: LANES, players, live: liveStatus });
+  // Older settings.json files have no history yet; start it with the judge in use
+  const recentJudges = settings.recentJudges?.length ? settings.recentJudges : [settings.judgeId];
+  res.json({ judgeId: settings.judgeId, recentJudges, teams: settings.teams, lanes: LANES, players, live: liveStatus });
 });
 
 app.post("/api/teams", (req, res) => {
@@ -590,7 +595,10 @@ app.post("/api/settings", async (req, res) => {
     if (data.code === 10006) return res.status(400).json({ error: `Judge ID ${judgeId} ไม่ใช่บัญชีกรรมการ (MLBB API error 10006)` });
     if (data.code !== 0) return res.status(503).json({ error: `ตรวจสอบกับ MLBB API ไม่ได้ (error ${data.code}: ${data.message}) ลองใหม่อีกครั้ง` });
 
-    settings = { ...settings, judgeId };
+    // Keep the judge being replaced too (older settings.json files have no history yet)
+    const previous = settings.recentJudges?.length ? settings.recentJudges : [settings.judgeId];
+    const recentJudges = [judgeId, ...previous.filter(id => id && id !== judgeId)].slice(0, MAX_RECENT_JUDGES);
+    settings = { ...settings, judgeId, recentJudges };
     saveSettings();
 
     const battles = Array.isArray(data.result) ? data.result : [];

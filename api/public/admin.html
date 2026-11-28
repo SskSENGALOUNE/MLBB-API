@@ -55,6 +55,12 @@
   select { font: inherit; font-size: 13px; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border);
            background: var(--bg); color: var(--text); }
   .missing { outline: 2px dashed var(--warn); outline-offset: -2px; }
+  .recent { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .recent:empty { display: none; }
+  .recent .label { width: 100%; }
+  .recent button { padding: 6px 12px; font-size: 14px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .recent button:hover { border-color: var(--accent); }
+  .recent button.current { border-color: var(--ok); color: var(--ok); cursor: default; }
 </style>
 </head>
 <body>
@@ -117,8 +123,9 @@
       <input id="judgeInput" inputmode="numeric" autocomplete="off" placeholder="Game ID ของบัญชีกรรมการ เช่น 76751172">
       <button id="saveBtn" type="submit">ตรวจสอบและบันทึก</button>
     </form>
+    <div class="recent" id="recent"></div>
     <div class="msg" id="msg"></div>
-    <div class="hint">ระบบจะเช็กกับ MLBB ก่อนว่าเป็นบัญชีกรรมการจริง แล้วสลับไปดึงห้องล่าสุดของบัญชีนั้นทันที โดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์</div>
+    <div class="hint">กดปุ่ม ID ด้านบนเพื่อสลับไปใช้ ID ที่เคยใช้ (เก็บ 5 ตัวล่าสุด) · ระบบจะเช็กกับ MLBB ก่อนว่าเป็นบัญชีกรรมการจริง แล้วสลับไปดึงห้องล่าสุดของบัญชีนั้นทันที โดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์</div>
   </section>
 
   <section class="card">
@@ -320,10 +327,38 @@
     reader.readAsDataURL(file);
   });
 
+  // Recent judge IDs as buttons; clicking one checks and switches to it like typing it in
+  let recentKey = "";
+  function renderRecent(ids, current) {
+    const key = ids.join(",") + "|" + current;
+    if (key === recentKey) return;
+    recentKey = key;
+    const box = $("recent");
+    box.innerHTML = "";
+    if (!ids.length) return;
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = "ID ที่เคยใช้ล่าสุด";
+    box.append(label);
+    for (const id of ids) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = id === current ? `${id} ✓ ใช้อยู่` : id;
+      if (id === current) {
+        btn.className = "current";
+        btn.disabled = true;
+      } else {
+        btn.addEventListener("click", () => { $("judgeInput").value = id; $("form").requestSubmit(); });
+      }
+      box.append(btn);
+    }
+  }
+
   async function refresh() {
     try {
       const res = await fetch("/api/status");
-      const { judgeId, teams, lanes, players, live } = await res.json();
+      const { judgeId, recentJudges, teams, lanes, players, live } = await res.json();
+      renderRecent(recentJudges || [], judgeId);
       // Rebuild the roster only when the players in the room change, so it doesn't reset a lane dropdown mid-click
       const key = players.map(p => p.campid + ":" + p.roleid).join(",") + "|" + (teams?.[1]?.name || "") + "|" + (teams?.[2]?.name || "");
       if (players.length && key !== rosterKey) { rosterKey = key; renderRoster(players, lanes, teams); }
