@@ -2,6 +2,7 @@ const express = require("express");
 const axios = require("axios");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 const { Jimp, HorizontalAlign, VerticalAlign } = require("jimp");
 
 
@@ -502,6 +503,37 @@ app.get("/postdata", async (req, res) => {
 // ------------------- /admin (change settings without editing code) -------------------
 const isRoleId = value => /^\d+$/.test(String(value));
 
+// Password for /admin and /api/* (everything that changes settings or photos), set in .env.
+// The read-only URLs vMix uses (/draft, /ingame, /postdata, /vmix-data, /draft-overlay, /images)
+// stay open. Without ADMIN_PASSWORD nothing is locked, which is fine on a local machine only.
+const ADMIN_USER = process.env.ADMIN_USER || "admin";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+
+// Compare via hashes so the check takes the same time whatever the input
+function sameSecret(a, b) {
+  const hash = value => crypto.createHash("sha256").update(String(value)).digest();
+  return crypto.timingSafeEqual(hash(a), hash(b));
+}
+
+// HTTP Basic auth: the browser shows its own login box and remembers it until it is closed
+function requireAdmin(req, res, next) {
+  if (!ADMIN_PASSWORD) return next();
+  const [scheme, encoded] = (req.headers.authorization || "").split(" ");
+  if (scheme === "Basic" && encoded) {
+    const decoded = Buffer.from(encoded, "base64").toString("utf8");
+    const split = decoded.indexOf(":");
+    const user = decoded.slice(0, split);
+    const pass = decoded.slice(split + 1);
+    if (split !== -1 && sameSecret(user, ADMIN_USER) && sameSecret(pass, ADMIN_PASSWORD)) return next();
+    console.warn(`Admin login failed from ${req.ip}`);
+  }
+  res.set("WWW-Authenticate", 'Basic realm="MLBB Admin", charset="UTF-8"');
+  res.status(401).send("Login required");
+}
+
+// Before any /admin or /api route, so all of them are covered
+app.use(["/admin", "/api"], requireAdmin);
+
 // Registered before the global JSON parser, which would reject photos over its 100kb default
 app.post("/api/players/:roleid/photo", express.json({ limit: "15mb" }), async (req, res) => {
   const { roleid } = req.params;
@@ -632,4 +664,5 @@ app.listen(PORT, err => {
   console.log(`Draft overlay:   http://localhost:${PORT}/draft-overlay`);
 
   console.log(`Admin page:      http://localhost:${PORT}/admin`);
+  if (!ADMIN_PASSWORD) console.warn("ADMIN_PASSWORD is not set: /admin is open to anyone who can reach this server.");
 });

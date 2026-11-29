@@ -178,6 +178,9 @@ module.exports = {
   3574: 'Demon Shoes - Dire Hit',
   10000: 'Shimmering Lantern',
   10001: 'Lantern of Hope',
+  // Not in the July 2025 list. Seen in live battle data (Nov 2026) on tanks; the defense item that
+  // replaced Twilight Armor (3209). Inferred, confirm with MLBB's official ID table when available
+  3212: 'Chastise Pauldron',
   10002: 'Bud of Hope',
   10003: 'Flower of Hope'
 };
