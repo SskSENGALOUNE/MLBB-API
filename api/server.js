@@ -553,6 +553,10 @@ app.get("/postdata", async (req, res) => {
           gold_text: formatGold(p.total_money),
           items: (p.equip_list || []).map(id => equipNames[id] || ""),
           item_images: (p.equip_list || []).map(getItemImage),
+          damage: p.total_damage || 0,
+          damage_percent: p.damage_percent ?? null,
+          // Team participation: (kills + assists) / team kills, in %; the API calls it offered_rate
+          tp: p.offered_rate ?? null,
           spell_id: p.skillid || 0,
           spell_image: getSpellImage(p.skillid),
           mvp: !!p.mvp,
@@ -664,6 +668,8 @@ app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "adm
 app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 app.get("/postgame-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "postgame-overlay.html")));
+// Player of the Game (the winning team's MVP by default)
+app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
 
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => ({
@@ -744,6 +750,7 @@ app.listen(PORT, err => {
   console.log(`Proxy running at http://localhost:${PORT}/draft`);
   console.log(`Draft overlay:   http://localhost:${PORT}/draft-overlay`);
   console.log(`Post-game:       http://localhost:${PORT}/postgame-overlay`);
+  console.log(`Player of game:  http://localhost:${PORT}/mvp-overlay`);
 
   console.log(`Admin page:      http://localhost:${PORT}/admin`);
   if (!ADMIN_PASSWORD) console.warn("ADMIN_PASSWORD is not set: /admin is open to anyone who can reach this server.");

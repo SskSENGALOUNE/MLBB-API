@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player of the Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<!-- Noto Sans Lao / Thai: player names in Lao or Thai must not depend on fonts installed on the vMix PC -->
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    Player of the Game for a vMix Web Browser input, 1920x1080 (full screen).
+    Data: /postdata (the judge's latest battle). Shows the winning team's MVP by default.
+    URL options:
+      ?match=1&game=1              "MATCH 1 - GAME 1"
+      ?team=2                      show that team's MVP instead (1 = blue, 2 = red)
+      ?team=2&slot=3               show a specific player: slot 1-5 = EXP, Jungle, Mid, Roam, Gold
+      ?battleid=...                a specific battle instead of the latest one
+      ?transparent=1               no background
+    Optional images (served from api/images): logo/mvp-bg.png (background), teams/<SHORT>.png,
+    players/<Game ID>.png (player photo; without one the hero art is shown)
+  */
+  :root { --gold: #f2b155; --panel: rgba(14, 12, 10, .78); --text: #fff; --muted: #8d8a85; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden; background: #050504; color: var(--text);
+    font-family: "Oswald", "Arial Narrow", "Noto Sans Lao", "Noto Sans Thai", sans-serif;
+  }
+  body.transparent { background: transparent; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+    background:
+      url("/images/logo/mvp-bg.png") center / cover no-repeat,
+      radial-gradient(ellipse 50% 60% at 30% 45%, rgba(242, 177, 85, .14), transparent 70%),
+      radial-gradient(ellipse 40% 50% at 80% 80%, rgba(242, 177, 85, .10), transparent 70%),
+      linear-gradient(135deg, #0d0b08, #050504);
+  }
+  body.transparent .stage { background: none; }
+  .abs { position: absolute; }
+  img:not([src]) { visibility: hidden; } /* no grey frame while an image has no file yet */
+
+  /* ---------- left: photo / hero ---------- */
+  .visual { left: 53px; top: 63px; width: 850px; height: 732px; overflow: hidden; background: var(--panel); }
+  .visual .blur { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(.45) saturate(1.2); }
+  .visual .photo { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); object-fit: contain; display: none; }
+  .visual.has-photo .photo { display: block; }
+  /* Hero art: the main picture when there is no player photo, a small card in the corner when there is */
+  .visual .hero {
+    position: absolute; left: 50%; top: 50%; width: 300px; height: 492px; transform: translate(-50%, -50%);
+    object-fit: cover; border: 3px solid var(--gold); box-shadow: 0 0 60px rgba(242, 177, 85, .35);
+  }
+  .visual.has-photo .hero { left: auto; top: auto; right: 24px; bottom: 24px; width: 145px; height: 238px; transform: none; border-width: 2px; }
+  .bar { left: 53px; top: 795px; width: 850px; height: 8px; background: var(--gold); }
+
+  .who { left: 53px; top: 827px; width: 850px; height: 193px; background: var(--panel); display: flex; align-items: center; }
+  .who .logo { width: 290px; height: 100%; display: grid; place-items: center; flex: none; }
+  .who .logo img { max-width: 170px; max-height: 150px; object-fit: contain; display: none; }
+  .who .logo .badge { width: 120px; height: 120px; display: grid; place-items: center; border: 3px solid var(--gold); color: var(--gold); font-size: 40px; font-weight: 700; }
+  .who .logo.has-logo img { display: block; } .who .logo.has-logo .badge { display: none; }
+  .who .sep { width: 3px; height: 130px; background: var(--gold); flex: none; }
+  .who .text { padding-left: 40px; min-width: 0; flex: 1; padding-right: 24px; }
+  .who .name { font-family: "Anton", "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 76px; line-height: 1.05; color: var(--gold); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  .who .sub { font-size: 40px; font-weight: 700; text-transform: uppercase; }
+
+  /* ---------- right: title + stats ---------- */
+  .info { left: 960px; top: 63px; width: 905px; height: 957px; background: var(--panel); padding: 22px 0 0 35px; }
+  .info .mg { font-size: 34px; font-weight: 700; }
+  .info .title {
+    font-family: "Anton", "Oswald", sans-serif; color: var(--gold); line-height: .92; text-transform: uppercase;
+    width: 840px; white-space: nowrap; overflow: hidden; /* one line each; fitText() sizes them to the box */
+  }
+  .info .t1 { font-size: 290px; margin-top: 4px; }
+  .info .t2 { font-size: 170px; margin-top: 6px; }
+  .stats { display: grid; grid-template-columns: 330px 320px 1fr; margin-top: 54px; }
+  .stats .label { font-size: 46px; font-weight: 700; line-height: 1; }
+  .stats .val { font-family: "Anton", "Oswald", sans-serif; font-size: 70px; color: var(--gold); line-height: 1.15; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .build { display: flex; gap: 0; margin-top: 58px; }
+  .build .label { font-size: 46px; font-weight: 700; line-height: 1; margin-bottom: 22px; }
+  .build .spell { width: 205px; }
+  .circle { width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--gold); overflow: hidden; background: rgba(242, 177, 85, .06); }
+  .circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .items { display: flex; gap: 11px; }
+
+  /* ---------- entrance ---------- */
+  @keyframes inUp { from { opacity: 0; transform: translateY(30px); } }
+  @keyframes inLeft { from { opacity: 0; transform: translateX(-50px); } }
+  @keyframes inPop { from { opacity: 0; transform: scale(.6); } }
+  .entering .visual, .entering .bar, .entering .who { animation: inLeft .8s cubic-bezier(.16, 1, .3, 1) both; }
+  .entering .who { animation-delay: .15s; }
+  .entering .mg, .entering .t1, .entering .t2, .entering .stats, .entering .build > div { animation: inUp .8s cubic-bezier(.16, 1, .3, 1) both; }
+  .entering .t1 { animation-delay: .1s; } .entering .t2 { animation-delay: .2s; }
+  .entering .stats { animation-delay: .35s; } .entering .build > div { animation-delay: .5s; }
+  .entering .circle { animation: inPop .5s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(.6s + var(--i, 0) * .07s); }
+
+  .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: var(--muted); display: none; }
+  body.show-debug .debug { display: block; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="abs visual" id="visual"><img class="blur" alt=""><img class="photo" alt=""><img class="hero" alt=""></div>
+  <div class="abs bar"></div>
+  <div class="abs who">
+    <div class="logo" id="logo"><img alt=""><div class="badge"></div></div>
+    <div class="sep"></div>
+    <div class="text"><div class="name" id="name"></div><div class="sub" id="sub"></div></div>
+  </div>
+
+  <div class="abs info">
+    <div class="mg" id="mg"></div>
+    <div class="title t1">PLAYER</div>
+    <div class="title t2">OF THE GAME</div>
+    <div class="stats">
+      <div><div class="label">KDA</div><div class="val" id="kda">-</div></div>
+      <div><div class="label">DAMAGE</div><div class="val" id="dmg">-</div></div>
+      <div><div class="label">TP%</div><div class="val" id="tp">-</div></div>
+    </div>
+    <div class="build">
+      <div class="spell"><div class="label">SPELL</div><div class="circle" id="spell"></div></div>
+      <div><div class="label">ITEM BUILD</div><div class="items" id="items"></div></div>
+    </div>
+  </div>
+  <div class="debug" id="debug"></div>
+</div>
+
+<script>
+const POLL_MS = 3000;
+const params = new URLSearchParams(location.search);
+if (params.has("transparent")) document.body.classList.add("transparent");
+if (params.has("debug")) document.body.classList.add("show-debug");
+const $ = id => document.getElementById(id);
+const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
+const LANE_NAME = { exp: "EXP LANE", jungle: "JUNGLE", mid: "MID LANE", roam: "ROAM", gold: "GOLD LANE" };
+
+$("mg").textContent = [params.get("match") && `MATCH ${params.get("match")}`, params.get("game") && `GAME ${params.get("game")}`]
+  .filter(Boolean).join(" - ");
+for (let i = 0; i < 6; i++) $("items").insertAdjacentHTML("beforeend", `<div class="circle" style="--i:${i + 1}"></div>`);
+
+// Load an optional image; `onClass` goes on `holder` only when the file exists
+function optionalImage(img, holder, onClass, url) {
+  holder.classList.remove(onClass);
+  img.onload = () => holder.classList.add(onClass);
+  img.onerror = () => holder.classList.remove(onClass);
+  if (url) img.src = url; else img.removeAttribute("src");
+}
+
+function setSrc(img, url) {
+  url = localUrl(url);
+  if (!url) { img.removeAttribute("src"); return; }
+  if (img.getAttribute("src") !== url) img.src = url;
+}
+
+function setCircle(el, url, title) {
+  url = localUrl(url);
+  if (!url) { el.innerHTML = ""; return; }
+  if (!el.firstChild) el.innerHTML = `<img alt="">`;
+  const img = el.firstChild;
+  if (img.getAttribute("src") !== url) img.src = url;
+  img.title = title || "";
+}
+
+// Shrink the font until the text fits its box, down to `min` px
+function fitText(el, max, min) {
+  el.style.fontSize = max + "px";
+  for (let size = max; size > min && el.scrollWidth > el.clientWidth; size -= 2) el.style.fontSize = (size - 2) + "px";
+}
+
+// Which player to show: ?team=&slot= if given, else the MVP of the winning team (or of ?team=).
+// The API flags an MVP on both teams; if a team has none, the highest rating wins.
+function pickPlayer(data) {
+  const teams = data.teams || [];
+  const wanted = Number(params.get("team"));
+  const team = teams.find(t => t.campid === wanted) || teams.find(t => t.is_win) || teams[0];
+  if (!team) return null;
+  const players = team.players || [];
+  const slot = Number(params.get("slot"));
+  const p = (slot >= 1 && slot <= 5 && players[slot - 1]) ||
+    players.find(x => x.mvp) ||
+    [...players].sort((a, b) => (b.rating || 0) - (a.rating || 0))[0];
+  return p ? { team, p } : null;
+}
+
+function render(data) {
+  const picked = pickPlayer(data);
+  if (!picked) return;
+  const { team, p } = picked;
+
+  const visual = $("visual");
+  setSrc(visual.querySelector(".blur"), p.hero_image);
+  setSrc(visual.querySelector(".hero"), p.hero_image);
+  // The server falls back to a silhouette (_default.png); only a real photo counts
+  const photo = /_default\.png/.test(p.player_image || "") ? "" : localUrl(p.player_image);
+  const photoEl = visual.querySelector(".photo");
+  if (photoEl.dataset.url !== photo) {
+    photoEl.dataset.url = photo;
+    optionalImage(photoEl, visual, "has-photo", photo);
+  }
+
+  const label = team.short || team.name || "";
+  const logo = $("logo");
+  logo.querySelector(".badge").textContent = label.slice(0, 3);
+  const logoUrl = localUrl(team.logo);
+  if (logo.dataset.url !== logoUrl) { logo.dataset.url = logoUrl; optionalImage(logo.querySelector("img"), logo, "has-logo", logoUrl); }
+
+  $("name").textContent = p.name || "";
+  fitText($("name"), 76, 40);
+  // Lane when we know it, otherwise the team name
+  $("sub").textContent = LANE_NAME[p.lane] || team.name || "";
+
+  $("kda").textContent = `${p.kill ?? 0}/${p.death ?? 0}/${p.assist ?? 0}`;
+  $("dmg").textContent = (p.damage || 0).toLocaleString("en-US");
+  $("tp").textContent = p.tp ?? "-";
+
+  setCircle($("spell"), p.spell_image);
+  [...$("items").children].forEach((c, k) => setCircle(c, (p.item_images || [])[k], (p.items || [])[k]));
+}
+
+const dataUrl = "/postdata" + (params.get("battleid") ? `?battleid=${encodeURIComponent(params.get("battleid"))}` : "");
+let shown = null;
+async function poll() {
+  try {
+    const res = await fetch(dataUrl, { cache: "no-store" });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    // Play the entrance once per game/player
+    const key = `${data.battle_id}|${params.get("team")}|${params.get("slot")}`;
+    if (key !== shown) {
+      shown = key;
+      const stage = $("stage");
+      stage.classList.remove("entering"); void stage.offsetWidth; stage.classList.add("entering");
+    }
+    render(data);
+    $("debug").textContent = `battle ${data.battle_id} · ${new Date().toLocaleTimeString()}${data.stale ? " · stale" : ""}`;
+  } catch (err) {
+    $("debug").textContent = "error: " + err.message;
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $("stage").style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit);
+fit();
+// Size the two title lines to the panel once the display font has loaded
+document.fonts.ready.then(() => {
+  fitText(document.querySelector(".t1"), 290, 120);
+  fitText(document.querySelector(".t2"), 170, 80);
+});
+poll();
+</script>
+</body>
+</html>
