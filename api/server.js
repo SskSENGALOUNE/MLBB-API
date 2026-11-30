@@ -140,6 +140,33 @@ function getPlayerImage(roleid, { fallback = true } = {}) {
   return '';
 }
 
+// Item icons are stored as images/items/<equipment id>.png; '' when we have no icon for that item
+function getItemImage(itemId) {
+  if (!itemId || !fs.existsSync(path.join(__dirname, "images", "items", `${itemId}.png`))) return "";
+  return `http://localhost:${PORT}/images/items/${itemId}.png`;
+}
+
+// Battle spell icons are stored as images/spells/<skillid>.png. Only IDs whose spell is known get a
+// file; the 12 icons by spell name are in images/spells/library/ to copy in once an ID is confirmed
+function getSpellImage(skillId) {
+  if (!skillId || !fs.existsSync(path.join(__dirname, "images", "spells", `${skillId}.png`))) return "";
+  return `http://localhost:${PORT}/images/spells/${skillId}.png`;
+}
+
+// Team logos are stored as images/teams/<SHORT NAME>.png (the short name set in /admin)
+function getTeamLogo(key) {
+  if (!key) return "";
+  const file = path.join(__dirname, "images", "teams", `${key}.png`);
+  if (!fs.existsSync(file)) return "";
+  return `http://localhost:${PORT}/images/teams/${encodeURIComponent(key)}.png?v=${Math.round(fs.statSync(file).mtimeMs)}`;
+}
+
+// 8634 -> "8.6K", 950 -> "950"
+function formatGold(n) {
+  const v = Number(n) || 0;
+  return v >= 1000 ? `${(v / 1000).toFixed(1)}K` : String(v);
+}
+
 // One entry per pick slot (EXP, Jungle, Mid, Roam, Gold). Players without a lane, or whose lane
 // another player already has, fill the remaining slots in seat order
 function laneSlots(players) {
@@ -427,9 +454,12 @@ app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
 });
 
 // ------------------- /postdata (Match Result Data with MVPs) -------------------
+// ?battleid=<id> shows that battle instead of the judge's latest one (e.g. to re-show an earlier game)
 app.get("/postdata", async (req, res) => {
+  const requested = req.query.battleid !== undefined ? String(req.query.battleid) : null;
+  if (requested !== null && !/^\d{5,25}$/.test(requested)) return res.status(400).json({ error: "battleid must be digits" });
   try {
-    const battleId = await getLatestBattleId();
+    const battleId = requested || await getLatestBattleId();
 
     const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
     const postData = postRes.data;
@@ -485,17 +515,66 @@ app.get("/postdata", async (req, res) => {
 
     const winningResult = mvpResults.find(r => r.is_win);
 
-    lastPostData = {
+    // Full scoreboard per team for the post-game screen. Only display fields are copied out:
+    // hero_list also carries players' IP addresses and connection stats, which must not leave the server
+    const teams = camps.map(camp => {
+      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name);
+      const campPlayers = players
+        .filter(p => p.campid === camp.campid)
+        .map(p => ({ ...p, lane: settings.players?.[p.roleid]?.lane || seatLaneFor(p.roleid) || "" }));
+      return {
+        campid: camp.campid,
+        name: team.name,
+        short: team.short,
+        logo: getTeamLogo(team.short || team.name),
+        is_win: camp.campid === winCamp,
+        kills: campPlayers.reduce((sum, p) => sum + (p.kill_num || 0), 0),
+        gold: camp.total_money || 0,
+        gold_text: formatGold(camp.total_money),
+        tower: camp.kill_tower || 0,
+        lord: camp.kill_lord || 0,
+        turtle: camp.kill_totoise ?? camp.kill_tortoise ?? 0, // the API spells it "totoise" here
+        red_buff: camp.red_buff_num || 0,
+        blue_buff: camp.blue_buff_num || 0,
+        // Same EXP, Jungle, Mid, Roam, Gold order as the draft
+        players: laneSlots(campPlayers).map(p => ({
+          // Post-game data has no seat or lane, so only send a lane we actually know
+          // (set in /admin, or seen during the live game); '' = unknown, the overlay hides the icon
+          lane: p.lane || "",
+          name: p.name || "",
+          hero_id: p.heroid || 0,
+          hero_image: p.heroid ? getHeroImage(p.heroid, "pick") : "",
+          player_image: p.roleid ? getPlayerImage(p.roleid) : "",
+          level: p.level || 0,
+          kill: p.kill_num || 0,
+          death: p.dead_num || 0,
+          assist: p.assist_num || 0,
+          gold: p.total_money || 0,
+          gold_text: formatGold(p.total_money),
+          items: (p.equip_list || []).map(id => equipNames[id] || ""),
+          item_images: (p.equip_list || []).map(getItemImage),
+          spell_id: p.skillid || 0,
+          spell_image: getSpellImage(p.skillid),
+          mvp: !!p.mvp,
+          rating: p.score ?? null
+        }))
+      };
+    });
+
+    const result = {
       battle_id: battleId,
       duration: formattedTime,
       winner_team: winningResult ? winningResult.team : null,
       winner_mvp_name: winningResult?.mvp ? winningResult.mvp.player_name : null,
-      mvps: mvpResults
+      mvps: mvpResults,
+      teams
     };
-    res.json(lastPostData);
+    // A specific battle asked for by ?battleid= is a one-off; keep the cache for the live game
+    if (!requested) lastPostData = result;
+    res.json(result);
   } catch (error) {
     console.error("Error in /postdata:", error.message);
-    if (lastPostData) return res.json({ ...lastPostData, stale: true });
+    if (lastPostData && !requested) return res.json({ ...lastPostData, stale: true });
     res.status(error.status || 500).json({ error: error.message || "Error retrieving post-match data" });
   }
 });
@@ -583,6 +662,8 @@ app.post("/api/players/:roleid", (req, res) => {
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
 // Draft pick/ban graphic for a vMix Web Browser input (1920x1080, transparent; add ?bg=1 for a dark background)
 app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
+// Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
+app.get("/postgame-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "postgame-overlay.html")));
 
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => ({
@@ -662,6 +743,7 @@ app.listen(PORT, err => {
   console.log(`Proxy running at http://localhost:${PORT}/ingame`);
   console.log(`Proxy running at http://localhost:${PORT}/draft`);
   console.log(`Draft overlay:   http://localhost:${PORT}/draft-overlay`);
+  console.log(`Post-game:       http://localhost:${PORT}/postgame-overlay`);
 
   console.log(`Admin page:      http://localhost:${PORT}/admin`);
   if (!ADMIN_PASSWORD) console.warn("ADMIN_PASSWORD is not set: /admin is open to anyone who can reach this server.");

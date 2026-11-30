@@ -5,7 +5,8 @@
 <title>Draft Overlay</title>
 <!-- Display font; if the vMix machine is offline it falls back to Impact / system fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<!-- Noto Sans Lao / Thai: player names in Lao or Thai must not depend on fonts installed on the vMix PC -->
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
 <style>
   /*
     Draft pick/ban overlay for a vMix Web Browser input, 1920x1080.
@@ -150,8 +151,14 @@
   }
   .card .lane-icon svg { width: 72px; height: 72px; margin-top: -34px; filter: drop-shadow(0 0 14px var(--side-soft)); }
   /* Optional custom icon from images/lanes/<lane>.png replaces the built-in one */
-  .card .lane-icon img { position: static; width: 96px; height: 96px; object-fit: contain; margin-top: -34px; display: none; }
-  .card.has-lane-img .lane-icon img { display: block; }
+  /* The PNG is used as a shape (mask) and painted in the team colour; the <img> only checks the file exists */
+  .card .lane-icon img { display: none; }
+  .card .lane-icon .mask {
+    width: 80px; height: 80px; margin-top: -34px; display: none; background: currentColor;
+    -webkit-mask: var(--lane-url) center / contain no-repeat; mask: var(--lane-url) center / contain no-repeat;
+    filter: drop-shadow(0 0 14px var(--side-soft));
+  }
+  .card.has-lane-img .lane-icon .mask { display: block; }
   .card.has-lane-img .lane-icon svg { display: none; }
   .card.picking .lane-icon, .card.locked .lane-icon { opacity: 0; transform: scale(.75); }
 
@@ -276,7 +283,7 @@ for (const side of [1, 2]) {
   for (let i = 0; i < 5; i++) {
     const card = document.createElement("div");
     card.className = "card";
-    card.innerHTML = `<div class="lane-icon"><svg viewBox="0 0 100 100" fill="currentColor"></svg><img alt=""></div>
+    card.innerHTML = `<div class="lane-icon"><svg viewBox="0 0 100 100" fill="currentColor"></svg><span class="mask"></span><img alt=""></div>
       <img class="photo" alt=""><img class="hero" alt=""><div class="shine"></div>
       <div class="shade"></div><div class="status">PICKING</div>
       <div class="info"><div class="lane"></div><div class="pname"></div></div>`;
@@ -317,6 +324,7 @@ function setLaneIcon(slot, lane) {
   if (slot.lane === lane) return;
   slot.lane = lane;
   slot.el.querySelector(".lane-icon svg").innerHTML = LANE_ICON[lane] || "";
+  slot.el.style.setProperty("--lane-url", lane ? `url("/images/lanes/${lane}.png")` : "none");
   optionalImage(slot.el.querySelector(".lane-icon img"), slot.el, "has-lane-img", lane ? `/images/lanes/${lane}.png` : "");
 }
 
