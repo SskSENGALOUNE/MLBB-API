@@ -1,0 +1,73 @@
+// Image path + URL helpers. All overlay image URLs are built as http://localhost:<port>/images/...
+// (the overlays strip the host and load from whichever host served the page).
+// Created as a factory so the module stays free of global state and is easy to test.
+const path = require("path");
+const fs = require("fs");
+
+module.exports = function createImages({ root, port }) {
+  const IMAGES = path.join(root, "images");
+  const PLAYER_DIR = path.join(IMAGES, "players");
+  const TEAM_DIR = path.join(IMAGES, "teams");
+  const LOGO_DIR = path.join(IMAGES, "logo");
+  const EVENT_LOGO = path.join(LOGO_DIR, "event.png");
+  const host = `http://localhost:${port}`;
+  const mtime = file => Math.round(fs.statSync(file).mtimeMs);
+
+  // Hero art for a pick or ban slot (images/<type>/<heroId>.<ext>)
+  function getHeroImage(heroId, type = "pick") {
+    for (const ext of [".JPG", ".jpg", ".png", ".jpeg"]) {
+      const file = path.join(IMAGES, type, `${heroId}${ext}`);
+      if (fs.existsSync(file)) return `${host}/images/${type}/${heroId}${ext}`;
+    }
+    return "";
+  }
+
+  const playerPhotoPath = roleid => path.join(PLAYER_DIR, `${roleid}.png`);
+
+  // Player photo; _default.png is the silhouette when the player has none (unless fallback: false)
+  function getPlayerImage(roleid, { fallback = true } = {}) {
+    for (const file of [`${roleid}.png`, ...(fallback ? ["_default.png"] : [])]) {
+      const full = path.join(PLAYER_DIR, file);
+      if (fs.existsSync(full)) return `${host}/images/players/${file}?v=${mtime(full)}`;
+    }
+    return "";
+  }
+
+  function getItemImage(itemId) {
+    if (!itemId || !fs.existsSync(path.join(IMAGES, "items", `${itemId}.png`))) return "";
+    return `${host}/images/items/${itemId}.png`;
+  }
+
+  function getSpellImage(skillId) {
+    if (!skillId || !fs.existsSync(path.join(IMAGES, "spells", `${skillId}.png`))) return "";
+    return `${host}/images/spells/${skillId}.png`;
+  }
+
+  const teamLogoPath = id => path.join(TEAM_DIR, `team-${id}.png`);
+
+  // `team` is a registered team ({ id, short }) or a plain short name
+  function getTeamLogo(team) {
+    if (!team) return "";
+    const files = typeof team === "object" ? [`team-${team.id}.png`, `${team.short}.png`] : [`${team}.png`];
+    for (const file of files) {
+      const full = path.join(TEAM_DIR, file);
+      if (fs.existsSync(full)) return `${host}/images/teams/${encodeURIComponent(file)}?v=${mtime(full)}`;
+    }
+    return "";
+  }
+
+  const tournamentLogoPath = id => path.join(LOGO_DIR, `tournament-${id}.png`);
+
+  // Cache-busted logo URL (relative path), or null when no file exists
+  function tournamentLogoUrl(id) {
+    if (!id) return null;
+    try { return `/images/logo/tournament-${id}.png?v=${mtime(tournamentLogoPath(id))}`; }
+    catch { return null; }
+  }
+
+  return {
+    IMAGES, PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO,
+    getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
+    teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl
+  };
+};

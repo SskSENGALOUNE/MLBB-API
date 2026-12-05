@@ -26,6 +26,13 @@ if (!AUTHKEY) {
 }
 const PORT = Number(process.env.PORT) || 3000;
 const API_BASE = process.env.MLBB_API_BASE || "https://esportsdata-sg.mobilelegends.com";
+
+// Image path/URL helpers (see src/images.js). Kept under the same names used below.
+const {
+  getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
+  teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl,
+  PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO
+} = require("./src/images")({ root: __dirname, port: PORT });
 // Only re-check which battle is latest every few seconds, so each vMix poll costs one API call instead of two
 const BATTLE_LIST_TTL = 5000;
 
@@ -59,7 +66,6 @@ const MAX_RECENT_JUDGES = 5;
 
 // Pick slots in the Draft pick PSD, in order (left to right for the blue side, mirrored for red)
 const LANES = ["exp", "jungle", "mid", "roam", "gold"];
-const PLAYER_DIR = path.join(__dirname, "images", "players");
 // Twice the 151x301 pick slot in the PSD, so photos stay sharp
 const PLAYER_PHOTO_SIZE = { w: 302, h: 602 };
 
@@ -142,67 +148,11 @@ async function getLatestBattleId() {
 // Serve local hero images
 app.use('/images', express.static(path.join(__dirname, 'images')));
 
-// Helper to get hero image path based on ID and type (pick or ban)
-function getHeroImage(heroId, type = 'pick') {
-  const basePath = path.join(__dirname, `images/${type}`);
-  const extensions = ['.JPG', '.jpg', '.png', '.jpeg'];
-  for (const ext of extensions) {
-    const filePath = path.join(basePath, `${heroId}${ext}`);
-    if (fs.existsSync(filePath)) {
-      return `http://localhost:${PORT}/images/${type}/${heroId}${ext}`;
-    }
-  }
-  return '';
-}
-
-// Player photos are stored as images/players/<roleid>.png; _default.png is the silhouette for players without one
-function playerPhotoPath(roleid) {
-  return path.join(PLAYER_DIR, `${roleid}.png`);
-}
-
-function getPlayerImage(roleid, { fallback = true } = {}) {
-  for (const file of [`${roleid}.png`, ...(fallback ? ["_default.png"] : [])]) {
-    const filePath = path.join(PLAYER_DIR, file);
-    if (fs.existsSync(filePath)) {
-      // ?v= changes when the photo is replaced, so vMix doesn't keep showing a cached old photo
-      return `http://localhost:${PORT}/images/players/${file}?v=${Math.round(fs.statSync(filePath).mtimeMs)}`;
-    }
-  }
-  return '';
-}
-
-// Item icons are stored as images/items/<equipment id>.png; '' when we have no icon for that item
-function getItemImage(itemId) {
-  if (!itemId || !fs.existsSync(path.join(__dirname, "images", "items", `${itemId}.png`))) return "";
-  return `http://localhost:${PORT}/images/items/${itemId}.png`;
-}
-
-// Battle spell icons are stored as images/spells/<skillid>.png. Only IDs whose spell is known get a
-// file; the 12 icons by spell name are in images/spells/library/ to copy in once an ID is confirmed
-function getSpellImage(skillId) {
-  if (!skillId || !fs.existsSync(path.join(__dirname, "images", "spells", `${skillId}.png`))) return "";
-  return `http://localhost:${PORT}/images/spells/${skillId}.png`;
-}
-
-// Team logos: images/teams/team-<id>.png for teams registered in /admin. A file named after a short
-// name (images/teams/LEON.png, the older way) still works for teams that aren't registered.
-const TEAM_DIR = path.join(__dirname, "images", "teams");
-const teamLogoPath = id => path.join(TEAM_DIR, `team-${id}.png`);
-const LOGO_DIR = path.join(__dirname, "images", "logo");
-const EVENT_LOGO = path.join(LOGO_DIR, "event.png");
-
 // ---------- tournaments: one active row feeds every overlay ----------
 const DEFAULT_TOURNAMENT = { id: 0, name: "", bo: 0, match: "", game: "", title: "", accent: "#f2b155" };
-const tournamentLogoPath = id => path.join(LOGO_DIR, `tournament-${id}.png`);
 // The active tournament, or sensible defaults when none exists yet
 function activeTournament() {
   return store.tournaments.getActive() || DEFAULT_TOURNAMENT;
-}
-// URL of a tournament's logo (cache-busted), or null when no file is uploaded
-function tournamentLogoUrl(id) {
-  if (!id) return null;
-  try { return `/images/logo/tournament-${id}.png?v=${Math.round(fs.statSync(tournamentLogoPath(id)).mtimeMs)}`; }
-  catch { return null; }
 }
 
 // One-time: seed the first tournament from the legacy settings.json fields and the old event.png
@@ -222,20 +172,6 @@ function migrateTournaments() {
 migrateTournaments();
 
 // `team` is a registered team ({ id, short }) or a short name
-function getTeamLogo(team) {
-  if (!team) return "";
-  const files = typeof team === "object"
-    ? [`team-${team.id}.png`, `${team.short}.png`]
-    : [`${team}.png`];
-  for (const file of files) {
-    const full = path.join(TEAM_DIR, file);
-    if (fs.existsSync(full)) {
-      return `http://localhost:${PORT}/images/teams/${encodeURIComponent(file)}?v=${Math.round(fs.statSync(full).mtimeMs)}`;
-    }
-  }
-  return "";
-}
-
 // 8634 -> "8.6K", 950 -> "950"
 function formatGold(n) {
   const v = Number(n) || 0;

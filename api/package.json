@@ -2,19 +2,20 @@
   "name": "mlbb",
   "version": "1.0.0",
   "main": "server.js",
+  "description": "MLBB live-data proxy and vMix overlays (draft / end-match / MVP) with an admin panel",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "axios": "^1.10.0",
     "better-sqlite3": "^11.10.0",
     "express": "^5.1.0",
-    "jimp": "^1.6.0",
-    "node-fetch": "^3.3.2",
-    "ws": "^8.18.2"
+    "jimp": "^1.6.0"
   }
 }
