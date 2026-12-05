@@ -122,6 +122,7 @@
   <div class="debug" id="debug"></div>
 </div>
 
+<script src="/theme.js"></script>
 <script>
 const POLL_MS = 3000;
 const params = new URLSearchParams(location.search);
@@ -131,8 +132,15 @@ const $ = id => document.getElementById(id);
 const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
 const LANE_NAME = { exp: "EXP LANE", jungle: "JUNGLE", mid: "MID LANE", roam: "ROAM", gold: "GOLD LANE" };
 
-$("mg").textContent = [params.get("match") && `MATCH ${params.get("match")}`, params.get("game") && `GAME ${params.get("game")}`]
-  .filter(Boolean).join(" - ");
+// Match / game label: URL params win, else the series info set in /admin (filled in from /postdata)
+const urlMatch = params.get("match") || "";
+const urlGame = params.get("game") || "";
+function setMatchGame(info) {
+  const matchNo = urlMatch || info?.match || "";
+  const gameNo = urlGame || info?.game || "";
+  $("mg").textContent = [matchNo && `MATCH ${matchNo}`, gameNo && `GAME ${gameNo}`].filter(Boolean).join(" - ");
+}
+setMatchGame(null);
 for (let i = 0; i < 6; i++) $("items").insertAdjacentHTML("beforeend", `<div class="circle" style="--i:${i + 1}"></div>`);
 
 // Load an optional image; `onClass` goes on `holder` only when the file exists
@@ -221,6 +229,7 @@ async function poll() {
     const res = await fetch(dataUrl, { cache: "no-store" });
     const data = await res.json();
     if (data.error) throw new Error(data.error);
+    setMatchGame(data.match_info);
     // Play the entrance once per game/player
     const key = `${data.battle_id}|${params.get("team")}|${params.get("slot")}`;
     if (key !== shown) {

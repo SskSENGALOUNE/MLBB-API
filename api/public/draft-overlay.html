@@ -10,18 +10,22 @@
 <style>
   /*
     Draft pick/ban overlay for a vMix Web Browser input, 1920x1080.
-    URL options:  ?bg=1   dark background (full-screen draft scene) instead of transparent
-                  ?demo=1 fake draft that plays by itself, for previewing the design
+    URL options:  ?bg=1        dark background (full-screen draft scene) instead of transparent
+                  ?demo=1      fake draft that plays by itself, for previewing the design
+                  ?title=NAME  tournament name shown on the centre header (defaults to "DRAFT")
     Optional images (served from api/images):
       logo/event.png      event logo, top of the centre panel
       teams/<SHORT>.png   team logo, named after the team's short name set in /admin (e.g. teams/LEON.png)
       lanes/<lane>.png    lane icon (exp, jungle, mid, roam, gold) instead of the built-in one
 
-    Layout (px): 24 margin | 5 cards × 142 + 4 gaps × 8 | 10 | centre 368 | 10 | 5 cards | 24 margin
+    Layout (px): 0 margin | 5 cards × 147 + 4 gaps × 8 | 9 | centre 368 | 9 | 5 cards | 0 margin
+                 cards and centre panel sit flush to the left, right and bottom edges
   */
   :root {
-    --blue: #2f8cff;
-    --red: #ff3b4e;
+    /* Theme accent — shared with the end-match / MVP overlays, set in /admin.
+       The whole draft overlay (frame and both team sides) uses this one colour. */
+    --accent: #f2b155;
+    --accent-dim: rgba(242, 177, 85, 0.35);
     --panel: rgba(8, 12, 22, 0.92);
     --slot: #121a2b;
     --line: rgba(255, 255, 255, 0.14);
@@ -37,26 +41,36 @@
   }
   body.bg {
     background:
-      radial-gradient(ellipse at 20% 0%, rgba(47, 140, 255, 0.25), transparent 55%),
-      radial-gradient(ellipse at 80% 0%, rgba(255, 59, 78, 0.25), transparent 55%),
+      radial-gradient(ellipse at 20% 0%, var(--accent-dim), transparent 55%),
+      radial-gradient(ellipse at 80% 0%, var(--accent-dim), transparent 55%),
       #070a12;
   }
   /* Designed at 1920x1080; fit() scales it to any window, so it previews fine in a normal browser */
   .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-  .side-1 { --side: var(--blue); --side-soft: rgba(47, 140, 255, .25); }
-  .side-2 { --side: var(--red); --side-soft: rgba(255, 59, 78, .25); }
+  /* Both sides use the theme accent — no separate blue / red team colours */
+  .side-1, .side-2 { --side: var(--accent); --side-soft: var(--accent-dim); }
 
   /* ---------- centre panel: event logo · team logos + turn arrow · phase + timer ---------- */
   .center {
-    position: absolute; bottom: 24px; left: 50%; width: 368px; height: 366px; transform: translateX(-50%);
+    position: absolute; bottom: 0; left: 50%; width: 368px; height: 390px; transform: translateX(-50%);
     display: flex; flex-direction: column; overflow: hidden;
-    background: var(--panel); border: 2px solid var(--line);
+    background: var(--panel); border: 2px solid var(--accent);
   }
-  .center .event { height: 100px; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
-  .center .event img { max-width: 300px; max-height: 80px; object-fit: contain; display: none; }
-  .center .event .event-text { font-size: 30px; letter-spacing: 12px; color: var(--muted); }
+  .center .event {
+    height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    border-bottom: 1px solid var(--accent-dim); padding: 0 10px;
+  }
+  .center .event img { max-width: 300px; max-height: 76px; object-fit: contain; display: none; }
+  .center .event .event-text {
+    order: -1; /* name sits above the logo */
+    font-size: 30px; letter-spacing: 12px; color: #fff; text-align: center; line-height: 1.1;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .center.has-event-logo .event img { display: block; }
+  /* With a logo: hide the name unless a tournament name was given, then show it small above the logo */
   .center.has-event-logo .event .event-text { display: none; }
+  .center.has-event-logo.has-title .event img { max-height: 54px; }
+  .center.has-event-logo.has-title .event .event-text { display: block; font-size: 15px; letter-spacing: 5px; }
 
   .center .match { flex: 1; display: grid; grid-template-columns: 1fr 92px 1fr; align-items: center; padding: 0 8px; }
   .tm { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
@@ -76,21 +90,21 @@
   .tm.active .short { color: var(--side); }
 
   /* Arrow points at the side whose turn it is (ban or pick); it flips with a little bounce */
-  .arrow { display: grid; place-items: center; opacity: 0; transition: opacity .3s; color: var(--turn, var(--red)); }
+  .arrow { display: grid; place-items: center; opacity: 0; transition: opacity .3s; color: var(--turn, var(--accent)); }
   .arrow.on { opacity: 1; }
   .arrow .flip { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
   .arrow.right .flip { transform: scaleX(-1); }
   .arrow svg {
     display: block; width: 74px; height: 60px;
-    filter: drop-shadow(0 0 10px var(--turn, var(--red)));
+    filter: drop-shadow(0 0 10px var(--turn, var(--accent)));
     animation: nudge 1s ease-in-out infinite;
   }
   @keyframes nudge { 50% { transform: translateX(-9px); } }
 
   .strip {
     height: 66px; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center;
-    border-top: 1px solid var(--line);
-    background: linear-gradient(90deg, rgba(47, 140, 255, .3), transparent 38%, transparent 62%, rgba(255, 59, 78, .3));
+    border-top: 1px solid var(--accent-dim);
+    background: linear-gradient(90deg, var(--accent-dim), transparent 38%, transparent 62%, var(--accent-dim));
   }
   .strip .action, .strip .who {
     padding: 0 12px; font-size: 22px; letter-spacing: 3px; font-weight: 700; color: var(--turn, var(--muted));
@@ -107,13 +121,13 @@
 
   /* ---------- bans: one strip right above each player's card (the hero that player banned) ---------- */
   .bans { position: absolute; bottom: 330px; display: flex; gap: 8px; }
-  .bans.side-1 { left: 24px; }
-  .bans.side-2 { right: 24px; flex-direction: row-reverse; }
+  .bans.side-1 { left: 0; }
+  .bans.side-2 { right: 0; flex-direction: row-reverse; }
   .ban {
-    position: relative; width: 142px; height: 60px; overflow: hidden;
+    position: relative; width: 147px; height: 60px; overflow: hidden;
     background: var(--slot); border: 2px solid var(--line);
   }
-  /* Banned hero pops in at full colour, then fades to grey and gets a red ✕ */
+  /* Banned hero pops in at full colour, then fades to grey and gets an accent ✕ */
   .ban img {
     display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 18%;
     opacity: 0; transform: scale(1.35);
@@ -122,18 +136,18 @@
   .ban.filled img { opacity: 1; transform: scale(1); filter: grayscale(1) brightness(.7); }
   .ban::after {
     content: "✕"; position: absolute; top: 4px; right: 7px; font: 700 22px/1 system-ui, sans-serif;
-    color: var(--red); text-shadow: 0 0 6px rgba(0, 0, 0, .8);
+    color: var(--accent); text-shadow: 0 0 6px rgba(0, 0, 0, .8);
     transform: scale(0); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1);
   }
   .ban.filled::after { transform: scale(1); transition-delay: .45s; }
   .ban.active { border-color: var(--side); animation: slotPulse 1s ease-in-out infinite; }
 
   /* ---------- pick cards ---------- */
-  .cards { position: absolute; bottom: 24px; display: flex; gap: 8px; }
-  .cards.side-1 { left: 24px; }
-  .cards.side-2 { right: 24px; flex-direction: row-reverse; }
+  .cards { position: absolute; bottom: 0; display: flex; gap: 8px; }
+  .cards.side-1 { left: 0; }
+  .cards.side-2 { right: 0; flex-direction: row-reverse; }
   .card {
-    position: relative; width: 142px; height: 300px; overflow: hidden;
+    position: relative; width: 147px; height: 324px; overflow: hidden;
     background: var(--slot); border: 2px solid var(--line);
   }
   .card::before { /* team colour strip */
@@ -250,8 +264,9 @@
   <div class="debug" id="debug"></div>
 </div>
 
+<script src="/theme.js"></script>
 <script>
-const POLL_MS = 1000;
+const POLL_MS = 500;
 const params = new URLSearchParams(location.search);
 if (params.has("bg")) document.body.classList.add("bg");
 if (params.has("debug")) document.body.classList.add("show-debug");
@@ -262,7 +277,7 @@ const PHASE_LABEL = {
   loading: "LOADING", play: "IN GAME", end: "GAME END"
 };
 const SIDE_NAME = { 1: "BLUE", 2: "RED" };
-const SIDE_COLOR = { 1: "var(--blue)", 2: "var(--red)" };
+const SIDE_COLOR = { 1: "var(--accent)", 2: "var(--accent)" };
 const DEFAULT_PHOTO = "/images/players/_default.png";
 
 // The server builds image URLs as http://localhost:PORT/...; load them from whatever host served
@@ -299,7 +314,22 @@ for (const side of [1, 2]) {
 }
 
 const center = document.getElementById("center");
-optionalImage(document.getElementById("event-logo"), center, "has-event-logo", "/images/logo/event.png");
+optionalImage(document.getElementById("event-logo"), center, "has-event-logo", "/event-logo.png");
+// Tournament name on the centre header: ?title= wins, else the name set in /admin, else "DRAFT"
+const urlTitle = (params.get("title") || "").trim();
+const eventTextEl = center.querySelector(".event-text");
+let adminEventName = ""; // fetched from /admin, used as a fallback (so it shows in demo too)
+function setEventName(name) {
+  const text = (urlTitle || name || adminEventName || "").trim();
+  eventTextEl.textContent = text ? text.toUpperCase() : "DRAFT";
+  center.classList.toggle("has-title", !!text);
+}
+setEventName("");
+// Pull the event name set in /admin once at startup, so it shows even with demo data
+fetch("/api/theme", { cache: "no-store" })
+  .then(r => r.json())
+  .then(t => { adminEventName = (t.eventName || "").trim(); setEventName(""); })
+  .catch(() => {});
 
 // Built-in lane icons (drawn in the team colour). Put images/lanes/<lane>.png on the server to use your own
 const LANE_ICON = {
@@ -335,10 +365,12 @@ function setTeam(side, team, active) {
   tm.querySelector(".short").textContent = label;
   tm.querySelector(".badge").textContent = label.slice(0, 3);
   tm.classList.toggle("active", active);
-  const key = team.short || team.name || "";
-  if (tm.dataset.key !== key) {
-    tm.dataset.key = key;
-    optionalImage(tm.querySelector(".logo img"), tm, "has-logo", key ? `/images/teams/${encodeURIComponent(key)}.png` : "");
+  // The server sends the logo URL (registered teams); otherwise try a file named after the short name
+  const short = team.short || team.name || "";
+  const logoUrl = team.logo ? localUrl(team.logo) : (short ? `/images/teams/${encodeURIComponent(short)}.png` : "");
+  if (tm.dataset.key !== logoUrl) {
+    tm.dataset.key = logoUrl;
+    optionalImage(tm.querySelector(".logo img"), tm, "has-logo", logoUrl);
   }
   return label;
 }
@@ -386,6 +418,7 @@ setInterval(renderClock, 200);
 function render(data) {
   const state = data.state || "";
   const turn = data.turn;
+  setEventName(data.event || "");
   clock = { left: Number(data.state_left_time) || 0, syncedAt: Date.now(), paused: !!data.paused, state };
   renderClock();
 
@@ -462,7 +495,8 @@ function startDemo() {
     campid, name: campid === 1 ? "Team Aurora" : "Team Inferno", short: campid === 1 ? "AUR" : "INF",
     players: lanes.map((lane, i) => ({
       lane, name: names[campid][i], hero_id: 0, picking: false,
-      player_image: "/images/players/_default.png",
+      // Placeholder portraits for the demo (campid 1 -> demo1-5, campid 2 -> demo6-10)
+      player_image: `/images/players/demo${(campid - 1) * 5 + i + 1}.jpg`,
       ban_hero_id: 0, ban_image: "", banning: false
     }))
   }));
@@ -508,12 +542,13 @@ function startDemo() {
   tick();
 }
 
-// Scale the 1920x1080 stage to the window (exactly 1x in a 1920x1080 vMix input), centred
+// Scale the 1920x1080 stage to fill the window WIDTH (exactly 1x in a 1920x1080 vMix input) and
+// pin it to the bottom, so the bottom bar always reaches both side edges. In a window that isn't
+// 16:9 the empty, transparent top simply overflows above the view — there's nothing up there.
 function fit() {
   const stage = document.querySelector(".stage");
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  stage.style.transform =
-    `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  const s = innerWidth / 1920;
+  stage.style.transform = `translate(0px, ${innerHeight - 1080 * s}px) scale(${s})`;
 }
 addEventListener("resize", fit);
 fit();

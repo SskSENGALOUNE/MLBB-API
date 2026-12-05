@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ทัวร์ · MLBB Admin</title>
+<link rel="stylesheet" href="/admin-base.css">
+<style>
+  .t-item { align-items: center; }
+  .t-item .radio-active input { width: auto; flex: none; }
+  .color-field { display: flex; align-items: center; gap: 8px; }
+  .color-field input[type="color"] { width: 46px; height: 38px; padding: 2px; flex: none; }
+  .color-field input[type="text"] { width: 110px; flex: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <h1>จัดการทัวร์นาเมนต์</h1>
+    <div class="me">
+      <span id="meName"></span>
+      <button id="logout" type="button" class="secondary small">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a href="/admin">🔴 Live</a>
+    <a href="/admin/teams">👥 ทีม</a>
+    <a href="/admin/tournaments">🏆 ทัวร์</a>
+  </nav>
+
+  <section class="card live-only">
+    <h2 id="formTitle">เพิ่มทัวร์นาเมนต์</h2>
+    <div class="row-form">
+      <input id="tName" maxlength="60" placeholder="ชื่องาน เช่น MPL LS SEASON 14" style="flex:2 1 220px">
+      <input id="tTitle" maxlength="40" placeholder="หัวข้อจอสรุป เช่น GRAND FINAL (ไม่ใส่ก็ได้)" style="flex:2 1 200px">
+    </div>
+    <div class="row-form" style="margin-top:8px">
+      <label>Best of
+        <select id="tBo">
+          <option value="0">—</option><option value="1">BO1</option><option value="3">BO3</option>
+          <option value="5">BO5</option><option value="7">BO7</option>
+        </select>
+      </label>
+      <input id="tMatch" maxlength="10" placeholder="Match เช่น 1" style="width:110px;flex:none">
+      <input id="tGame" maxlength="10" placeholder="Game เช่น 2" style="width:110px;flex:none">
+      <span class="color-field">สี
+        <input id="tColor" type="color" value="#f2b155">
+        <input id="tHex" type="text" maxlength="7" value="#f2b155">
+      </span>
+    </div>
+    <div class="buttons">
+      <button id="tSave" type="button">เพิ่มทัวร์นาเมนต์</button>
+      <button id="tCancel" type="button" class="secondary" hidden>ยกเลิก</button>
+    </div>
+    <div class="msg" id="tMsg"></div>
+    <div class="hint">สร้างทัวร์ก่อน แล้วค่อยอัปโหลดโลโก้จากรายการด้านล่าง · เลือก ◉ เพื่อตั้งทัวร์ที่ใช้งาน (ค่าจะไปขึ้นทุกจอ)</div>
+  </section>
+
+  <section class="card">
+    <h2>ทัวร์นาเมนต์ทั้งหมด</h2>
+    <div class="list" id="tList"><div class="empty">กำลังโหลด…</div></div>
+    <input type="file" id="tLogoInput" accept="image/png,image/jpeg,image/webp" hidden>
+  </section>
+</main>
+
+<script src="/admin-common.js"></script>
+<script>
+  const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
+  let editingId = null;
+  let logoForId = null;
+  let activeId = null;
+
+  // keep the colour picker and hex field in sync
+  $("tColor").addEventListener("input", () => $("tHex").value = $("tColor").value);
+  $("tHex").addEventListener("input", () => { const v = $("tHex").value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(v)) $("tColor").value = v; });
+
+  function readForm() {
+    return {
+      id: editingId || undefined,
+      name: $("tName").value.trim(),
+      title: $("tTitle").value.trim(),
+      bo: Number($("tBo").value) || 0,
+      match: $("tMatch").value.trim(),
+      game: $("tGame").value.trim(),
+      accent: $("tHex").value.trim()
+    };
+  }
+  function resetForm() {
+    editingId = null;
+    $("tName").value = ""; $("tTitle").value = ""; $("tBo").value = "0"; $("tMatch").value = ""; $("tGame").value = "";
+    $("tColor").value = "#f2b155"; $("tHex").value = "#f2b155";
+    $("formTitle").textContent = "เพิ่มทัวร์นาเมนต์";
+    $("tSave").textContent = "เพิ่มทัวร์นาเมนต์";
+    $("tCancel").hidden = true;
+  }
+  function editTournament(t) {
+    editingId = t.id;
+    $("tName").value = t.name || ""; $("tTitle").value = t.title || "";
+    $("tBo").value = String(t.bo || 0); $("tMatch").value = t.match || ""; $("tGame").value = t.game || "";
+    const hex = /^#[0-9a-fA-F]{6}$/.test(t.accent) ? t.accent : "#f2b155";
+    $("tColor").value = hex; $("tHex").value = hex;
+    $("formTitle").textContent = `แก้ไข: ${t.name}`;
+    $("tSave").textContent = "บันทึกการแก้ไข";
+    $("tCancel").hidden = false;
+    $("tName").scrollIntoView({ block: "center" }); $("tName").focus();
+  }
+  $("tCancel").addEventListener("click", resetForm);
+
+  $("tSave").addEventListener("click", async () => {
+    const body = readForm();
+    if (!body.name) return say("tMsg", "bad", "ต้องใส่ชื่อทัวร์นาเมนต์");
+    try {
+      const t = await api("/api/tournaments", { method: "POST", body });
+      say("tMsg", "ok", `${editingId ? "แก้ไข" : "เพิ่ม"}ทัวร์ ${t.name} แล้ว ✓`);
+      resetForm(); load();
+    } catch (err) { say("tMsg", "bad", err.message); }
+  });
+
+  async function setActive(id) {
+    try { await api(`/api/tournaments/${id}/active`, { method: "POST" }); load(); }
+    catch (err) { say("tMsg", "bad", err.message); }
+  }
+  async function removeTournament(t) {
+    if (!confirm(`ลบทัวร์ ${t.name}?`)) return;
+    try { await api(`/api/tournaments/${t.id}`, { method: "DELETE" }); say("tMsg", "ok", `ลบ ${t.name} แล้ว`); load(); }
+    catch (err) { say("tMsg", "bad", err.message); }
+  }
+  async function removeLogo(t) {
+    try { await api(`/api/tournaments/${t.id}/logo`, { method: "DELETE" }); load(); }
+    catch (err) { say("tMsg", "bad", err.message); }
+  }
+  $("tLogoInput").addEventListener("change", async () => {
+    const file = $("tLogoInput").files[0];
+    if (!file || !logoForId) return;
+    if (file.size > 10 * 1024 * 1024) return say("tMsg", "bad", "ไฟล์ใหญ่เกิน 10 MB");
+    say("tMsg", "", "กำลังอัปโหลดโลโก้…");
+    try { await api(`/api/tournaments/${logoForId}/logo`, { method: "POST", body: { image: await readFile(file) } }); say("tMsg", "ok", "อัปโหลดโลโก้แล้ว ✓ (จอที่เปิดอยู่ต้องรีโหลด)"); load(); }
+    catch (err) { say("tMsg", "bad", err.message); }
+  });
+
+  function render(tournaments) {
+    const list = $("tList");
+    list.innerHTML = "";
+    if (!tournaments.length) { list.innerHTML = `<div class="empty">ยังไม่มีทัวร์นาเมนต์ เพิ่มด้านบนได้เลย</div>`; return; }
+    for (const t of tournaments) {
+      const item = document.createElement("div");
+      item.className = "item t-item";
+
+      const radioWrap = document.createElement("label");
+      radioWrap.className = "radio-active live-only";
+      radioWrap.title = "ตั้งเป็นทัวร์ที่ใช้งาน";
+      const radio = document.createElement("input");
+      radio.type = "radio"; radio.name = "activeT"; radio.checked = t.active === 1;
+      radio.addEventListener("change", () => setActive(t.id));
+      radioWrap.append(radio);
+
+      const img = document.createElement("img");
+      img.className = "thumb"; img.alt = "";
+      if (t.logo) img.src = localUrl(t.logo); else img.classList.add("missing");
+
+      const main = document.createElement("div");
+      main.className = "main";
+      main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
+      main.querySelector(".title").textContent = (t.name || "(ไม่มีชื่อ)") + (t.active ? "  ● ใช้งานอยู่" : "");
+      const bits = [BO_LABEL[t.bo] || "", t.title || "", t.match && `Match ${t.match}`, t.game && `Game ${t.game}`].filter(Boolean);
+      main.querySelector(".meta").textContent = bits.join(" · ") || "—";
+
+      const actions = document.createElement("div");
+      actions.className = "actions live-only";
+      actions.append(
+        button(t.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้", () => { logoForId = t.id; $("tLogoInput").value = ""; $("tLogoInput").click(); }),
+        ...(t.logo ? [button("ลบโลโก้", () => removeLogo(t), true)] : []),
+        button("แก้ไข", () => editTournament(t), true),
+        button("ลบ", () => removeTournament(t), true)
+      );
+
+      item.append(radioWrap, img, main, actions);
+      list.append(item);
+    }
+  }
+
+  async function load() {
+    try {
+      const { tournaments, activeId: aid } = await api("/api/tournaments");
+      activeId = aid;
+      render(tournaments);
+    } catch (err) { $("tList").innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${err.message}</div>`; }
+  }
+
+  // role gating (hide live-only editing for media) + username
+  async function initMe() {
+    try { const { me, auth } = await api("/api/status"); applyMe(me, auth); } catch {}
+  }
+
+  initMe();
+  load();
+</script>
+</body>
+</html>

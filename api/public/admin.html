@@ -4,68 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MLBB Live Admin</title>
-<style>
-  :root {
-    --bg: #f4f5f7; --card: #ffffff; --text: #1d2129; --muted: #6b7280; --border: #e3e5e8;
-    --accent: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #111318; --card: #1b1e25; --text: #e7e9ee; --muted: #9aa1ad; --border: #2c313b;
-            --accent: #60a5fa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Noto Sans Lao", sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 20px; margin: 0 0 20px; }
-  h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 20px; }
-  .label { color: var(--muted); font-size: 13px; }
-  .value { font-size: 17px; font-weight: 600; word-break: break-all; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
-  .ok { color: var(--ok); } .ok .dot { background: var(--ok); }
-  .warn { color: var(--warn); } .warn .dot { background: var(--warn); }
-  .bad { color: var(--bad); } .bad .dot { background: var(--bad); }
-  form { display: flex; gap: 10px; flex-wrap: wrap; }
-  input { flex: 1 1 200px; font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
-          background: var(--bg); color: var(--text); }
-  button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .msg { margin-top: 12px; min-height: 1.5em; }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
-  code { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; font-size: 13px; }
-  ul { margin: 8px 0 0; padding-left: 20px; }
-  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-  .team { border-left: 4px solid var(--side); padding-left: 12px; }
-  .team.blue { --side: #3b82f6; } .team.red { --side: #ef4444; }
-  .team h3 { margin: 0 0 8px; font-size: 15px; }
-  .team input { width: 100%; margin-bottom: 8px; }
-  .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
-  button.small { padding: 5px 10px; font-size: 13px; }
-  .roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-  .player { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
-  .player:first-of-type { border-top: 0; }
-  .player img { width: 40px; height: 80px; object-fit: cover; border-radius: 4px; background: var(--bg); flex: none; }
-  .player .who { flex: 1; min-width: 0; }
-  .player .pname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .player .pid { color: var(--muted); font-size: 12px; white-space: nowrap; }
-  .player .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  select { font: inherit; font-size: 13px; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border);
-           background: var(--bg); color: var(--text); }
-  .missing { outline: 2px dashed var(--warn); outline-offset: -2px; }
-  .recent { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .recent:empty { display: none; }
-  .recent .label { width: 100%; }
-  .recent button { padding: 6px 12px; font-size: 14px; background: transparent; color: var(--text); border: 1px solid var(--border); }
-  .recent button:hover { border-color: var(--accent); }
-  .recent button.current { border-color: var(--ok); color: var(--ok); cursor: default; }
-</style>
+<link rel="stylesheet" href="/admin-base.css">
 </head>
 <body>
 <main>
-  <h1>MLBB Live Data · Admin</h1>
+  <div class="topbar">
+    <h1>MLBB Live Data · Admin</h1>
+    <div class="me">
+      <span id="meName"></span>
+      <button id="logout" type="button" class="secondary small">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a href="/admin">🔴 Live</a>
+    <a href="/admin/teams">👥 ทีม</a>
+    <a href="/admin/tournaments">🏆 ทัวร์</a>
+  </nav>
 
   <section class="card">
     <h2>สถานะตอนนี้</h2>
@@ -81,6 +36,18 @@
   </section>
 
   <section class="card">
+    <h2>ทัวร์นาเมนต์ที่ใช้งานอยู่</h2>
+    <div class="tsum">
+      <img id="tLogo" alt="" style="display:none">
+      <div>
+        <div class="name" id="tName">—</div>
+        <div class="label" id="tMeta"></div>
+      </div>
+    </div>
+    <div class="hint">ชื่อ/โลโก้/สี/ข้อมูลซีรีส์ที่ขึ้นจอมาจากทัวร์นี้ · <a href="/admin/tournaments">จัดการทัวร์ &amp; สลับทัวร์ →</a></div>
+  </section>
+
+  <section class="card live-only">
     <h2>ชื่อทีมที่แสดงบนจอ</h2>
     <div class="teams">
       <div class="team blue">
@@ -99,25 +66,16 @@
     <div class="buttons">
       <button id="saveTeams" type="button">บันทึกชื่อทีม</button>
       <button id="swapTeams" type="button" class="secondary">⇄ สลับฝั่ง</button>
-      <button id="clearTeams" type="button" class="secondary">ใช้ชื่อจาก API</button>
+      <button id="clearTeams" type="button" class="secondary">ล้าง (ให้ระบบเลือกทีมเอง)</button>
     </div>
     <div class="msg" id="teamMsg"></div>
-    <div class="hint">ช่องที่เว้นว่างจะใช้ชื่อจาก API แทน ใช้ได้กับทุกกราฟิก (แบน/พิค, ระหว่างเกม, MVP) ถ้าเกมถัดไปทีมสลับฝั่ง ให้กด "สลับฝั่ง"</div>
-  </section>
-
-  <section class="card">
-    <h2>นักแข่งในห้องตอนนี้ (รูป + เลน)</h2>
-    <div class="roster" id="roster"><div class="hint">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</div></div>
-    <div class="msg" id="playerMsg"></div>
     <div class="hint">
-      รูปผูกกับ Game ID จึงใช้ได้ทั้งทัวร์นาเมนต์ แม้ผู้เล่นจะเปลี่ยนชื่อในเกม · รองรับ PNG/JPG ระบบจะย่อเป็น 302×602 (สัดส่วนช่องพิค) และครอปจากด้านบนไว้ให้หน้าอยู่ในกรอบ ·
-      ผู้เล่นที่ยังไม่มีรูปจะมีกรอบเส้นประ และบนจอจะขึ้นรูปเงาแทน ·
-      เลนใช้จัดลำดับช่องพิคให้ตรงกับไอคอนเลนใน PSD (<code>lane_slots</code>)
+      <b>ปกติให้เว้นว่างไว้</b> ระบบจะดูจาก Game ID ของผู้เล่นในห้องว่าฝั่งไหนเป็นทีมที่ลงทะเบียนทีมไหน แล้วขึ้นชื่อและโลโก้เอง ·
+      พิมพ์ชื่อเฉพาะเมื่ออยากบังคับชื่อที่ขึ้นจอ · ลงทะเบียนทีม/นักแข่งได้ที่หน้า <a href="/admin/teams">ทีม</a>
     </div>
-    <input type="file" id="photoInput" accept="image/png,image/jpeg" hidden>
   </section>
 
-  <section class="card">
+  <section class="card live-only">
     <h2>เปลี่ยน Judge ID (บัญชีกรรมการ)</h2>
     <form id="form">
       <input id="judgeInput" inputmode="numeric" autocomplete="off" placeholder="Game ID ของบัญชีกรรมการ เช่น 76751172">
@@ -125,209 +83,99 @@
     </form>
     <div class="recent" id="recent"></div>
     <div class="msg" id="msg"></div>
-    <div class="hint">กดปุ่ม ID ด้านบนเพื่อสลับไปใช้ ID ที่เคยใช้ (เก็บ 5 ตัวล่าสุด) · ระบบจะเช็กกับ MLBB ก่อนว่าเป็นบัญชีกรรมการจริง แล้วสลับไปดึงห้องล่าสุดของบัญชีนั้นทันที โดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์</div>
+    <div class="hint">กดปุ่ม ID ด้านบนเพื่อสลับไปใช้ ID ที่เคยใช้ (เก็บ 5 ตัวล่าสุด) · ระบบจะเช็กกับ MLBB ก่อนว่าเป็นบัญชีกรรมการจริง แล้วสลับไปดึงห้องล่าสุดทันที</div>
   </section>
 
   <section class="card">
     <h2>ลิงก์สำหรับ vMix</h2>
     <div>ระหว่างเกม: <code id="linkLive"></code></div>
     <div style="margin-top:6px">หลังจบเกม: <code id="linkPost"></code></div>
+    <div style="margin-top:6px">Draft overlay: <code id="linkDraft"></code></div>
+    <div style="margin-top:6px">End-match: <code id="linkPostgame"></code></div>
+    <div style="margin-top:6px">Player of the Game: <code id="linkMvp"></code></div>
+  </section>
+
+  <section class="card live-only">
+    <h2>ผู้ใช้</h2>
+    <div class="list" id="userList"></div>
+    <form class="row-form" id="userForm" style="margin-top:12px">
+      <input id="uName" maxlength="32" placeholder="ชื่อผู้ใช้" autocomplete="off" required>
+      <input id="uPass" type="password" minlength="8" placeholder="รหัสผ่าน (อย่างน้อย 8 ตัว)" autocomplete="new-password" required>
+      <button type="submit" id="uSave">เพิ่มผู้ใช้ media</button>
+    </form>
+    <div class="msg" id="userMsg"></div>
+    <div class="hint" id="userHint">
+      <b>live</b> = คนคุมไลฟ์ (มีได้คนเดียว) ทำได้ทุกอย่าง · <b>media</b> = ลงทะเบียนทีม โลโก้ นักแข่ง รูป และเลนได้ แต่เปลี่ยน Judge ID, ชื่อทีมบนจอ, ทัวร์ และผู้ใช้ไม่ได้
+    </div>
+  </section>
+
+  <section class="card" id="myPassCard">
+    <h2>เปลี่ยนรหัสผ่านของฉัน</h2>
+    <form class="row-form" id="myPassForm">
+      <input id="curPass" type="password" placeholder="รหัสผ่านปัจจุบัน" autocomplete="current-password" required>
+      <input id="newPass" type="password" minlength="8" placeholder="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" autocomplete="new-password" required>
+      <button type="submit">เปลี่ยนรหัสผ่าน</button>
+    </form>
+    <div class="msg" id="myPassMsg"></div>
   </section>
 </main>
 
+<script src="/admin-common.js"></script>
 <script>
-  const $ = id => document.getElementById(id);
   const STATE_LABELS = { end: "จบเกม" };
+  const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
 
   $("linkLive").textContent = location.origin + "/vmix-data";
   $("linkPost").textContent = location.origin + "/postdata";
+  $("linkDraft").textContent = location.origin + "/draft-overlay";
+  $("linkPostgame").textContent = location.origin + "/endmatch";
+  $("linkMvp").textContent = location.origin + "/mvp-overlay";
 
   function setHealth(cls, text) {
     $("health").className = "value " + cls;
     $("health").innerHTML = '<span class="dot"></span>';
     $("health").append(text);
   }
-
   function formatTime(sec) {
     if (typeof sec !== "number") return "-";
     return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
   }
 
+  // ---------- team names on screen ----------
   let teamsLoaded = false;
-
   function fillTeams(teams) {
     for (const campid of [1, 2]) {
       $("name" + campid).value = teams?.[campid]?.name || "";
       $("short" + campid).value = teams?.[campid]?.short || "";
     }
   }
-
   function readTeams() {
     const teams = {};
     for (const campid of [1, 2]) teams[campid] = { name: $("name" + campid).value, short: $("short" + campid).value };
     return teams;
   }
-
   async function saveTeams(teams, okText) {
-    $("teamMsg").className = "msg";
-    $("teamMsg").textContent = "กำลังบันทึก…";
+    say("teamMsg", "", "กำลังบันทึก…");
     try {
-      const res = await fetch("/api/teams", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ teams })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
+      const data = await api("/api/teams", { method: "POST", body: { teams } });
       fillTeams(data.teams);
-      $("teamMsg").className = "msg ok";
-      $("teamMsg").textContent = okText + " ✓ กราฟิกจะเปลี่ยนในรอบที่ vMix ดึงข้อมูลครั้งถัดไป";
-    } catch (err) {
-      $("teamMsg").className = "msg bad";
-      $("teamMsg").textContent = err.message;
-    }
+      say("teamMsg", "ok", okText + " ✓ กราฟิกจะเปลี่ยนในรอบที่ vMix ดึงข้อมูลครั้งถัดไป");
+    } catch (err) { say("teamMsg", "bad", err.message); }
   }
-
   $("saveTeams").addEventListener("click", () => saveTeams(readTeams(), "บันทึกชื่อทีมแล้ว"));
-  $("swapTeams").addEventListener("click", () => {
-    const t = readTeams();
-    saveTeams({ 1: t[2], 2: t[1] }, "สลับฝั่งแล้ว");
-  });
+  $("swapTeams").addEventListener("click", () => { const t = readTeams(); saveTeams({ 1: t[2], 2: t[1] }, "สลับฝั่งแล้ว"); });
   $("clearTeams").addEventListener("click", () => saveTeams({ 1: {}, 2: {} }, "กลับไปใช้ชื่อจาก API แล้ว"));
 
-  const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
-  const SIDE_LABELS = { 1: "ฝั่งน้ำเงิน", 2: "ฝั่งแดง" };
-  let rosterKey = "";
-  let uploadFor = null;
-
-  // Image URLs from the server point at localhost:3000; use just the path so they load wherever this page is opened
-  const localUrl = url => { try { const u = new URL(url); return u.pathname + u.search; } catch { return url; } };
-
-  function playerMessage(cls, text) {
-    $("playerMsg").className = "msg " + cls;
-    $("playerMsg").textContent = text;
+  // ---------- active tournament summary ----------
+  function showTournament(t) {
+    $("tName").textContent = t?.name || "(ยังไม่ได้ตั้งชื่อ)";
+    const img = $("tLogo");
+    if (t?.logo) { img.src = localUrl(t.logo); img.style.display = "block"; } else { img.style.display = "none"; }
+    const bits = [BO_LABEL[t?.bo] || "", t?.title || "", t?.match && `Match ${t.match}`, t?.game && `Game ${t.game}`].filter(Boolean);
+    $("tMeta").textContent = bits.join(" · ");
   }
 
-  function renderRoster(players, lanes, teams) {
-    const roster = $("roster");
-    roster.innerHTML = "";
-    for (const campid of [1, 2]) {
-      const side = document.createElement("div");
-      side.className = "team " + (campid === 1 ? "blue" : "red");
-      const h = document.createElement("h3");
-      h.textContent = SIDE_LABELS[campid] + (teams?.[campid]?.name ? " · " + teams[campid].name : "");
-      side.append(h);
-
-      for (const p of players.filter(x => x.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0))) {
-        const row = document.createElement("div");
-        row.className = "player";
-        row.dataset.roleid = p.roleid;
-
-        const img = document.createElement("img");
-        img.alt = "";
-        row.append(img);
-
-        const who = document.createElement("div");
-        who.className = "who";
-        const name = document.createElement("div");
-        name.className = "pname";
-        name.textContent = p.name;
-        const pid = document.createElement("div");
-        pid.className = "pid";
-        pid.textContent = "Game ID " + p.roleid;
-        who.append(name, pid);
-        row.append(who);
-
-        const actions = document.createElement("div");
-        actions.className = "actions";
-        const select = document.createElement("select");
-        select.title = "เลน";
-        select.append(new Option("— เลน —", ""));
-        for (const lane of lanes) select.append(new Option(LANE_LABELS[lane] || lane, lane));
-        select.value = p.lane;
-        select.addEventListener("change", () => saveLane(p.roleid, select.value));
-        const upload = document.createElement("button");
-        upload.type = "button";
-        upload.className = "small";
-        upload.textContent = "อัปโหลดรูป";
-        upload.addEventListener("click", () => { uploadFor = p.roleid; $("photoInput").value = ""; $("photoInput").click(); });
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "small secondary remove";
-        remove.textContent = "ลบรูป";
-        remove.addEventListener("click", () => removePhoto(p.roleid));
-        actions.append(select, upload, remove);
-        who.append(actions);
-
-        applyPhoto(row, p.photo);
-        side.append(row);
-      }
-      roster.append(side);
-    }
-  }
-
-  function setPhoto(roleid, photoUrl) {
-    const row = document.querySelector(`.player[data-roleid="${roleid}"]`);
-    if (row) applyPhoto(row, photoUrl);
-  }
-
-  function applyPhoto(row, photoUrl) {
-    const img = row.querySelector("img");
-    img.src = photoUrl ? localUrl(photoUrl) : "/images/players/_default.png";
-    img.classList.toggle("missing", !photoUrl);
-    row.querySelector(".remove").hidden = !photoUrl;
-  }
-
-  async function saveLane(roleid, lane) {
-    try {
-      const res = await fetch(`/api/players/${roleid}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lane })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "บันทึกเลนไม่สำเร็จ");
-      playerMessage("ok", `บันทึกเลนของ Game ID ${roleid} แล้ว ✓`);
-    } catch (err) {
-      playerMessage("bad", err.message);
-    }
-  }
-
-  async function removePhoto(roleid) {
-    try {
-      const res = await fetch(`/api/players/${roleid}/photo`, { method: "DELETE" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "ลบรูปไม่สำเร็จ");
-      setPhoto(roleid, "");
-      playerMessage("ok", `ลบรูปของ Game ID ${roleid} แล้ว (บนจอจะขึ้นรูปเงาแทน)`);
-    } catch (err) {
-      playerMessage("bad", err.message);
-    }
-  }
-
-  $("photoInput").addEventListener("change", () => {
-    const file = $("photoInput").files[0];
-    const roleid = uploadFor;
-    if (!file || !roleid) return;
-    if (file.size > 10 * 1024 * 1024) return playerMessage("bad", "ไฟล์ใหญ่เกิน 10 MB");
-    playerMessage("", "กำลังอัปโหลด…");
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const res = await fetch(`/api/players/${roleid}/photo`, {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: reader.result })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "อัปโหลดไม่สำเร็จ");
-        setPhoto(roleid, data.player_image);
-        playerMessage("ok", `อัปโหลดรูปของ Game ID ${roleid} แล้ว ✓`);
-      } catch (err) {
-        playerMessage("bad", err.message);
-      }
-    };
-    reader.onerror = () => playerMessage("bad", "อ่านไฟล์ไม่ได้");
-    reader.readAsDataURL(file);
-  });
-
-  // Recent judge IDs as buttons; clicking one checks and switches to it like typing it in
+  // ---------- recent judge IDs ----------
   let recentKey = "";
   function renderRecent(ids, current) {
     const key = ids.join(",") + "|" + current;
@@ -344,47 +192,35 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = id === current ? `${id} ✓ ใช้อยู่` : id;
-      if (id === current) {
-        btn.className = "current";
-        btn.disabled = true;
-      } else {
-        btn.addEventListener("click", () => { $("judgeInput").value = id; $("form").requestSubmit(); });
-      }
+      if (id === current) { btn.className = "current"; btn.disabled = true; }
+      else btn.addEventListener("click", () => { $("judgeInput").value = id; $("form").requestSubmit(); });
       box.append(btn);
     }
   }
 
   async function refresh() {
     try {
-      const res = await fetch("/api/status");
-      const { judgeId, recentJudges, teams, lanes, players, live } = await res.json();
+      const { judgeId, recentJudges, teams, live, auth, me, activeTournament } = await api("/api/status");
+      applyMe(me, auth);
+      showTournament(activeTournament);
       renderRecent(recentJudges || [], judgeId);
-      // Rebuild the roster only when the players in the room change, so it doesn't reset a lane dropdown mid-click
-      const key = players.map(p => p.campid + ":" + p.roleid).join(",") + "|" + (teams?.[1]?.name || "") + "|" + (teams?.[2]?.name || "");
-      if (players.length && key !== rosterKey) { rosterKey = key; renderRoster(players, lanes, teams); }
-      // Fill the team inputs only once, so polling doesn't overwrite what someone is typing
       if (!teamsLoaded) { fillTeams(teams); teamsLoaded = true; }
+      const SOURCE = { manual: "ตั้งเอง", registered: "จากนักแข่งที่ลงทะเบียน", api: "ชื่อทีมในเกม" };
       for (const campid of [1, 2]) {
-        const t = (live.apiTeams || []).find(x => x.campid === campid);
-        $("api" + campid).textContent = "จาก API: " + (t ? [t.name, t.short].filter(Boolean).join(" · ") || "(ว่าง)" : "-");
+        const t = (live.sideTeams || []).find(x => x.campid === campid);
+        $("api" + campid).textContent = "ตอนนี้แสดง: " + (t ? `${[t.name, t.short].filter(Boolean).join(" · ")} (${SOURCE[t.source] || t.source})` : "-");
       }
       $("judge").textContent = judgeId;
       $("room").textContent = live.roomname || "-";
       $("state").textContent = live.state ? (STATE_LABELS[live.state] || live.state) : "-";
       $("time").textContent = formatTime(live.gameTime);
       $("battle").textContent = live.battleId || "-";
-
       const age = live.updatedAt ? Math.round((Date.now() - live.updatedAt) / 1000) : null;
       if (live.error && (!live.updatedAt || live.errorAt > live.updatedAt)) {
-        setHealth(live.updatedAt ? "warn" : "bad",
-          (live.updatedAt ? "ใช้ข้อมูลสำรองอยู่ — " : "ดึงข้อมูลไม่ได้ — ") + live.error);
-      } else if (age === null) {
-        setHealth("", "ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)");
-      } else if (age > 10) {
-        setHealth("warn", `ไม่มีข้อมูลใหม่ ${age} วินาทีแล้ว — vMix ยังดึงข้อมูลอยู่ไหม?`);
-      } else {
-        setHealth("ok", `ข้อมูลมาปกติ · อัปเดตล่าสุด ${age} วินาทีที่แล้ว`);
-      }
+        setHealth(live.updatedAt ? "warn" : "bad", (live.updatedAt ? "ใช้ข้อมูลสำรองอยู่ — " : "ดึงข้อมูลไม่ได้ — ") + live.error);
+      } else if (age === null) setHealth("", "ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)");
+      else if (age > 10) setHealth("warn", `ไม่มีข้อมูลใหม่ ${age} วินาทีแล้ว — vMix ยังดึงข้อมูลอยู่ไหม?`);
+      else setHealth("ok", `ข้อมูลมาปกติ · อัปเดตล่าสุด ${age} วินาทีที่แล้ว`);
     } catch {
       setHealth("bad", "ติดต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจว่า npm start ยังเปิดอยู่");
     }
@@ -394,35 +230,80 @@
     e.preventDefault();
     const judgeId = $("judgeInput").value.trim();
     $("saveBtn").disabled = true;
-    $("msg").className = "msg";
-    $("msg").textContent = "กำลังตรวจสอบกับ MLBB…";
+    say("msg", "", "กำลังตรวจสอบกับ MLBB…");
     try {
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ judgeId })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
-      $("msg").className = "msg ok";
-      $("msg").textContent = `บันทึกแล้ว ✓ บัญชีนี้มีประวัติ ${data.battleCount} แมตช์`;
+      const data = await api("/api/settings", { method: "POST", body: { judgeId } });
+      say("msg", "ok", `บันทึกแล้ว ✓ บัญชีนี้มีประวัติ ${data.battleCount} แมตช์`);
       if (data.recentBattles.length) {
         const ul = document.createElement("ul");
-        for (const b of data.recentBattles) {
-          const li = document.createElement("li");
-          li.textContent = `${b.reporttime} — ${b.battleid}`;
-          ul.append(li);
-        }
+        for (const b of data.recentBattles) { const li = document.createElement("li"); li.textContent = `${b.reporttime} — ${b.battleid}`; ul.append(li); }
         $("msg").append(ul);
       }
       $("judgeInput").value = "";
       refresh();
-    } catch (err) {
-      $("msg").className = "msg bad";
-      $("msg").textContent = err.message;
-    } finally {
-      $("saveBtn").disabled = false;
-    }
+    } catch (err) { say("msg", "bad", err.message); }
+    finally { $("saveBtn").disabled = false; }
+  });
+
+  // ---------- logins ----------
+  let myRole = null;
+  async function loadUsers(auth) {
+    $("uSave").textContent = auth ? "เพิ่มผู้ใช้ media" : "สร้างผู้ใช้ live (เปิดระบบ login)";
+    if (!auth) { $("userList").innerHTML = `<div class="empty">ยังไม่มีผู้ใช้ ตอนนี้ใครก็เข้าหน้านี้ได้ สร้างผู้ใช้ live คนแรกเพื่อเปิดระบบ login</div>`; return; }
+    try {
+      const { users } = await api("/api/users");
+      const list = $("userList");
+      list.innerHTML = "";
+      for (const u of users) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const main = document.createElement("div");
+        main.className = "main";
+        main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
+        main.querySelector(".title").textContent = u.username;
+        main.querySelector(".meta").textContent = `${u.role === "live" ? "live · คนคุมไลฟ์" : "media"} · สร้างเมื่อ ${u.created_at}`;
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        if (u.role === "media") actions.append(button("ตั้งรหัสใหม่", () => resetPassword(u), true), button("ลบ", () => removeUser(u), true));
+        item.append(main, actions);
+        list.append(item);
+      }
+    } catch (err) { say("userMsg", "bad", err.message); }
+  }
+  // Load the user list when we learn the role (wrap applyMe)
+  const _applyMe = applyMe;
+  applyMe = function (me, auth) {
+    _applyMe(me, auth);
+    if (me?.role !== myRole) { myRole = me?.role; if (myRole === "live") loadUsers(auth); }
+  };
+  $("userForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      const u = await api("/api/users", { method: "POST", body: { username: $("uName").value, password: $("uPass").value } });
+      $("userForm").reset();
+      say("userMsg", "ok", `สร้างผู้ใช้ ${u.username} (${u.role}) แล้ว ✓`);
+      if (u.role === "live") return location.reload();
+      loadUsers(true);
+    } catch (err) { say("userMsg", "bad", err.message); }
+  });
+  async function resetPassword(u) {
+    const pw = prompt(`รหัสผ่านใหม่ของ ${u.username} (อย่างน้อย 8 ตัว)`);
+    if (!pw) return;
+    try { await api(`/api/users/${u.id}/password`, { method: "POST", body: { password: pw } }); say("userMsg", "ok", `ตั้งรหัสใหม่ให้ ${u.username} แล้ว (ถูกออกจากระบบทุกเครื่อง)`); }
+    catch (err) { say("userMsg", "bad", err.message); }
+  }
+  async function removeUser(u) {
+    if (!confirm(`ลบผู้ใช้ ${u.username}?`)) return;
+    try { await api(`/api/users/${u.id}`, { method: "DELETE" }); loadUsers(true); }
+    catch (err) { say("userMsg", "bad", err.message); }
+  }
+  $("myPassForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      await api("/api/me/password", { method: "POST", body: { current: $("curPass").value, password: $("newPass").value } });
+      $("myPassForm").reset();
+      say("myPassMsg", "ok", "เปลี่ยนรหัสผ่านแล้ว ✓ เครื่องอื่นที่ใช้บัญชีนี้จะถูกออกจากระบบ");
+    } catch (err) { say("myPassMsg", "bad", err.message); }
   });
 
   refresh();

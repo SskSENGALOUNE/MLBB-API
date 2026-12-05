@@ -17,6 +17,8 @@ try {
   if (err.code !== "ENOENT") throw err;
 }
 
+const store = require("./db"); // SQLite: users, registered teams and players (after .env, which may set DB_FILE)
+
 const AUTHKEY = process.env.MLBB_AUTHKEY;
 if (!AUTHKEY) {
   console.error("MLBB_AUTHKEY is missing. Copy .env.example to .env in the api folder and put the authkey in it.");
@@ -38,14 +40,20 @@ let liveStatus = {};
 
 // Settings changed from the admin page, kept in settings.json so they survive a restart
 const SETTINGS_FILE = path.join(__dirname, "settings.json");
-// teams: display names per side (campid 1 = blue, 2 = red); empty means use the name from the API
-// players: per Game ID (roleid) settings, e.g. { "56852599": { lane: "jungle" } }
+// teams: display names per side (campid 1 = blue, 2 = red); empty means use the registered / API team
+// players: legacy per Game ID lanes; moved into the database (players table) on first start
 const DEFAULT_SETTINGS = {
   judgeId: "76751172",
   teams: { 1: { name: "", short: "" }, 2: { name: "", short: "" } },
   players: {},
   // Last judge IDs that passed the check in /admin, newest first, for one-click switching
-  recentJudges: []
+  recentJudges: [],
+  // Accent colour shared by the draft / end-match / MVP overlays, set from /admin (HEX)
+  theme: { accent: "#f2b155" },
+  // Tournament / event name shown on the draft overlay header, set from /admin
+  eventName: "",
+  // Series info shown on end-match / MVP overlays (bo = best-of, title = e.g. GRAND FINAL), set from /admin
+  matchInfo: { bo: 0, match: "", game: "", title: "" }
 };
 const MAX_RECENT_JUDGES = 5;
 
@@ -70,12 +78,35 @@ function saveSettings() {
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
 }
 
-// The API's team names are set in-game and can differ between endpoints, so the admin page can override them
-function displayTeam(campid, apiName, apiShort) {
+const imported = store.importLegacyLanes(settings.players);
+if (imported) console.log(`Moved ${imported} player lane(s) from settings.json into the database`);
+
+// Lane of a Game ID as registered in the database ('' when not set)
+const playerLane = roleid => store.players.lane(roleid);
+
+// Which team to show for a side, in order:
+//   1. the name typed for that side in /admin (a manual override)
+//   2. the registered team most of that side's players belong to (follows the team when sides swap)
+//   3. the in-game team name from the API
+// `roleids` are the Game IDs of the players on that side.
+function displayTeam(campid, apiName, apiShort, roleids = []) {
   const custom = settings.teams?.[campid] || {};
+  if (custom.name || custom.short) {
+    const registered = custom.short ? store.teams.byShort(custom.short) : null;
+    return {
+      name: custom.name || registered?.name || apiName || `Camp ${campid}`,
+      short: custom.short || apiShort || "",
+      logo: getTeamLogo(registered || custom.short),
+      source: "manual"
+    };
+  }
+  const detected = store.teams.detect(roleids);
+  if (detected) return { name: detected.name, short: detected.short, logo: getTeamLogo(detected), source: "registered" };
   return {
-    name: custom.name || apiName || `Camp ${campid}`,
-    short: custom.short || apiShort || ""
+    name: apiName || `Camp ${campid}`,
+    short: apiShort || "",
+    logo: getTeamLogo(apiShort || apiName),
+    source: "api"
   };
 }
 
@@ -153,12 +184,56 @@ function getSpellImage(skillId) {
   return `http://localhost:${PORT}/images/spells/${skillId}.png`;
 }
 
-// Team logos are stored as images/teams/<SHORT NAME>.png (the short name set in /admin)
-function getTeamLogo(key) {
-  if (!key) return "";
-  const file = path.join(__dirname, "images", "teams", `${key}.png`);
-  if (!fs.existsSync(file)) return "";
-  return `http://localhost:${PORT}/images/teams/${encodeURIComponent(key)}.png?v=${Math.round(fs.statSync(file).mtimeMs)}`;
+// Team logos: images/teams/team-<id>.png for teams registered in /admin. A file named after a short
+// name (images/teams/LEON.png, the older way) still works for teams that aren't registered.
+const TEAM_DIR = path.join(__dirname, "images", "teams");
+const teamLogoPath = id => path.join(TEAM_DIR, `team-${id}.png`);
+const LOGO_DIR = path.join(__dirname, "images", "logo");
+const EVENT_LOGO = path.join(LOGO_DIR, "event.png");
+
+// ---------- tournaments: one active row feeds every overlay ----------
+const DEFAULT_TOURNAMENT = { id: 0, name: "", bo: 0, match: "", game: "", title: "", accent: "#f2b155" };
+const tournamentLogoPath = id => path.join(LOGO_DIR, `tournament-${id}.png`);
+// The active tournament, or sensible defaults when none exists yet
+function activeTournament() {
+  return store.tournaments.getActive() || DEFAULT_TOURNAMENT;
+}
+// URL of a tournament's logo (cache-busted), or null when no file is uploaded
+function tournamentLogoUrl(id) {
+  if (!id) return null;
+  try { return `/images/logo/tournament-${id}.png?v=${Math.round(fs.statSync(tournamentLogoPath(id)).mtimeMs)}`; }
+  catch { return null; }
+}
+
+// One-time: seed the first tournament from the legacy settings.json fields and the old event.png
+function migrateTournaments() {
+  if (store.tournaments.count() > 0) return;
+  const mi = settings.matchInfo || {};
+  const t = store.tournaments.save({
+    name: settings.eventName || "",
+    bo: Number(mi.bo) || 0, match: mi.match || "", game: mi.game || "", title: mi.title || "",
+    accent: /^#[0-9a-fA-F]{6}$/.test(settings.theme?.accent || "") ? settings.theme.accent : "#f2b155"
+  });
+  store.tournaments.setActive(t.id);
+  // Carry the old single event logo over to the new per-tournament path
+  try { if (fs.existsSync(EVENT_LOGO)) fs.copyFileSync(EVENT_LOGO, tournamentLogoPath(t.id)); } catch {}
+  console.log(`Seeded tournament #${t.id} from settings.json`);
+}
+migrateTournaments();
+
+// `team` is a registered team ({ id, short }) or a short name
+function getTeamLogo(team) {
+  if (!team) return "";
+  const files = typeof team === "object"
+    ? [`team-${team.id}.png`, `${team.short}.png`]
+    : [`${team}.png`];
+  for (const file of files) {
+    const full = path.join(TEAM_DIR, file);
+    if (fs.existsSync(full)) {
+      return `http://localhost:${PORT}/images/teams/${encodeURIComponent(file)}?v=${Math.round(fs.statSync(full).mtimeMs)}`;
+    }
+  }
+  return "";
 }
 
 // 8634 -> "8.6K", 950 -> "950"
@@ -188,6 +263,7 @@ function buildSlimVmix(data, picks, bans, view) {
     campid: camp.campid,
     name: camp.team_name || "",
     short: camp.team_simple_name || "",
+    logo: camp.team_logo || "",
     score: camp.score ?? 0,
     money: camp.total_money ?? "0",
     tower: camp.kill_tower ?? 0,
@@ -250,12 +326,15 @@ function buildSlimVmix(data, picks, bans, view) {
       paused: !!(d.paused || d.banpick_paused),
       game_time,
       turn,
+      // Active tournament name for the centre header; the overlay's ?title= still overrides it
+      event: activeTournament().name || "",
       teams: teams.map(t => {
         const camp = camps.find(c => c.campid === t.campid) || {};
         return {
           campid: t.campid,
           name: t.name,
           short: t.short,
+          logo: t.logo,
           players: t.players.map(p => ({
             lane: p.lane, name: p.name, hero_id: p.hero_id, image: p.image,
             hero_image: p.hero_image, player_image: p.player_image, picking: p.picking,
@@ -325,6 +404,14 @@ app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
       players: (battleData.data?.camp_list || []).flatMap(camp => (camp.player_list || [])
         .filter(p => !p.judger)
         .map(p => ({ campid: camp.campid, roleid: p.roleid, name: p.name, pos: p.pos }))),
+      // Which team each side shows and why (manual / registered / api), for the admin page
+      sideTeams: (battleData.data?.camp_list || [])
+        .filter(camp => camp.campid === 1 || camp.campid === 2)
+        .map(camp => {
+          const roleids = (camp.player_list || []).filter(p => !p.judger).map(p => p.roleid);
+          const t = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, roleids);
+          return { campid: camp.campid, name: t.name, short: t.short, source: t.source };
+        }),
       updatedAt: Date.now(),
       error: null
     };
@@ -343,10 +430,12 @@ app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
       battleData.data.camp_list = battleData.data.camp_list
         .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
         .map(camp => {
-        const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name);
+        const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name,
+          camp.player_list.filter(p => !p.judger).map(p => p.roleid));
         const teamName = team.name;
         camp.team_name = team.name;
         camp.team_simple_name = team.short;
+        camp.team_logo = team.logo;
         camp.game_time = formattedTime;
         camp.total_money = (typeof camp.total_money === 'number' && camp.total_money >= 1000)
           ? Math.round(camp.total_money / 100) / 10 + 'k'
@@ -359,7 +448,7 @@ app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
           const pickImage = (player.heroid) ? getHeroImage(player.heroid, 'pick') : '';
           const banImage = (player.ban_heroid) ? getHeroImage(player.ban_heroid, 'ban') : '';
           const playerImage = getPlayerImage(player.roleid);
-          const lane = settings.players?.[player.roleid]?.lane || "";
+          const lane = playerLane(player.roleid);
 
           // Add to pick/ban lists (use roleid instead of player name)
           if (player.pick_order !== undefined) {
@@ -493,15 +582,16 @@ app.get("/postdata", async (req, res) => {
           return (p.total_money || 0) > (best.total_money || 0) ? p : best;
         });
       }
-      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name);
+      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, campPlayers.map(p => p.roleid));
       return {
         team: team.name,
         team_short: team.short,
+        team_logo: team.logo,
         is_win: camp.campid === winCamp,
         mvp: mvp ? {
           player_name: mvp.name,
           heroid: mvp.heroid,
-          lane: settings.players?.[mvp.roleid]?.lane || seatLaneFor(mvp.roleid) || "",
+          lane: playerLane(mvp.roleid) || seatLaneFor(mvp.roleid) || "",
           pick_image: getHeroImage(mvp.heroid, 'pick'),
           player_image: getPlayerImage(mvp.roleid),
           kill: mvp.kill_num,
@@ -518,15 +608,15 @@ app.get("/postdata", async (req, res) => {
     // Full scoreboard per team for the post-game screen. Only display fields are copied out:
     // hero_list also carries players' IP addresses and connection stats, which must not leave the server
     const teams = camps.map(camp => {
-      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name);
       const campPlayers = players
         .filter(p => p.campid === camp.campid)
-        .map(p => ({ ...p, lane: settings.players?.[p.roleid]?.lane || seatLaneFor(p.roleid) || "" }));
+        .map(p => ({ ...p, lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "" }));
+      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, campPlayers.map(p => p.roleid));
       return {
         campid: camp.campid,
         name: team.name,
         short: team.short,
-        logo: getTeamLogo(team.short || team.name),
+        logo: team.logo,
         is_win: camp.campid === winCamp,
         kills: campPlayers.reduce((sum, p) => sum + (p.kill_num || 0), 0),
         gold: camp.total_money || 0,
@@ -571,7 +661,9 @@ app.get("/postdata", async (req, res) => {
       winner_team: winningResult ? winningResult.team : null,
       winner_mvp_name: winningResult?.mvp ? winningResult.mvp.player_name : null,
       mvps: mvpResults,
-      teams
+      teams,
+      // Series info from the active tournament; the overlays' URL params still override it
+      match_info: (() => { const t = activeTournament(); return { bo: t.bo, match: t.match, game: t.game, title: t.title }; })()
     };
     // A specific battle asked for by ?battleid= is a one-off; keep the cache for the live game
     if (!requested) lastPostData = result;
@@ -586,11 +678,17 @@ app.get("/postdata", async (req, res) => {
 // ------------------- /admin (change settings without editing code) -------------------
 const isRoleId = value => /^\d+$/.test(String(value));
 
-// Password for /admin and /api/* (everything that changes settings or photos), set in .env.
-// The read-only URLs vMix uses (/draft, /ingame, /postdata, /vmix-data, /draft-overlay, /images)
-// stay open. Without ADMIN_PASSWORD nothing is locked, which is fine on a local machine only.
-const ADMIN_USER = process.env.ADMIN_USER || "admin";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+// ---- Logins: users table in data.db (role 'live' = one broadcast operator, 'media' = prepares data) ----
+// The read-only URLs vMix uses (/draft, /ingame, /postdata, /vmix-data, the overlays, /images)
+// stay open. With no users at all nothing is locked, which is fine on a local machine only.
+
+// First start: create the live user from ADMIN_USER / ADMIN_PASSWORD in .env. After that the
+// database is the source of truth and logins are managed on the admin page.
+if (store.users.count() === 0 && process.env.ADMIN_PASSWORD) {
+  const u = store.users.create(process.env.ADMIN_USER || "admin", process.env.ADMIN_PASSWORD, "live");
+  console.log(`Created live user "${u.username}" from .env`);
+}
+const authEnabled = () => store.users.count() > 0;
 
 // Compare via hashes so the check takes the same time whatever the input
 function sameSecret(a, b) {
@@ -598,24 +696,107 @@ function sameSecret(a, b) {
   return crypto.timingSafeEqual(hash(a), hash(b));
 }
 
-// HTTP Basic auth: the browser shows its own login box and remembers it until it is closed
-function requireAdmin(req, res, next) {
-  if (!ADMIN_PASSWORD) return next();
-  const [scheme, encoded] = (req.headers.authorization || "").split(" ");
-  if (scheme === "Basic" && encoded) {
-    const decoded = Buffer.from(encoded, "base64").toString("utf8");
-    const split = decoded.indexOf(":");
-    const user = decoded.slice(0, split);
-    const pass = decoded.slice(split + 1);
-    if (split !== -1 && sameSecret(user, ADMIN_USER) && sameSecret(pass, ADMIN_PASSWORD)) return next();
-    console.warn(`Admin login failed from ${req.ip}`);
-  }
-  res.set("WWW-Authenticate", 'Basic realm="MLBB Admin", charset="UTF-8"');
-  res.status(401).send("Login required");
+const SESSION_COOKIE = "mlbb_admin";
+const SESSION_HOURS = 12;
+// Signs the login cookie; a random secret kept in the database unless SESSION_SECRET is set
+const SESSION_SECRET = process.env.SESSION_SECRET || store.sessionSecret();
+// Behind Cloudflare / nginx, set TRUST_PROXY=1 so the real visitor IP is used for the login limit
+if (process.env.TRUST_PROXY) app.set("trust proxy", 1);
+
+const sign = payload => crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+
+// Cookie = base64url({ uid, v: password version, exp }) + "." + HMAC. Changing a user's
+// password bumps the version, which logs that user out everywhere.
+function makeSession(user) {
+  const payload = Buffer.from(JSON.stringify({ uid: user.id, v: user.pw_version, exp: Date.now() + SESSION_HOURS * 3600e3 }))
+    .toString("base64url");
+  return `${payload}.${sign(payload)}`;
 }
 
-// Before any /admin or /api route, so all of them are covered
-app.use(["/admin", "/api"], requireAdmin);
+// The logged-in user ({ id, username, role }) or null
+function readSession(req) {
+  const cookie = (req.headers.cookie || "").split(";").map(c => c.trim()).find(c => c.startsWith(SESSION_COOKIE + "="));
+  if (!cookie) return null;
+  const [payload, sig] = cookie.slice(SESSION_COOKIE.length + 1).split(".");
+  if (!payload || !sig || !sameSecret(sig, sign(payload))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!(data.exp > Date.now())) return null;
+    const user = store.users.get(data.uid);
+    return user && user.pw_version === data.v ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+function setSessionCookie(req, res, value, maxAgeSec) {
+  const secure = req.secure ? "; Secure" : "";
+  res.set("Set-Cookie", `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure}`);
+}
+
+// At most 10 wrong logins per IP in 15 minutes
+const LOGIN_LIMIT = 10, LOGIN_WINDOW_MS = 15 * 60e3;
+const loginFails = new Map(); // ip -> { count, first }
+function loginBlocked(ip) {
+  const f = loginFails.get(ip);
+  if (!f) return false;
+  if (Date.now() - f.first > LOGIN_WINDOW_MS) { loginFails.delete(ip); return false; }
+  return f.count >= LOGIN_LIMIT;
+}
+function noteLoginFail(ip) {
+  const f = loginFails.get(ip);
+  if (!f || Date.now() - f.first > LOGIN_WINDOW_MS) loginFails.set(ip, { count: 1, first: Date.now() });
+  else f.count++;
+}
+
+app.get("/login", (req, res) => {
+  if (!authEnabled() || readSession(req)) return res.redirect("/admin");
+  res.sendFile(path.join(__dirname, "public", "login.html"));
+});
+
+// Registered before the /api lock below, so they work without a session
+app.post("/api/login", express.json(), (req, res) => {
+  if (!authEnabled()) return res.json({ ok: true });
+  const ip = req.ip;
+  if (loginBlocked(ip)) {
+    return res.status(429).json({ error: "ใส่รหัสผิดหลายครั้งเกินไป ลองใหม่อีกครั้งใน 15 นาที" });
+  }
+  const user = store.users.verify(String(req.body?.user ?? "").trim(), String(req.body?.password ?? ""));
+  if (!user) {
+    noteLoginFail(ip);
+    console.warn(`Admin login failed from ${ip}`);
+    return res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
+  }
+  loginFails.delete(ip);
+  setSessionCookie(req, res, makeSession(user), SESSION_HOURS * 3600);
+  res.json({ ok: true, role: user.role });
+});
+
+app.post("/api/logout", (req, res) => {
+  setSessionCookie(req, res, "", 0);
+  res.json({ ok: true });
+});
+
+// Everything else under /admin and /api needs a login: the page goes to /login, API calls get 401.
+// Without any users (local use) everyone counts as the live user.
+function requireLogin(req, res, next) {
+  // Public GET endpoints the overlays / external tools may read without logging in
+  if (req.method === "GET" && req.baseUrl === "/api" && ["/theme", "/registry/teams"].includes(req.path)) return next();
+  if (!authEnabled()) { req.user = { id: 0, username: "", role: "live" }; return next(); }
+  const user = readSession(req);
+  if (user) { req.user = user; return next(); }
+  if (req.baseUrl === "/admin" && req.method === "GET") return res.redirect("/login");
+  res.status(401).json({ error: "กรุณาเข้าสู่ระบบ" });
+}
+
+// For routes only the live user may use: judge ID, per-side team names, managing logins
+function liveOnly(req, res, next) {
+  if (req.user?.role === "live") return next();
+  res.status(403).json({ error: "เฉพาะผู้ใช้ live (คนคุมไลฟ์) เท่านั้น" });
+}
+
+// Before any other /admin or /api route, so all of them are covered
+app.use(["/admin", "/api"], requireLogin);
 
 // Registered before the global JSON parser, which would reject photos over its 100kb default
 app.post("/api/players/:roleid/photo", express.json({ limit: "15mb" }), async (req, res) => {
@@ -645,17 +826,68 @@ app.delete("/api/players/:roleid/photo", (req, res) => {
   res.json({ roleid, player_image: getPlayerImage(roleid) });
 });
 
+// Team logo upload, also before the global JSON parser. Saved as images/teams/team-<id>.png,
+// scaled down to fit 512x512 with transparency kept
+app.post("/api/registry/teams/:id/logo", express.json({ limit: "15mb" }), async (req, res) => {
+  const team = store.teams.get(Number(req.params.id));
+  if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
+  const match = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(req.body?.image || "");
+  if (!match) return res.status(400).json({ error: "รองรับเฉพาะไฟล์ PNG, JPG หรือ WEBP" });
+  try {
+    const image = await Jimp.read(Buffer.from(match[2], "base64"));
+    if (image.width > 512 || image.height > 512) image.scaleToFit({ w: 512, h: 512 });
+    fs.mkdirSync(TEAM_DIR, { recursive: true });
+    fs.writeFileSync(teamLogoPath(team.id), await image.getBuffer("image/png"));
+    res.json({ id: team.id, logo: getTeamLogo(team) });
+  } catch (error) {
+    console.error("Error in logo upload:", error.message);
+    res.status(400).json({ error: "อ่านไฟล์รูปไม่ได้: " + error.message });
+  }
+});
+
+app.delete("/api/registry/teams/:id/logo", (req, res) => {
+  const team = store.teams.get(Number(req.params.id));
+  if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
+  fs.rmSync(teamLogoPath(team.id), { force: true });
+  res.json({ id: team.id, logo: getTeamLogo(team) });
+});
+
+// Per-tournament logo upload (images/logo/tournament-<id>.png), shown on the draft & end-match overlays
+app.post("/api/tournaments/:id/logo", express.json({ limit: "15mb" }), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!store.tournaments.get(id)) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  const match = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(req.body?.image || "");
+  if (!match) return res.status(400).json({ error: "รองรับเฉพาะไฟล์ PNG, JPG หรือ WEBP" });
+  try {
+    const image = await Jimp.read(Buffer.from(match[2], "base64"));
+    if (image.width > 1024 || image.height > 1024) image.scaleToFit({ w: 1024, h: 1024 });
+    fs.mkdirSync(LOGO_DIR, { recursive: true });
+    fs.writeFileSync(tournamentLogoPath(id), await image.getBuffer("image/png"));
+    res.json({ id, logo: tournamentLogoUrl(id) });
+  } catch (error) {
+    console.error("Error in tournament logo upload:", error.message);
+    res.status(400).json({ error: "อ่านไฟล์รูปไม่ได้: " + error.message });
+  }
+});
+
+app.delete("/api/tournaments/:id/logo", (req, res) => {
+  const id = Number(req.params.id);
+  fs.rmSync(tournamentLogoPath(id), { force: true });
+  res.json({ id, logo: null });
+});
+
 app.use(express.json());
 
+const cleanText = (value, max = 40) => String(value ?? "").trim().slice(0, max);
+
+// Lane of a player in the room (from the roster on the admin page); stored in the players table
 app.post("/api/players/:roleid", (req, res) => {
   const { roleid } = req.params;
   const lane = String(req.body?.lane ?? "");
   if (!isRoleId(roleid)) return res.status(400).json({ error: "Game ID ไม่ถูกต้อง" });
   if (lane && !LANES.includes(lane)) return res.status(400).json({ error: "เลนไม่ถูกต้อง" });
-
   try {
-    settings = { ...settings, players: { ...settings.players, [roleid]: { ...settings.players?.[roleid], lane } } };
-    saveSettings();
+    store.players.upsert(roleid, { lane });
     res.json({ roleid, lane });
   } catch (error) {
     console.error("Error in /api/players:", error.message);
@@ -663,26 +895,181 @@ app.post("/api/players/:roleid", (req, res) => {
   }
 });
 
+// ---------- registry: teams and players registered ahead of the event ----------
+app.get("/api/registry", (req, res) => {
+  const inRoom = new Set((liveStatus.players || []).map(p => String(p.roleid)));
+  res.json({
+    teams: store.teams.list().map(t => ({ ...t, logo: getTeamLogo(t) })),
+    players: store.players.list().map(p => ({
+      ...p,
+      photo: getPlayerImage(p.game_id, { fallback: false }),
+      in_room: inRoom.has(p.game_id)
+    }))
+  });
+});
+
+// Public: all registered teams with their starter lineup (by lane) and subs
+app.get("/api/registry/teams", (req, res) => {
+  const teams = store.teams.list().map(t => {
+    const roster = store.players.byTeam(t.id).map(p => ({
+      game_id: p.game_id, name: p.name, lane: p.lane || null,
+      photo: getPlayerImage(p.game_id, { fallback: false })
+    }));
+    // Starters ordered exp → jungle → mid → roam → gold; players with no lane are subs
+    const starters = LANES.map(lane => roster.find(p => p.lane === lane)).filter(Boolean);
+    const subs = roster.filter(p => !p.lane).map(({ lane, ...rest }) => rest);
+    return { id: t.id, name: t.name, short: t.short, players: t.players, logo: getTeamLogo(t), starters, subs };
+  });
+  res.json({ teams });
+});
+
+app.post("/api/registry/teams", (req, res) => {
+  const id = req.body?.id ? Number(req.body.id) : null;
+  const name = cleanText(req.body?.name);
+  const short = cleanText(req.body?.short, 12).toUpperCase();
+  if (!name || !short) return res.status(400).json({ error: "ต้องใส่ทั้งชื่อทีมและชื่อย่อ" });
+  if (id && !store.teams.get(id)) return res.status(404).json({ error: "ไม่พบทีม" });
+  const clash = store.teams.byShort(short);
+  if (clash && clash.id !== id) return res.status(409).json({ error: `ชื่อย่อ ${short} ใช้กับทีม ${clash.name} แล้ว` });
+  res.json(store.teams.save({ id, name, short }));
+});
+
+// Players of a deleted team stay registered, just without a team
+app.delete("/api/registry/teams/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (!store.teams.remove(id)) return res.status(404).json({ error: "ไม่พบทีม" });
+  fs.rmSync(teamLogoPath(id), { force: true });
+  res.json({ ok: true });
+});
+
+// Register or update a player by Game ID; only the fields sent are changed
+app.post("/api/registry/players", (req, res) => {
+  const gameId = String(req.body?.game_id ?? "").trim();
+  if (!isRoleId(gameId) || gameId.length > 20) return res.status(400).json({ error: "Game ID ต้องเป็นตัวเลขเท่านั้น" });
+  const fields = {};
+  if (req.body.name !== undefined) fields.name = cleanText(req.body.name);
+  if (req.body.lane !== undefined) {
+    fields.lane = String(req.body.lane || "");
+    if (fields.lane && !LANES.includes(fields.lane)) return res.status(400).json({ error: "เลนไม่ถูกต้อง" });
+  }
+  if (req.body.team_id !== undefined) {
+    fields.team_id = req.body.team_id ? Number(req.body.team_id) : null;
+    if (fields.team_id && !store.teams.get(fields.team_id)) return res.status(400).json({ error: "ไม่พบทีมที่เลือก" });
+  }
+  res.json(store.players.upsert(gameId, fields));
+});
+
+app.delete("/api/registry/players/:gameId", (req, res) => {
+  const { gameId } = req.params;
+  if (!isRoleId(gameId)) return res.status(400).json({ error: "Game ID ไม่ถูกต้อง" });
+  store.players.remove(gameId);
+  fs.rmSync(playerPhotoPath(gameId), { force: true });
+  res.json({ ok: true });
+});
+
+// Set a team's starter lineup: put one player in a lane slot (or clear it), keeping lanes unique per team.
+// Players with no lane are the subs. body: { lane, game_id | null }
+app.post("/api/registry/teams/:id/lineup", (req, res) => {
+  const teamId = Number(req.params.id);
+  if (!store.teams.get(teamId)) return res.status(404).json({ error: "ไม่พบทีม" });
+  const lane = String(req.body?.lane || "");
+  if (!LANES.includes(lane)) return res.status(400).json({ error: "เลนไม่ถูกต้อง" });
+  const gameId = req.body?.game_id != null ? String(req.body.game_id).trim() : null;
+  if (gameId) {
+    const p = store.players.get(gameId);
+    if (!p) return res.status(404).json({ error: "ไม่พบนักแข่ง" });
+  }
+  res.json({ players: store.players.setLineup(teamId, lane, gameId) });
+});
+
+// ---------- logins ----------
+const validPassword = pw => typeof pw === "string" && pw.length >= 8 && pw.length <= 200;
+
+app.get("/api/users", liveOnly, (req, res) => res.json({ users: store.users.list() }));
+
+// The live user adds media users. With no users yet (local use), the first login made must be the live one.
+app.post("/api/users", liveOnly, (req, res) => {
+  const username = cleanText(req.body?.username, 32);
+  const password = req.body?.password;
+  const role = authEnabled() ? "media" : "live";
+  if (!/^[\p{L}\p{N}._-]{3,32}$/u.test(username)) return res.status(400).json({ error: "ชื่อผู้ใช้ 3–32 ตัว ใช้ตัวอักษร ตัวเลข . _ - เท่านั้น" });
+  if (!validPassword(password)) return res.status(400).json({ error: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" });
+  try {
+    const user = store.users.create(username, password, role);
+    // Making the first login switches the lock on; keep the person who made it logged in
+    if (role === "live") setSessionCookie(req, res, makeSession(user), SESSION_HOURS * 3600);
+    res.json(user);
+  } catch (error) {
+    if (/UNIQUE/.test(error.message)) return res.status(409).json({ error: `มีผู้ใช้ชื่อ ${username} แล้ว` });
+    throw error;
+  }
+});
+
+app.delete("/api/users/:id", liveOnly, (req, res) => {
+  const user = store.users.get(Number(req.params.id));
+  if (!user) return res.status(404).json({ error: "ไม่พบผู้ใช้" });
+  if (user.role === "live") return res.status(400).json({ error: "ลบผู้ใช้ live ไม่ได้ (ต้องมีคนคุมไลฟ์ 1 คนเสมอ)" });
+  store.users.remove(user.id);
+  res.json({ ok: true });
+});
+
+// The live user resets a media user's password (logs that user out)
+app.post("/api/users/:id/password", liveOnly, (req, res) => {
+  const user = store.users.get(Number(req.params.id));
+  if (!user) return res.status(404).json({ error: "ไม่พบผู้ใช้" });
+  if (user.role === "live") return res.status(400).json({ error: "เปลี่ยนรหัสของตัวเองที่ \"เปลี่ยนรหัสผ่านของฉัน\"" });
+  if (!validPassword(req.body?.password)) return res.status(400).json({ error: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" });
+  store.users.setPassword(user.id, req.body.password);
+  res.json({ ok: true });
+});
+
+// Anyone logged in changes their own password; their other sessions are logged out
+app.post("/api/me/password", (req, res) => {
+  if (!req.user?.id) return res.status(400).json({ error: "ยังไม่มีผู้ใช้ในระบบ" });
+  const me = store.users.verify(req.user.username, String(req.body?.current ?? ""));
+  if (!me) return res.status(400).json({ error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" });
+  if (!validPassword(req.body?.password)) return res.status(400).json({ error: "รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร" });
+  store.users.setPassword(me.id, req.body.password);
+  setSessionCookie(req, res, makeSession(store.users.get(me.id)), SESSION_HOURS * 3600);
+  res.json({ ok: true });
+});
+
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+app.get("/admin/teams", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-teams.html")));
+app.get("/admin/tournaments", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-tournaments.html")));
+// Shared assets for the admin pages (public: path doesn't start with /admin/ so requireLogin skips them)
+app.get("/admin-base.css", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-base.css")));
+app.get("/admin-common.js", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-common.js")));
 // Draft pick/ban graphic for a vMix Web Browser input (1920x1080, transparent; add ?bg=1 for a dark background)
 app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
-app.get("/postgame-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "postgame-overlay.html")));
+app.get("/endmatch", (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
 // Player of the Game (the winning team's MVP by default)
 app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
 
 app.get("/api/status", (req, res) => {
-  const players = (liveStatus.players || []).map(p => ({
-    ...p,
-    lane: settings.players?.[p.roleid]?.lane || "",
-    photo: getPlayerImage(p.roleid, { fallback: false })
-  }));
+  const players = (liveStatus.players || []).map(p => {
+    const reg = store.players.get(p.roleid);
+    const team = reg?.team_id ? store.teams.get(reg.team_id) : null;
+    return {
+      ...p,
+      lane: reg?.lane || "",
+      registered: Boolean(reg),
+      team: team ? team.short : "",
+      photo: getPlayerImage(p.roleid, { fallback: false })
+    };
+  });
   // Older settings.json files have no history yet; start it with the judge in use
   const recentJudges = settings.recentJudges?.length ? settings.recentJudges : [settings.judgeId];
-  res.json({ judgeId: settings.judgeId, recentJudges, teams: settings.teams, lanes: LANES, players, live: liveStatus });
+  res.json({
+    judgeId: settings.judgeId, recentJudges, teams: settings.teams, lanes: LANES, players, live: liveStatus,
+    activeTournament: withLogo(activeTournament()),
+    auth: authEnabled(), // the admin page hides its log-out button when there is no login
+    me: { username: req.user.username, role: req.user.role }
+  });
 });
 
-app.post("/api/teams", (req, res) => {
+app.post("/api/teams", liveOnly, (req, res) => {
   const clean = value => String(value ?? "").trim().slice(0, 40);
   const teams = {};
   for (const campid of [1, 2]) {
@@ -699,7 +1086,7 @@ app.post("/api/teams", (req, res) => {
   }
 });
 
-app.post("/api/settings", async (req, res) => {
+app.post("/api/settings", liveOnly, async (req, res) => {
   const judgeId = String(req.body?.judgeId ?? "").trim();
   if (!/^\d+$/.test(judgeId)) return res.status(400).json({ error: "Judge ID ต้องเป็นตัวเลขเท่านั้น" });
 
@@ -738,6 +1125,71 @@ app.post("/api/settings", async (req, res) => {
   }
 });
 
+// ------------------- theme / tournaments (overlay appearance, set from /admin/tournaments) -------------------
+const DEFAULT_ACCENT = "#f2b155";
+// The active tournament's accent plus a translucent "dim" version, ready for the overlays' CSS variables
+function themePayload() {
+  const raw = activeTournament().accent;
+  const accent = /^#[0-9a-fA-F]{6}$/.test(raw || "") ? raw : DEFAULT_ACCENT;
+  const r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
+  return { accent, dim: `rgba(${r}, ${g}, ${b}, 0.35)` };
+}
+// Public: the overlays poll this so a colour / event-name change in /admin shows up without editing files
+app.get("/api/theme", (req, res) => res.json({ ...themePayload(), eventName: activeTournament().name || "" }));
+// Shared script the overlays load to apply the accent at runtime
+app.get("/theme.js", (req, res) => res.sendFile(path.join(__dirname, "public", "theme.js")));
+// Public: the active tournament's logo at a stable URL (the draft overlay loads this)
+app.get("/event-logo.png", (req, res) => {
+  const id = activeTournament().id;
+  const file = id ? tournamentLogoPath(id) : null;
+  if (file && fs.existsSync(file)) { res.set("Cache-Control", "no-cache"); return res.sendFile(file); }
+  res.status(404).end();
+});
+
+// Clean a tournament's fields coming from the form
+function cleanTournament(body) {
+  const bo = Number(body?.bo) || 0;
+  const accent = String(body?.accent ?? "").trim();
+  return {
+    name: String(body?.name ?? "").trim().slice(0, 60),
+    bo: [0, 1, 3, 5, 7].includes(bo) ? bo : 0,
+    match: String(body?.match ?? "").trim().slice(0, 10),
+    game: String(body?.game ?? "").trim().slice(0, 10),
+    title: String(body?.title ?? "").trim().slice(0, 40),
+    accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#f2b155"
+  };
+}
+// Add the logo URL and active flag to a tournament row for the client
+const withLogo = t => t && { ...t, logo: tournamentLogoUrl(t.id) };
+
+app.get("/api/tournaments", (req, res) => {
+  res.json({ tournaments: store.tournaments.list().map(withLogo), activeId: activeTournament().id || null });
+});
+
+app.post("/api/tournaments", liveOnly, (req, res) => {
+  const id = req.body?.id ? Number(req.body.id) : null;
+  if (id && !store.tournaments.get(id)) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  const fields = cleanTournament(req.body);
+  if (!id && !fields.name) return res.status(400).json({ error: "ต้องใส่ชื่อทัวร์นาเมนต์" });
+  const t = store.tournaments.save({ id, ...fields });
+  res.json(withLogo(t));
+});
+
+app.post("/api/tournaments/:id/active", liveOnly, (req, res) => {
+  const id = Number(req.params.id);
+  if (!store.tournaments.get(id)) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  store.tournaments.setActive(id);
+  res.json({ activeId: id });
+});
+
+app.delete("/api/tournaments/:id", liveOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const changes = store.tournaments.remove(id);
+  if (!changes) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  fs.rmSync(tournamentLogoPath(id), { force: true });
+  res.json({ removed: id, activeId: activeTournament().id || null });
+});
+
 // Express 5 calls this callback with an error too, e.g. when the port is taken
 app.listen(PORT, err => {
   if (err?.code === "EADDRINUSE") {
@@ -749,9 +1201,9 @@ app.listen(PORT, err => {
   console.log(`Proxy running at http://localhost:${PORT}/ingame`);
   console.log(`Proxy running at http://localhost:${PORT}/draft`);
   console.log(`Draft overlay:   http://localhost:${PORT}/draft-overlay`);
-  console.log(`Post-game:       http://localhost:${PORT}/postgame-overlay`);
+  console.log(`End-match:       http://localhost:${PORT}/endmatch`);
   console.log(`Player of game:  http://localhost:${PORT}/mvp-overlay`);
 
   console.log(`Admin page:      http://localhost:${PORT}/admin`);
-  if (!ADMIN_PASSWORD) console.warn("ADMIN_PASSWORD is not set: /admin is open to anyone who can reach this server.");
+  if (!authEnabled()) console.warn("No logins yet: /admin is open to anyone who can reach this server. Create the live user on the admin page, or set ADMIN_PASSWORD in .env.");
 });

@@ -1,0 +1,93 @@
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --text: #1d2129; --muted: #6b7280; --border: #e3e5e8;
+  --accent: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111318; --card: #1b1e25; --text: #e7e9ee; --muted: #9aa1ad; --border: #2c313b;
+          --accent: #60a5fa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Noto Sans Lao", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 20px; margin: 0; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 20px; }
+.label { color: var(--muted); font-size: 13px; }
+.value { font-size: 17px; font-weight: 600; word-break: break-all; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.ok { color: var(--ok); } .ok .dot { background: var(--ok); }
+.warn { color: var(--warn); } .warn .dot { background: var(--warn); }
+.bad { color: var(--bad); } .bad .dot { background: var(--bad); }
+form { display: flex; gap: 10px; flex-wrap: wrap; }
+input { flex: 1 1 200px; font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--bg); color: var(--text); }
+button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+.msg { margin-top: 12px; min-height: 1.5em; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+code { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; font-size: 13px; }
+ul { margin: 8px 0 0; padding-left: 20px; }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.team { border-left: 4px solid var(--side); padding-left: 12px; }
+.team.blue { --side: #3b82f6; } .team.red { --side: #ef4444; }
+.team h3 { margin: 0 0 8px; font-size: 15px; }
+.team input { width: 100%; margin-bottom: 8px; }
+.buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+button.small { padding: 5px 10px; font-size: 13px; }
+.roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.player { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.player:first-of-type { border-top: 0; }
+.player img { width: 40px; height: 80px; object-fit: cover; border-radius: 4px; background: var(--bg); flex: none; }
+.player .who { flex: 1; min-width: 0; }
+.player .pname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player .pid { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.player .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+select { font: inherit; font-size: 13px; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border);
+         background: var(--bg); color: var(--text); }
+.missing { outline: 2px dashed var(--warn); outline-offset: -2px; }
+.recent { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.recent:empty { display: none; }
+.recent .label { width: 100%; }
+.recent button { padding: 6px 12px; font-size: 14px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+.recent button:hover { border-color: var(--accent); }
+.recent button.current { border-color: var(--ok); color: var(--ok); cursor: default; }
+
+/* role: media users don't see the live-only sections (the server refuses those calls anyway) */
+body.role-media .live-only { display: none; }
+.me { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.me b { color: var(--text); }
+.badge-role { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; }
+.row-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row-form input, .row-form select { flex: 1 1 140px; }
+.row-form input.narrow { flex: 0 1 120px; }
+.list { margin-top: 14px; display: grid; gap: 0; }
+.item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.item:first-child { border-top: 0; }
+.item .thumb { width: 48px; height: 48px; flex: none; border-radius: 6px; background: var(--bg); object-fit: contain; }
+.item .thumb.tall { width: 40px; height: 80px; object-fit: cover; }
+.item .main { flex: 1; min-width: 0; }
+.item .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .meta { color: var(--muted); font-size: 12px; }
+.item .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; border: 1px solid var(--border); margin-left: 6px; vertical-align: 1px; }
+.tag.ok { border-color: var(--ok); color: var(--ok); }
+.tag.warn { border-color: var(--warn); color: var(--warn); }
+.group-title { margin: 16px 0 2px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+
+/* top navigation shared by the three admin pages */
+.nav { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+.nav a { padding: 8px 16px; border-radius: 8px; text-decoration: none; color: var(--text);
+         border: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+.nav a:hover { border-color: var(--accent); }
+.nav a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* active-tournament summary on the Live page */
+.tsum { display: flex; align-items: center; gap: 14px; }
+.tsum img { width: 56px; height: 56px; object-fit: contain; background: var(--bg); border-radius: 8px; flex: none; }
+.tsum .name { font-size: 17px; font-weight: 600; }
+.radio-active { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }

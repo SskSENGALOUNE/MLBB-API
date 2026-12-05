@@ -5,3 +5,15 @@ settings.json
 .env
 .env.*
 !.env.example
+
+# SQLite database (logins with password hashes, registered teams and players)
+data.db
+data.db-wal
+data.db-shm
+
+# Files uploaded on the admin page (player photos, team logos, tournament logos); back these up with data.db
+images/players/*
+!images/players/_default.png
+images/teams/
+images/logo/event.png
+images/logo/tournament-*.png

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Post-game Overlay</title>
+<title>End-match Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <!-- Noto Sans Lao / Thai: player names in Lao or Thai must not depend on fonts installed on the vMix PC -->
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
@@ -191,6 +191,7 @@
   <div class="debug" id="debug"></div>
 </div>
 
+<script src="/theme.js"></script>
 <script>
 const POLL_MS = 3000;
 const params = new URLSearchParams(location.search);
@@ -207,21 +208,38 @@ function optionalImage(img, holder, onClass, url) {
   if (url) img.src = url; else img.removeAttribute("src");
 }
 
-// ---------- header text from the URL ----------
-const bo = Number(params.get("bo")) || 0;
-$("bo").textContent = bo ? `BEST OF ${bo}` : "";
-$("title").textContent = params.get("title") || "POST GAME";
-const sub = [params.get("match") && `MATCH ${params.get("match")}`, params.get("game") && `GAME ${params.get("game")}`].filter(Boolean);
-$("sub").textContent = sub.join(" | ");
-// Win boxes: a best of 3 needs 2 wins, so 2 boxes per team
-for (const side of [1, 2]) {
-  const wins = Number(params.get(`w${side}`)) || 0;
-  for (let i = 0; i < Math.ceil(bo / 2); i++) {
-    const s = document.createElement("span");
-    if (i < wins) s.className = "on";
-    $(`pips-${side}`).append(s);
+// ---------- header text: URL params win, else the series info set in /admin ----------
+const urlTitle = params.get("title") || "";
+const urlBo = Number(params.get("bo")) || 0;
+const urlMatch = params.get("match") || "";
+const urlGame = params.get("game") || "";
+let headerKey = "";
+function setHeader(info) {
+  const title = urlTitle || info?.title || "POST GAME";
+  const bo = urlBo || Number(info?.bo) || 0;
+  const matchNo = urlMatch || info?.match || "";
+  const gameNo = urlGame || info?.game || "";
+  const w1 = Number(params.get("w1")) || 0, w2 = Number(params.get("w2")) || 0;
+  const key = `${title}|${bo}|${matchNo}|${gameNo}|${w1}|${w2}`;
+  if (key === headerKey) return;
+  headerKey = key;
+  $("title").textContent = title;
+  $("bo").textContent = bo ? `BEST OF ${bo}` : "";
+  const sub = [matchNo && `MATCH ${matchNo}`, gameNo && `GAME ${gameNo}`].filter(Boolean);
+  $("sub").textContent = sub.join(" | ");
+  // Win boxes: a best of 3 needs 2 wins, so 2 boxes per team
+  for (const side of [1, 2]) {
+    const el = $(`pips-${side}`);
+    el.innerHTML = "";
+    const wins = side === 1 ? w1 : w2;
+    for (let i = 0; i < Math.ceil(bo / 2); i++) {
+      const s = document.createElement("span");
+      if (i < wins) s.className = "on";
+      el.append(s);
+    }
   }
 }
+setHeader(null);
 const sponsor = $("sponsor");
 optionalImage(sponsor.querySelector("img"), sponsor, "has-img", "/images/logo/sponsors.png");
 
@@ -381,6 +399,7 @@ async function poll() {
     const res = await fetch(dataUrl, { cache: "no-store" });
     const data = await res.json();
     if (data.error) throw new Error(data.error);
+    setHeader(data.match_info);
     // Play the entrance once per game: on the first result and whenever a new battle comes in
     if (data.battle_id !== shownBattle) {
       shownBattle = data.battle_id;
