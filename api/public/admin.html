@@ -48,30 +48,28 @@
   </section>
 
   <section class="card live-only">
-    <h2>ชื่อทีมที่แสดงบนจอ</h2>
+    <h2>คู่แข่งของแมตช์ (เลือกจากทีมที่ลงทะเบียน)</h2>
     <div class="teams">
       <div class="team blue">
         <h3>ฝั่งน้ำเงิน (camp 1)</h3>
-        <input id="name1" maxlength="40" placeholder="ชื่อเต็ม">
-        <input id="short1" maxlength="40" placeholder="ชื่อย่อ">
-        <div class="hint" id="api1">จาก API: -</div>
+        <select id="teamSel1" style="width:100%"><option value="">— อัตโนมัติ (ตามผู้เล่น) —</option></select>
+        <div class="hint" id="api1">ตอนนี้แสดง: -</div>
       </div>
       <div class="team red">
         <h3>ฝั่งแดง (camp 2)</h3>
-        <input id="name2" maxlength="40" placeholder="ชื่อเต็ม">
-        <input id="short2" maxlength="40" placeholder="ชื่อย่อ">
-        <div class="hint" id="api2">จาก API: -</div>
+        <select id="teamSel2" style="width:100%"><option value="">— อัตโนมัติ (ตามผู้เล่น) —</option></select>
+        <div class="hint" id="api2">ตอนนี้แสดง: -</div>
       </div>
     </div>
     <div class="buttons">
-      <button id="saveTeams" type="button">บันทึกชื่อทีม</button>
       <button id="swapTeams" type="button" class="secondary">⇄ สลับฝั่ง</button>
-      <button id="clearTeams" type="button" class="secondary">ล้าง (ให้ระบบเลือกทีมเอง)</button>
+      <button id="clearTeams" type="button" class="secondary">ล้างทั้งสองฝั่ง (อัตโนมัติ)</button>
     </div>
     <div class="msg" id="teamMsg"></div>
     <div class="hint">
-      <b>ปกติให้เว้นว่างไว้</b> ระบบจะดูจาก Game ID ของผู้เล่นในห้องว่าฝั่งไหนเป็นทีมที่ลงทะเบียนทีมไหน แล้วขึ้นชื่อและโลโก้เอง ·
-      พิมพ์ชื่อเฉพาะเมื่ออยากบังคับชื่อที่ขึ้นจอ · ลงทะเบียนทีม/นักแข่งได้ที่หน้า <a href="/admin/teams">ทีม</a>
+      เลือกทีมของแต่ละฝั่ง — ขึ้นจอทันที (ชื่อ + โลโก้) · ทีมเดียวกันเลือกซ้ำ 2 ฝั่งไม่ได้ ·
+      เว้น "อัตโนมัติ" = ระบบดูจาก Game ID ผู้เล่นในห้องเอง ·
+      <b>เพิ่ม/แก้ไขทีมทำที่หน้า <a href="/admin/teams">ทีม</a> เท่านั้น</b>
     </div>
   </section>
 
@@ -141,30 +139,64 @@
     return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
   }
 
-  // ---------- team names on screen ----------
+  // ---------- matchup: pick each side's team from the registry (no free typing here) ----------
   let teamsLoaded = false;
-  function fillTeams(teams) {
-    for (const campid of [1, 2]) {
-      $("name" + campid).value = teams?.[campid]?.name || "";
-      $("short" + campid).value = teams?.[campid]?.short || "";
+  let registeredTeams = [];
+  let savedTeams = null;
+
+  const teamObj = short => {
+    const t = registeredTeams.find(x => x.short === short);
+    return t ? { name: t.name, short: t.short } : {}; // {} = auto (detect from player Game IDs)
+  };
+  // Rebuild both dropdowns; the team picked on one side is disabled on the other (no duplicates)
+  function renderSelects() {
+    for (const side of [1, 2]) {
+      const sel = $("teamSel" + side);
+      const cur = sel.value;
+      const other = $("teamSel" + (side === 1 ? 2 : 1)).value;
+      sel.innerHTML = `<option value="">— อัตโนมัติ (ตามผู้เล่น) —</option>`;
+      for (const t of registeredTeams) {
+        const opt = new Option(`${t.short} · ${t.name}`, t.short);
+        if (t.short && t.short === other && t.short !== cur) opt.disabled = true;
+        sel.append(opt);
+      }
+      sel.value = cur;
     }
   }
-  function readTeams() {
-    const teams = {};
-    for (const campid of [1, 2]) teams[campid] = { name: $("name" + campid).value, short: $("short" + campid).value };
-    return teams;
+  function applySaved() {
+    for (const side of [1, 2]) {
+      const short = savedTeams?.[side]?.short || "";
+      $("teamSel" + side).value = registeredTeams.some(t => t.short === short) ? short : "";
+    }
+    renderSelects();
   }
-  async function saveTeams(teams, okText) {
+  async function loadTeamOptions() {
+    try { registeredTeams = (await api("/api/registry/teams")).teams; applySaved(); }
+    catch { /* registry may be empty */ }
+  }
+  async function saveMatchup(okText) {
     say("teamMsg", "", "กำลังบันทึก…");
     try {
-      const data = await api("/api/teams", { method: "POST", body: { teams } });
-      fillTeams(data.teams);
+      await api("/api/teams", { method: "POST", body: { teams: { 1: teamObj($("teamSel1").value), 2: teamObj($("teamSel2").value) } } });
       say("teamMsg", "ok", okText + " ✓ กราฟิกจะเปลี่ยนในรอบที่ vMix ดึงข้อมูลครั้งถัดไป");
     } catch (err) { say("teamMsg", "bad", err.message); }
   }
-  $("saveTeams").addEventListener("click", () => saveTeams(readTeams(), "บันทึกชื่อทีมแล้ว"));
-  $("swapTeams").addEventListener("click", () => { const t = readTeams(); saveTeams({ 1: t[2], 2: t[1] }, "สลับฝั่งแล้ว"); });
-  $("clearTeams").addEventListener("click", () => saveTeams({ 1: {}, 2: {} }, "กลับไปใช้ชื่อจาก API แล้ว"));
+  for (const side of [1, 2]) {
+    $("teamSel" + side).addEventListener("change", () => {
+      renderSelects();
+      const t = registeredTeams.find(x => x.short === $("teamSel" + side).value);
+      saveMatchup(t ? `ตั้งฝั่งเป็น ${t.short} แล้ว` : "ฝั่งนี้กลับไปอัตโนมัติแล้ว");
+    });
+  }
+  $("swapTeams").addEventListener("click", () => {
+    const a = $("teamSel1").value, b = $("teamSel2").value;
+    $("teamSel1").value = b; $("teamSel2").value = a;
+    renderSelects(); saveMatchup("สลับฝั่งแล้ว");
+  });
+  $("clearTeams").addEventListener("click", () => {
+    $("teamSel1").value = ""; $("teamSel2").value = "";
+    renderSelects(); saveMatchup("กลับไปอัตโนมัติทั้งสองฝั่งแล้ว");
+  });
 
   // ---------- active tournament summary ----------
   function showTournament(t) {
@@ -204,7 +236,8 @@
       applyMe(me, auth);
       showTournament(activeTournament);
       renderRecent(recentJudges || [], judgeId);
-      if (!teamsLoaded) { fillTeams(teams); teamsLoaded = true; }
+      savedTeams = teams;
+      if (!teamsLoaded) { applySaved(); teamsLoaded = true; }
       const SOURCE = { manual: "ตั้งเอง", registered: "จากนักแข่งที่ลงทะเบียน", api: "ชื่อทีมในเกม" };
       for (const campid of [1, 2]) {
         const t = (live.sideTeams || []).find(x => x.campid === campid);
@@ -306,6 +339,8 @@
     } catch (err) { say("myPassMsg", "bad", err.message); }
   });
 
+  loadTeamOptions();
+  setInterval(loadTeamOptions, 15000); // keep the dropdowns in sync as teams are registered
   refresh();
   setInterval(refresh, 2000);
 </script>
