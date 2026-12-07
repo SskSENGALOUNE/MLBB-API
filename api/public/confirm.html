@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ยืนยันรายชื่อ · MLBB</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+Thai:wght@500;700&family=Noto+Sans+Lao:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#f2b155; --blue:#2f8cff; --red:#ff3b4e; --bg:#0b0a08; --card:#16140f; --line:rgba(242,177,85,.25); --text:#fff; --muted:#9a948a; --ok:#19c37d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Oswald","Noto Sans Thai","Noto Sans Lao",system-ui,sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; padding:18px 14px 60px; }
+  header { text-align:center; margin-bottom:16px; }
+  header h1 { font-size:24px; letter-spacing:4px; margin:0; color:var(--gold); text-transform:uppercase; }
+  header .sub { color:var(--muted); font-size:13px; margin-top:4px; letter-spacing:2px; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0; flex-wrap:wrap; }
+  .count { font-size:15px; color:var(--muted); }
+  .count b { color:var(--ok); font-size:18px; }
+  button { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text); cursor:pointer; }
+  button.primary { background:var(--gold); color:#111; border-color:var(--gold); font-weight:700; }
+  .teams { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:640px){ .teams{ grid-template-columns:1fr; } }
+  .team { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .team .head { padding:12px 14px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+  .team.blue .head { border-left:5px solid var(--blue); }
+  .team.red .head { border-left:5px solid var(--red); }
+  .team .head img { width:34px; height:34px; object-fit:contain; }
+  .team .head .nm { font-size:18px; font-weight:700; text-transform:uppercase; }
+  .team .head .win { margin-left:auto; font-size:12px; color:var(--gold); letter-spacing:1px; }
+  .p { display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid rgba(255,255,255,.05); }
+  .p:first-of-type { border-top:0; }
+  .p .hero { width:46px; height:46px; border-radius:8px; object-fit:cover; background:#241f16; flex:none; }
+  .p .mid { flex:1; min-width:0; }
+  .p .name { font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .p .meta { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; margin-top:2px; }
+  .p .meta .spell { width:18px; height:18px; border-radius:50%; object-fit:cover; vertical-align:middle; }
+  .p .meta .chip { border:1px solid var(--line); border-radius:4px; padding:0 5px; font-size:11px; }
+  .p .mvp { color:var(--gold); }
+  .p .ok-btn { flex:none; }
+  .p.confirmed { background:rgba(25,195,125,.08); }
+  .p.confirmed .ok-btn { background:var(--ok); border-color:var(--ok); color:#06240f; font-weight:700; }
+  .msg { text-align:center; color:var(--muted); padding:40px 10px; }
+  .lane { text-transform:uppercase; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">ยืนยันรายชื่อผู้เล่น</h1>
+    <div class="sub" id="sub"></div>
+  </header>
+  <div class="bar">
+    <div class="count">ยืนยันแล้ว <b id="done">0</b> / <span id="total">0</span> คน</div>
+    <div style="display:flex;gap:8px">
+      <button id="reload" type="button">โหลดใหม่</button>
+      <button id="reset" type="button">ล้างการยืนยัน</button>
+    </div>
+  </div>
+  <div id="teams" class="teams"></div>
+  <div id="empty" class="msg" hidden></div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const localUrl = u => { try { const x = new URL(u); return x.pathname + x.search; } catch { return u || ""; } };
+  const LANE = { exp:"EXP", jungle:"JUNGLE", mid:"MID", roam:"ROAM", gold:"GOLD" };
+  let battleId = null;
+
+  const key = (camp, i) => `confirm:${battleId}:${camp}:${i}`;
+  const isDone = (camp, i) => { try { return localStorage.getItem(key(camp, i)) === "1"; } catch { return false; } };
+  const setDone = (camp, i, v) => { try { v ? localStorage.setItem(key(camp, i), "1") : localStorage.removeItem(key(camp, i)); } catch {} };
+
+  function updateCount() {
+    const all = [...document.querySelectorAll(".p")];
+    $("done").textContent = all.filter(el => el.classList.contains("confirmed")).length;
+    $("total").textContent = all.length;
+  }
+
+  function playerRow(camp, i, p) {
+    const row = document.createElement("div");
+    row.className = "p" + (isDone(camp, i) ? " confirmed" : "");
+    const hero = document.createElement("img");
+    hero.className = "hero"; hero.alt = "";
+    if (p.hero_image) hero.src = localUrl(p.hero_image); else hero.style.visibility = "hidden";
+    const mid = document.createElement("div");
+    mid.className = "mid";
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = p.name || "(ไม่มีชื่อ)";
+    if (p.mvp) { const c = document.createElement("span"); c.className = "mvp"; c.textContent = " ★"; name.append(c); }
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const lane = document.createElement("span");
+    lane.className = "lane";
+    lane.textContent = LANE[p.lane] || "—";
+    meta.append(lane);
+    // spell: icon if we have one, else a chip with the id
+    if (p.spell_image) { const s = document.createElement("img"); s.className = "spell"; s.src = localUrl(p.spell_image); meta.append(s); }
+    else if (p.spell_id) { const s = document.createElement("span"); s.className = "chip"; s.textContent = "SP " + p.spell_id; meta.append(s); }
+    const kda = document.createElement("span");
+    kda.textContent = `${p.kill}/${p.death}/${p.assist}`;
+    meta.append(kda);
+    mid.append(name, meta);
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "ok-btn small";
+    const paint = () => { btn.textContent = row.classList.contains("confirmed") ? "✓ ยืนยันแล้ว" : "ยืนยัน"; };
+    paint();
+    btn.addEventListener("click", () => {
+      const now = !row.classList.contains("confirmed");
+      row.classList.toggle("confirmed", now);
+      setDone(camp, i, now);
+      paint(); updateCount();
+    });
+    row.append(hero, mid, btn);
+    return row;
+  }
+
+  function render(data) {
+    battleId = data.battle_id;
+    const mi = data.match_info || {};
+    $("title").textContent = mi.title || "ยืนยันรายชื่อผู้เล่น";
+    const bits = [mi.bo && `BO${mi.bo}`, mi.match && `MATCH ${mi.match}`, mi.game && `GAME ${mi.game}`, `Battle ${data.battle_id}`].filter(Boolean);
+    $("sub").textContent = bits.join(" · ");
+    const box = $("teams");
+    box.innerHTML = "";
+    for (const t of (data.teams || []).sort((a, b) => a.campid - b.campid)) {
+      const el = document.createElement("div");
+      el.className = "team " + (t.campid === 1 ? "blue" : "red");
+      const head = document.createElement("div");
+      head.className = "head";
+      if (t.logo) { const img = document.createElement("img"); img.src = localUrl(t.logo); head.append(img); }
+      const nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = t.short || t.name || (t.campid === 1 ? "BLUE" : "RED");
+      head.append(nm);
+      if (t.is_win) { const w = document.createElement("span"); w.className = "win"; w.textContent = "WIN"; head.append(w); }
+      el.append(head);
+      (t.players || []).forEach((p, i) => el.append(playerRow(t.campid, i, p)));
+      box.append(el);
+    }
+    $("empty").hidden = true;
+    box.hidden = false;
+    updateCount();
+  }
+
+  async function load() {
+    try {
+      const res = await fetch("/postdata", { cache: "no-store" });
+      const data = await res.json();
+      if (data.error || !data.teams) throw new Error(data.error || "ยังไม่มีข้อมูลเกม");
+      render(data);
+    } catch (err) {
+      $("teams").hidden = true;
+      $("empty").hidden = false;
+      $("empty").textContent = "ยังไม่มีข้อมูลเกมล่าสุด — ต้องมีเกมที่จบแล้ว (ลองกดโหลดใหม่หลังจบเกม) · " + err.message;
+    }
+  }
+
+  $("reload").addEventListener("click", load);
+  $("reset").addEventListener("click", () => {
+    for (const el of document.querySelectorAll(".p.confirmed")) el.classList.remove("confirmed");
+    try { for (let k = localStorage.length - 1; k >= 0; k--) { const kk = localStorage.key(k); if (kk && kk.startsWith(`confirm:${battleId}:`)) localStorage.removeItem(kk); } } catch {}
+    for (const b of document.querySelectorAll(".ok-btn")) b.textContent = "ยืนยัน";
+    updateCount();
+  });
+
+  load();
+</script>
+</body>
+</html>

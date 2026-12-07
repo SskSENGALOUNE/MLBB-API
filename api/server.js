@@ -983,6 +983,9 @@ app.get("/endmatch", (req, res) => res.sendFile(path.join(__dirname, "public", "
 // Player of the Game (the winning team's MVP by default)
 app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
 
+// Public page for players to confirm the latest game's roster (no login)
+app.get("/confirm", (req, res) => res.sendFile(path.join(__dirname, "public", "confirm.html")));
+
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => {
     const reg = store.players.get(p.roleid);

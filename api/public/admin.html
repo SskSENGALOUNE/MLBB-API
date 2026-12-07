@@ -91,6 +91,7 @@
     <div style="margin-top:6px">Draft overlay: <code id="linkDraft"></code></div>
     <div style="margin-top:6px">End-match: <code id="linkPostgame"></code></div>
     <div style="margin-top:6px">Player of the Game: <code id="linkMvp"></code></div>
+    <div style="margin-top:6px">ยืนยันนักแข่ง (ส่งให้ผู้เล่น): <code id="linkConfirm"></code></div>
   </section>
 
   <section class="card live-only">
@@ -128,6 +129,7 @@
   $("linkDraft").textContent = location.origin + "/draft-overlay";
   $("linkPostgame").textContent = location.origin + "/endmatch";
   $("linkMvp").textContent = location.origin + "/mvp-overlay";
+  $("linkConfirm").textContent = location.origin + "/confirm";
 
   function setHealth(cls, text) {
     $("health").className = "value " + cls;
