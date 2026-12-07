@@ -983,12 +983,6 @@ app.get("/endmatch", (req, res) => res.sendFile(path.join(__dirname, "public", "
 // Player of the Game (the winning team's MVP by default)
 app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
 
-// Public page for players to confirm the latest game's roster (no login)
-app.get("/confirm", (req, res) => res.sendFile(path.join(__dirname, "public", "confirm.html")));
-
-// Reference page: the 12 battle-spell icons and the spell IDs seen in games (to map ID -> icon)
-app.get("/spell-ids", (req, res) => res.sendFile(path.join(__dirname, "public", "spell-ids.html")));
-
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => {
     const reg = store.players.get(p.roleid);
