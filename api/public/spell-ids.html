@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spell IDs · MLBB</title>
+<style>
+  :root { --bg:#0b0a08; --card:#16140f; --line:rgba(242,177,85,.25); --gold:#f2b155; --text:#fff; --muted:#9a948a; --ok:#19c37d; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,"Noto Sans Thai","Noto Sans Lao",sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; padding:20px 14px 60px; }
+  h1 { color:var(--gold); font-size:22px; margin:0 0 4px; }
+  h2 { color:var(--gold); font-size:15px; margin:26px 0 10px; letter-spacing:1px; }
+  p.hint { color:var(--muted); font-size:13px; margin:4px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:12px; }
+  .cell { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
+  .cell img { width:64px; height:64px; object-fit:contain; border-radius:50%; background:#241f16; }
+  .cell img.miss { outline:2px dashed var(--bad); outline-offset:-2px; }
+  .cell .lab { margin-top:8px; font-size:14px; font-weight:600; }
+  .cell .note { font-size:12px; margin-top:2px; }
+  .note.ok { color:var(--ok); } .note.bad { color:var(--bad); }
+  code { background:#241f16; border-radius:4px; padding:1px 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Battle Spell — ไอคอน & ID</h1>
+  <p class="hint">MLBB มี battle spell ทั้งหมด <b>12 ตัว</b> · ด้านล่างคือไอคอนทั้ง 12 (ตามชื่อ) และ spell ID ที่เจอในเกมล่าสุด ให้จับคู่แล้วบอกกลับมาว่า ID ไหน = spell อะไร</p>
+
+  <h2>1) ไอคอนทั้ง 12 ตัว (ตามชื่อ)</h2>
+  <div class="grid" id="lib"></div>
+
+  <h2>2) spell ID ที่เจอในเกมจริง (10 เกมล่าสุด)</h2>
+  <p class="hint">มีไฟล์แล้ว = <span style="color:var(--ok)">เขียว</span> · ยังไม่มี = <span style="color:var(--bad)">แดง (ช่องว่างบนจอ)</span></p>
+  <div class="grid" id="ids"></div>
+
+  <h2>วิธีบอกกลับ</h2>
+  <p class="hint">ดูในเกม/รีเพลย์ว่าแต่ละ ID คือ spell ตัวไหน แล้วพิมพ์กลับมา เช่น:<br>
+    <code>20100 = Flicker, 20070 = Flameshot, 20030 = Sprint, 20050 = Execute, 20060 = Petrify, 20080 = Inspire, 20190 = Arrival</code><br>
+    เดี๋ยวผมก็อปไอคอนจาก library ไปตั้งชื่อตาม ID ให้ครบทันที</p>
+</div>
+
+<script>
+  const LIBRARY = ["Flicker","Execute","Retribution","Inspire","Sprint","Petrify","Purify","Aegis","Vengeance","Arrival","Flameshot","Revitalize"];
+  // spell IDs seen across the latest games, and whether we already have an icon file for them
+  const IDS = [
+    { id:20020, has:true, name:"Retribution" }, { id:20100, has:true, name:"Flicker" }, { id:20140, has:true, name:"Flameshot" },
+    { id:20030, has:false }, { id:20050, has:false }, { id:20060, has:false },
+    { id:20070, has:false }, { id:20080, has:false }, { id:20190, has:false }
+  ];
+
+  const lib = document.getElementById("lib");
+  for (const name of LIBRARY) {
+    const c = document.createElement("div");
+    c.className = "cell";
+    c.innerHTML = `<img src="/images/spells/library/${name}.png" alt=""><div class="lab">${name}</div>`;
+    lib.append(c);
+  }
+
+  const ids = document.getElementById("ids");
+  for (const s of IDS.sort((a,b)=>a.id-b.id)) {
+    const c = document.createElement("div");
+    c.className = "cell";
+    const img = s.has ? `<img src="/images/spells/${s.id}.png" alt="">` : `<img class="miss" alt="">`;
+    const note = s.name ? `<div class="note ok">= ${s.name} ✓</div>`
+      : s.has ? `<div class="note ok">มีไอคอนแล้ว</div>` : `<div class="note bad">ยังไม่มีไอคอน (?)</div>`;
+    c.innerHTML = `${img}<div class="lab">${s.id}</div>${note}`;
+    ids.append(c);
+  }
+</script>
+</body>
+</html>
