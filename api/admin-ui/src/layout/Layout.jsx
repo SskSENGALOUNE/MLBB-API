@@ -1,0 +1,91 @@
+import { useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { Radio, Users, Trophy, Target, Settings as SettingsIcon, Menu, LogOut, Gamepad2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { useMe } from "@/lib/useMe";
+
+const NAV = [
+  { to: "/", label: "Live", icon: Radio, end: true },
+  { to: "/teams", label: "ทีม", icon: Users },
+  { to: "/tournaments", label: "ทัวร์", icon: Trophy },
+  { to: "/rounds", label: "รอบ", icon: Target },
+  { to: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
+];
+
+export function Layout({ children }) {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const { me, auth } = useMe();
+
+  async function logout() {
+    try {
+      await api("/api/logout", { method: "POST" });
+    } catch {
+      /* ignore */
+    }
+    window.location.href = "/login";
+  }
+
+  return (
+    <div className="flex min-h-screen">
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-border bg-card transition-transform md:static md:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="flex items-center gap-2 px-5 py-5 text-lg font-bold">
+          <Gamepad2 className="size-6 text-primary" />
+          <span>MLBB Live</span>
+        </div>
+        <nav className="flex flex-1 flex-col gap-1 px-3">
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                  isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                )
+              }
+            >
+              <Icon className="size-4" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        {auth && (
+          <div className="border-t border-border p-3">
+            <div className="mb-2 px-2 text-sm">
+              <div className="font-medium">{me?.username || "—"}</div>
+              <div className="text-xs text-muted-foreground">{me?.role === "live" ? "ผู้ดูแล (live)" : "สื่อ (media)"}</div>
+            </div>
+            <Button variant="outline" size="sm" className="w-full" onClick={logout}>
+              <LogOut className="size-4" /> ออกจากระบบ
+            </Button>
+          </div>
+        )}
+      </aside>
+
+      {/* Overlay for mobile drawer */}
+      {open && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setOpen(false)} />}
+
+      {/* Main */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-border px-4 py-3 md:hidden">
+          <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+            <Menu />
+          </Button>
+          <span className="font-semibold">{NAV.find((n) => n.to === location.pathname)?.label || "Admin"}</span>
+        </header>
+        <main className="mx-auto w-full max-w-5xl flex-1 p-5 md:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}

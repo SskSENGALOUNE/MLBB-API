@@ -16,13 +16,22 @@
       ?team=2&slot=3               show a specific player: slot 1-5 = EXP, Jungle, Mid, Roam, Gold
       ?battleid=...                a specific battle instead of the latest one
       ?transparent=1               no background
-    Optional images (served from api/images): logo/mvp-bg.png (background), teams/<SHORT>.png,
-    players/<Game ID>.png (player photo; without one the hero art is shown)
+    Optional images (served from api/images/logo):
+      mvp-bg.png        full background (a cloudy sky looks best with this red/white theme)
+    Also uses teams/<SHORT>.png (team logo) and players/<Game ID>.png (player photo).
   */
-  :root { --gold: #f2b155; --panel: rgba(14, 12, 10, .78); --text: #fff; --muted: #8d8a85; }
+  :root {
+    --red: #e30613;          /* solid brand red (names, stat values, outlines) */
+    --red-bright: #ff2a2a;   /* title gradient top */
+    --red-deep: #b00d0d;     /* title gradient bottom */
+    --gold: #f2b155;         /* small accents on the divider gem */
+    --ink: #17181c;          /* labels / dark text on the light panels */
+    --panel: rgba(243, 245, 248, .62);   /* frosted light panel */
+    --panel-line: rgba(227, 6, 19, .45);
+  }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0; width: 100%; height: 100%; overflow: hidden; background: #050504; color: var(--text);
+    margin: 0; width: 100%; height: 100%; overflow: hidden; background: #e9edf2; color: var(--ink);
     font-family: "Oswald", "Arial Narrow", "Noto Sans Lao", "Noto Sans Thai", sans-serif;
   }
   body.transparent { background: transparent; }
@@ -30,53 +39,68 @@
     position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
     background:
       url("/images/logo/mvp-bg.png") center / cover no-repeat,
-      radial-gradient(ellipse 50% 60% at 30% 45%, rgba(242, 177, 85, .14), transparent 70%),
-      radial-gradient(ellipse 40% 50% at 80% 80%, rgba(242, 177, 85, .10), transparent 70%),
-      linear-gradient(135deg, #0d0b08, #050504);
+      radial-gradient(ellipse 70% 60% at 50% 0%, #ffffff, transparent 70%),
+      linear-gradient(160deg, #eef2f7 0%, #d7dde6 55%, #c3cbd6 100%);
   }
   body.transparent .stage { background: none; }
   .abs { position: absolute; }
   img:not([src]) { visibility: hidden; } /* no grey frame while an image has no file yet */
 
+  /* frosted glass look on both panels */
+  .visual, .who, .info { backdrop-filter: blur(6px) saturate(1.1); border: 1px solid rgba(255, 255, 255, .5); }
+
   /* ---------- left: photo / hero ---------- */
   .visual { left: 53px; top: 63px; width: 850px; height: 732px; overflow: hidden; background: var(--panel); }
-  .visual .blur { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(.45) saturate(1.2); }
-  .visual .photo { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); object-fit: contain; display: none; }
+  .visual .blur { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(1.05) saturate(1.1); opacity: .5; }
+  .visual .photo { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); object-fit: contain; display: none; z-index: 2; }
   .visual.has-photo .photo { display: block; }
   /* Hero art: the main picture when there is no player photo, a small card in the corner when there is */
   .visual .hero {
     position: absolute; left: 50%; top: 50%; width: 300px; height: 492px; transform: translate(-50%, -50%);
-    object-fit: cover; border: 3px solid var(--gold); box-shadow: 0 0 60px rgba(242, 177, 85, .35);
+    object-fit: cover; border: 3px solid var(--red); box-shadow: 0 0 60px rgba(227, 6, 19, .35); z-index: 1;
   }
-  .visual.has-photo .hero { left: auto; top: auto; right: 24px; bottom: 24px; width: 145px; height: 238px; transform: none; border-width: 2px; }
-  .bar { left: 53px; top: 795px; width: 850px; height: 8px; background: var(--gold); }
+  .visual.has-photo .hero { left: auto; top: auto; right: 24px; bottom: 24px; width: 145px; height: 238px; transform: none; border-width: 2px; z-index: 3; }
+
+  /* divider line between the photo and the name, with a gem in the middle */
+  .bar { left: 53px; top: 795px; width: 850px; height: 6px; background: linear-gradient(90deg, transparent, var(--red) 18%, var(--gold) 82%, transparent); }
+  .gem {
+    left: 455px; top: 775px; width: 46px; height: 46px; transform: rotate(45deg); z-index: 4;
+    background: linear-gradient(135deg, var(--red-bright), var(--red-deep)); border: 3px solid var(--gold);
+    box-shadow: 0 0 18px rgba(227, 6, 19, .6);
+  }
 
   .who { left: 53px; top: 827px; width: 850px; height: 193px; background: var(--panel); display: flex; align-items: center; }
   .who .logo { width: 290px; height: 100%; display: grid; place-items: center; flex: none; }
   .who .logo img { max-width: 170px; max-height: 150px; object-fit: contain; display: none; }
-  .who .logo .badge { width: 120px; height: 120px; display: grid; place-items: center; border: 3px solid var(--gold); color: var(--gold); font-size: 40px; font-weight: 700; }
+  .who .logo .badge { width: 120px; height: 120px; display: grid; place-items: center; border: 3px solid var(--red); color: var(--red); font-size: 40px; font-weight: 700; }
   .who .logo.has-logo img { display: block; } .who .logo.has-logo .badge { display: none; }
-  .who .sep { width: 3px; height: 130px; background: var(--gold); flex: none; }
+  .who .sep { width: 3px; height: 130px; background: var(--red); flex: none; }
   .who .text { padding-left: 40px; min-width: 0; flex: 1; padding-right: 24px; }
-  .who .name { font-family: "Anton", "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 76px; line-height: 1.05; color: var(--gold); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
-  .who .sub { font-size: 40px; font-weight: 700; text-transform: uppercase; }
+  .who .name { font-family: "Anton", "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 76px; line-height: 1.05; color: var(--red); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  .who .sub { font-size: 40px; font-weight: 700; text-transform: uppercase; color: var(--ink); }
 
   /* ---------- right: title + stats ---------- */
   .info { left: 960px; top: 63px; width: 905px; height: 957px; background: var(--panel); padding: 22px 0 0 35px; }
-  .info .mg { font-size: 34px; font-weight: 700; }
+  .info .mg { font-size: 34px; font-weight: 700; color: var(--ink); letter-spacing: 2px; }
   .info .title {
-    font-family: "Anton", "Oswald", sans-serif; color: var(--gold); line-height: .92; text-transform: uppercase;
+    font-family: "Anton", "Oswald", sans-serif; line-height: .92; text-transform: uppercase;
     width: 840px; white-space: nowrap; overflow: hidden; /* one line each; fitText() sizes them to the box */
+    background: linear-gradient(180deg, var(--red-bright), var(--red-deep));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 5px rgba(176, 13, 13, .25));
   }
   .info .t1 { font-size: 290px; margin-top: 4px; }
   .info .t2 { font-size: 170px; margin-top: 6px; }
+  .cornergem { right: 38px; top: 92px; width: 40px; height: 40px; transform: rotate(45deg); z-index: 4;
+    background: linear-gradient(135deg, var(--red-bright), var(--red-deep)); border: 3px solid var(--gold);
+    box-shadow: 0 0 16px rgba(227, 6, 19, .55); }
   .stats { display: grid; grid-template-columns: 330px 320px 1fr; margin-top: 54px; }
-  .stats .label { font-size: 46px; font-weight: 700; line-height: 1; }
-  .stats .val { font-family: "Anton", "Oswald", sans-serif; font-size: 70px; color: var(--gold); line-height: 1.15; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .stats .label { font-size: 46px; font-weight: 700; line-height: 1; color: var(--ink); }
+  .stats .val { font-family: "Anton", "Oswald", sans-serif; font-size: 70px; color: var(--red); line-height: 1.15; margin-top: 8px; font-variant-numeric: tabular-nums; }
   .build { display: flex; gap: 0; margin-top: 58px; }
-  .build .label { font-size: 46px; font-weight: 700; line-height: 1; margin-bottom: 22px; }
+  .build .label { font-size: 46px; font-weight: 700; line-height: 1; margin-bottom: 22px; color: var(--ink); }
   .build .spell { width: 205px; }
-  .circle { width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--gold); overflow: hidden; background: rgba(242, 177, 85, .06); }
+  .circle { width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--red); overflow: hidden; background: rgba(255, 255, 255, .5); }
   .circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .items { display: flex; gap: 11px; }
 
@@ -84,14 +108,16 @@
   @keyframes inUp { from { opacity: 0; transform: translateY(30px); } }
   @keyframes inLeft { from { opacity: 0; transform: translateX(-50px); } }
   @keyframes inPop { from { opacity: 0; transform: scale(.6); } }
+  @keyframes inGem { from { opacity: 0; transform: rotate(45deg) scale(.4); } }
   .entering .visual, .entering .bar, .entering .who { animation: inLeft .8s cubic-bezier(.16, 1, .3, 1) both; }
   .entering .who { animation-delay: .15s; }
+  .entering .gem { animation: inGem .6s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: .45s; }
   .entering .mg, .entering .t1, .entering .t2, .entering .stats, .entering .build > div { animation: inUp .8s cubic-bezier(.16, 1, .3, 1) both; }
   .entering .t1 { animation-delay: .1s; } .entering .t2 { animation-delay: .2s; }
   .entering .stats { animation-delay: .35s; } .entering .build > div { animation-delay: .5s; }
   .entering .circle { animation: inPop .5s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(.6s + var(--i, 0) * .07s); }
 
-  .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: var(--muted); display: none; }
+  .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: #5a5e66; display: none; }
   body.show-debug .debug { display: block; }
 </style>
 </head>
@@ -99,6 +125,7 @@
 <div class="stage" id="stage">
   <div class="abs visual" id="visual"><img class="blur" alt=""><img class="photo" alt=""><img class="hero" alt=""></div>
   <div class="abs bar"></div>
+  <div class="abs gem"></div>
   <div class="abs who">
     <div class="logo" id="logo"><img alt=""><div class="badge"></div></div>
     <div class="sep"></div>
@@ -119,10 +146,10 @@
       <div><div class="label">ITEM BUILD</div><div class="items" id="items"></div></div>
     </div>
   </div>
+  <div class="abs cornergem"></div>
   <div class="debug" id="debug"></div>
 </div>
 
-<script src="/theme.js"></script>
 <script>
 const POLL_MS = 3000;
 const params = new URLSearchParams(location.search);

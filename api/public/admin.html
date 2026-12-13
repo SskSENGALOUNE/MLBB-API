@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MLBB Live Admin</title>
 <link rel="stylesheet" href="/admin-base.css">
+<style>
+  .score-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .score-lab { color: var(--muted); font-size: 13px; }
+  .score-ctrl { display: flex; align-items: center; gap: 8px; }
+  .score-ctrl button { width: 36px; padding: 5px 0; font-size: 18px; line-height: 1; }
+  .score-val { min-width: 30px; text-align: center; font-size: 20px; font-weight: 700; }
+  .score-val.off { color: var(--muted); font-weight: 400; font-size: 15px; }
+</style>
 </head>
 <body>
 <main>
@@ -20,6 +28,8 @@
     <a href="/admin">🔴 Live</a>
     <a href="/admin/teams">👥 ทีม</a>
     <a href="/admin/tournaments">🏆 ทัวร์</a>
+    <a href="/admin/rounds">🎯 รอบ</a>
+    <a href="/admin/settings">⚙️ ตั้งค่า</a>
   </nav>
 
   <section class="card">
@@ -44,7 +54,19 @@
         <div class="label" id="tMeta"></div>
       </div>
     </div>
-    <div class="hint">ชื่อ/โลโก้/สี/ข้อมูลซีรีส์ที่ขึ้นจอมาจากทัวร์นี้ · <a href="/admin/tournaments">จัดการทัวร์ &amp; สลับทัวร์ →</a></div>
+    <div class="hint">ชื่อ/โลโก้/สีที่ขึ้นจอมาจากทัวร์นี้ · <a href="/admin/tournaments">จัดการทัวร์ &amp; สลับทัวร์ →</a></div>
+  </section>
+
+  <section class="card live-only">
+    <h2>รอบ &amp; เกมปัจจุบัน</h2>
+    <div class="row-form">
+      <select id="roundSel" style="flex:2 1 200px"><option value="">— ไม่ระบุรอบ —</option></select>
+      <input id="roundMatch" maxlength="10" inputmode="numeric" placeholder="Match เช่น 1" style="width:120px;flex:none">
+      <input id="roundGame" maxlength="10" inputmode="numeric" placeholder="Game เช่น 2" style="width:120px;flex:none">
+      <button type="button" id="roundSave">บันทึก</button>
+    </div>
+    <div class="msg" id="roundMsg"></div>
+    <div class="hint">เลือกรอบ (สร้าง/แก้รอบที่หน้า <a href="/admin/rounds">รอบ</a>) แล้วตั้งเลข Match/Game ของเกมนี้ → ขึ้นจอสรุป &amp; MVP · มีผลรอบที่ vMix ดึงถัดไป</div>
   </section>
 
   <section class="card live-only">
@@ -53,24 +75,38 @@
       <div class="team blue">
         <h3>ฝั่งน้ำเงิน (camp 1)</h3>
         <select id="teamSel1" style="width:100%"><option value="">— อัตโนมัติ (ตามผู้เล่น) —</option></select>
+        <div class="score-line"><span class="score-lab">คะแนนซีรีส์</span><div class="score-ctrl" id="sc1"></div></div>
         <div class="hint" id="api1">ตอนนี้แสดง: -</div>
       </div>
       <div class="team red">
         <h3>ฝั่งแดง (camp 2)</h3>
         <select id="teamSel2" style="width:100%"><option value="">— อัตโนมัติ (ตามผู้เล่น) —</option></select>
+        <div class="score-line"><span class="score-lab">คะแนนซีรีส์</span><div class="score-ctrl" id="sc2"></div></div>
         <div class="hint" id="api2">ตอนนี้แสดง: -</div>
       </div>
     </div>
     <div class="buttons">
       <button id="swapTeams" type="button" class="secondary">⇄ สลับฝั่ง</button>
       <button id="clearTeams" type="button" class="secondary">ล้างทั้งสองฝั่ง (อัตโนมัติ)</button>
+      <button id="scoreReset" type="button" class="secondary">รีเซ็ตคะแนน</button>
     </div>
     <div class="msg" id="teamMsg"></div>
     <div class="hint">
-      เลือกทีมของแต่ละฝั่ง — ขึ้นจอทันที (ชื่อ + โลโก้) · ทีมเดียวกันเลือกซ้ำ 2 ฝั่งไม่ได้ ·
-      เว้น "อัตโนมัติ" = ระบบดูจาก Game ID ผู้เล่นในห้องเอง ·
+      เลือกทีมของแต่ละฝั่ง — ขึ้นจอทันที (ชื่อ + โลโก้) · คะแนน <b>ผูกกับทีม</b> พอสลับฝั่ง (⇄) คะแนนตามทีมไปด้วย ·
+      เว้น "อัตโนมัติ" = ระบบดูจาก Game ID ผู้เล่นในห้องเอง (ต้องเลือกทีมก่อนถึงใส่คะแนนได้) ·
       <b>เพิ่ม/แก้ไขทีมทำที่หน้า <a href="/admin/teams">ทีม</a> เท่านั้น</b>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>นักแข่งในห้องตอนนี้ (รูป + เลน)</h2>
+    <div class="roster" id="roster"><div class="hint">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</div></div>
+    <div class="msg" id="playerMsg"></div>
+    <div class="hint">
+      รูปผูกกับ Game ID จึงใช้ได้ทั้งทัวร์นาเมนต์ แม้ผู้เล่นจะเปลี่ยนชื่อในเกม · รองรับ PNG/JPG ระบบจะย่อเป็น 302×602 และครอปจากด้านบน ·
+      ผู้เล่นที่ยังไม่มีรูปจะมีกรอบเส้นประ และบนจอจะขึ้นรูปเงาแทน · จัดการรายชื่อถาวรที่หน้า <a href="/admin/teams">ทีม</a>
+    </div>
+    <input type="file" id="photoInput" accept="image/png,image/jpeg" hidden>
   </section>
 
   <section class="card live-only">
@@ -92,36 +128,95 @@
     <div style="margin-top:6px">End-match: <code id="linkPostgame"></code></div>
     <div style="margin-top:6px">Player of the Game: <code id="linkMvp"></code></div>
   </section>
-
-  <section class="card live-only">
-    <h2>ผู้ใช้</h2>
-    <div class="list" id="userList"></div>
-    <form class="row-form" id="userForm" style="margin-top:12px">
-      <input id="uName" maxlength="32" placeholder="ชื่อผู้ใช้" autocomplete="off" required>
-      <input id="uPass" type="password" minlength="8" placeholder="รหัสผ่าน (อย่างน้อย 8 ตัว)" autocomplete="new-password" required>
-      <button type="submit" id="uSave">เพิ่มผู้ใช้ media</button>
-    </form>
-    <div class="msg" id="userMsg"></div>
-    <div class="hint" id="userHint">
-      <b>live</b> = คนคุมไลฟ์ (มีได้คนเดียว) ทำได้ทุกอย่าง · <b>media</b> = ลงทะเบียนทีม โลโก้ นักแข่ง รูป และเลนได้ แต่เปลี่ยน Judge ID, ชื่อทีมบนจอ, ทัวร์ และผู้ใช้ไม่ได้
-    </div>
-  </section>
-
-  <section class="card" id="myPassCard">
-    <h2>เปลี่ยนรหัสผ่านของฉัน</h2>
-    <form class="row-form" id="myPassForm">
-      <input id="curPass" type="password" placeholder="รหัสผ่านปัจจุบัน" autocomplete="current-password" required>
-      <input id="newPass" type="password" minlength="8" placeholder="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" autocomplete="new-password" required>
-      <button type="submit">เปลี่ยนรหัสผ่าน</button>
-    </form>
-    <div class="msg" id="myPassMsg"></div>
-  </section>
 </main>
 
 <script src="/admin-common.js"></script>
 <script>
   const STATE_LABELS = { end: "จบเกม" };
   const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
+  const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+  const SIDE_LABELS = { 1: "ฝั่งน้ำเงิน", 2: "ฝั่งแดง" };
+  let rosterKey = "", uploadFor = null;
+
+  function playerMessage(cls, text) { say("playerMsg", cls, text); }
+  function renderRoster(players, lanes, teams) {
+    const roster = $("roster");
+    roster.innerHTML = "";
+    for (const campid of [1, 2]) {
+      const side = document.createElement("div");
+      side.className = "team " + (campid === 1 ? "blue" : "red");
+      const h = document.createElement("h3");
+      h.textContent = SIDE_LABELS[campid] + (teams?.[campid]?.name ? " · " + teams[campid].name : "");
+      side.append(h);
+      for (const p of players.filter(x => x.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0))) {
+        const row = document.createElement("div");
+        row.className = "player";
+        row.dataset.roleid = p.roleid;
+        const img = document.createElement("img");
+        img.alt = "";
+        row.append(img);
+        const who = document.createElement("div");
+        who.className = "who";
+        const name = document.createElement("div");
+        name.className = "pname";
+        name.textContent = p.name;
+        const pid = document.createElement("div");
+        pid.className = "pid";
+        pid.textContent = "Game ID " + p.roleid;
+        const reg = document.createElement("span");
+        reg.className = "tag " + (p.registered ? "ok" : "warn");
+        reg.textContent = p.registered ? (p.team || "ลงทะเบียนแล้ว") : "ยังไม่ลงทะเบียน";
+        pid.append(reg);
+        who.append(name, pid);
+        row.append(who);
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const select = document.createElement("select");
+        select.title = "เลน";
+        select.append(new Option("— เลน —", ""));
+        for (const lane of lanes) select.append(new Option(LANE_LABELS[lane] || lane, lane));
+        select.value = p.lane;
+        select.addEventListener("change", () => saveLane(p.roleid, select.value));
+        const upload = document.createElement("button");
+        upload.type = "button"; upload.className = "small"; upload.textContent = "อัปโหลดรูป";
+        upload.addEventListener("click", () => { uploadFor = p.roleid; $("photoInput").value = ""; $("photoInput").click(); });
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.className = "small secondary remove"; remove.textContent = "ลบรูป";
+        remove.addEventListener("click", () => removePhoto(p.roleid));
+        actions.append(select, upload, remove);
+        who.append(actions);
+        applyPhoto(row, p.photo);
+        side.append(row);
+      }
+      roster.append(side);
+    }
+  }
+  function setPhoto(roleid, photoUrl) { const row = document.querySelector(`.player[data-roleid="${roleid}"]`); if (row) applyPhoto(row, photoUrl); }
+  function applyPhoto(row, photoUrl) {
+    const img = row.querySelector("img");
+    img.src = photoUrl ? localUrl(photoUrl) : "/images/players/_default.png";
+    img.classList.toggle("missing", !photoUrl);
+    row.querySelector(".remove").hidden = !photoUrl;
+  }
+  async function saveLane(roleid, lane) {
+    try { await api(`/api/players/${roleid}`, { method: "POST", body: { lane } }); playerMessage("ok", `บันทึกเลนของ Game ID ${roleid} แล้ว ✓`); }
+    catch (err) { playerMessage("bad", err.message); }
+  }
+  async function removePhoto(roleid) {
+    try { await api(`/api/players/${roleid}/photo`, { method: "DELETE" }); setPhoto(roleid, ""); playerMessage("ok", `ลบรูปของ Game ID ${roleid} แล้ว (บนจอจะขึ้นรูปเงาแทน)`); }
+    catch (err) { playerMessage("bad", err.message); }
+  }
+  $("photoInput").addEventListener("change", () => {
+    const file = $("photoInput").files[0];
+    const roleid = uploadFor;
+    if (!file || !roleid) return;
+    if (file.size > 10 * 1024 * 1024) return playerMessage("bad", "ไฟล์ใหญ่เกิน 10 MB");
+    playerMessage("", "กำลังอัปโหลด…");
+    readFile(file).then(async image => {
+      try { const data = await api(`/api/players/${roleid}/photo`, { method: "POST", body: { image } }); setPhoto(roleid, data.player_image); playerMessage("ok", `อัปโหลดรูปของ Game ID ${roleid} แล้ว ✓`); }
+      catch (err) { playerMessage("bad", err.message); }
+    }).catch(() => playerMessage("bad", "อ่านไฟล์ไม่ได้"));
+  });
 
   $("linkLive").textContent = location.origin + "/vmix-data";
   $("linkPost").textContent = location.origin + "/postdata";
@@ -162,6 +257,7 @@
       }
       sel.value = cur;
     }
+    if (typeof renderScoreCtrls === "function") renderScoreCtrls();
   }
   function applySaved() {
     for (const side of [1, 2]) {
@@ -198,6 +294,40 @@
     renderSelects(); saveMatchup("กลับไปอัตโนมัติทั้งสองฝั่งแล้ว");
   });
 
+  // ---------- series score (keyed by team short, shown under each side's dropdown) ----------
+  let scoresByShort = {};
+  // Draw the +/- control for each side based on the team currently picked there
+  function renderScoreCtrls() {
+    for (const c of [1, 2]) {
+      const ctrl = $("sc" + c);
+      ctrl.innerHTML = "";
+      const short = $("teamSel" + c).value;
+      if (!short) {
+        const v = document.createElement("span");
+        v.className = "score-val off"; v.textContent = "— เลือกทีมก่อน —";
+        ctrl.append(v);
+        continue;
+      }
+      const n = Number(scoresByShort[short]) || 0;
+      const val = document.createElement("span");
+      val.className = "score-val"; val.textContent = n;
+      ctrl.append(button("−", () => setScore(short, n - 1), true), val, button("+", () => setScore(short, n + 1)));
+    }
+  }
+  // Save scores together with the current matchup so the team selections aren't lost
+  async function saveScores() {
+    try {
+      await api("/api/teams", { method: "POST", body: { teams: { 1: teamObj($("teamSel1").value), 2: teamObj($("teamSel2").value) }, scores: scoresByShort } });
+      refresh();
+    } catch (err) { say("teamMsg", "bad", err.message); }
+  }
+  function setScore(short, n) { scoresByShort[short] = Math.max(0, n); renderScoreCtrls(); saveScores(); }
+  $("scoreReset").addEventListener("click", () => {
+    if (!confirm("รีเซ็ตคะแนนทุกทีมเป็น 0?")) return;
+    scoresByShort = {}; renderScoreCtrls(); saveScores();
+    say("teamMsg", "ok", "รีเซ็ตคะแนนแล้ว ✓");
+  });
+
   // ---------- active tournament summary ----------
   function showTournament(t) {
     $("tName").textContent = t?.name || "(ยังไม่ได้ตั้งชื่อ)";
@@ -232,9 +362,13 @@
 
   async function refresh() {
     try {
-      const { judgeId, recentJudges, teams, live, auth, me, activeTournament } = await api("/api/status");
+      const { judgeId, recentJudges, teams, scores, lanes, players, live, auth, me, activeTournament } = await api("/api/status");
       applyMe(me, auth);
       showTournament(activeTournament);
+      if (players && players.length) {
+        const key = players.map(p => p.campid + ":" + p.roleid + ":" + p.registered + ":" + p.team + ":" + p.lane + ":" + (p.photo ? 1 : 0)).join(",") + "|" + (teams?.[1]?.name || "") + "|" + (teams?.[2]?.name || "");
+        if (key !== rosterKey) { rosterKey = key; renderRoster(players, lanes || [], teams); }
+      } else { $("roster").innerHTML = `<div class="hint">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</div>`; rosterKey = ""; }
       renderRecent(recentJudges || [], judgeId);
       savedTeams = teams;
       if (!teamsLoaded) { applySaved(); teamsLoaded = true; }
@@ -243,6 +377,8 @@
         const t = (live.sideTeams || []).find(x => x.campid === campid);
         $("api" + campid).textContent = "ตอนนี้แสดง: " + (t ? `${[t.name, t.short].filter(Boolean).join(" · ")} (${SOURCE[t.source] || t.source})` : "-");
       }
+      scoresByShort = scores || {};
+      renderScoreCtrls();
       $("judge").textContent = judgeId;
       $("room").textContent = live.roomname || "-";
       $("state").textContent = live.state ? (STATE_LABELS[live.state] || live.state) : "-";
@@ -278,67 +414,31 @@
     finally { $("saveBtn").disabled = false; }
   });
 
-  // ---------- logins ----------
-  let myRole = null;
-  async function loadUsers(auth) {
-    $("uSave").textContent = auth ? "เพิ่มผู้ใช้ media" : "สร้างผู้ใช้ live (เปิดระบบ login)";
-    if (!auth) { $("userList").innerHTML = `<div class="empty">ยังไม่มีผู้ใช้ ตอนนี้ใครก็เข้าหน้านี้ได้ สร้างผู้ใช้ live คนแรกเพื่อเปิดระบบ login</div>`; return; }
+  // ---------- current round + match/game (feeds end-match / MVP overlays) ----------
+  let roundInit = false;
+  async function loadRounds() {
     try {
-      const { users } = await api("/api/users");
-      const list = $("userList");
-      list.innerHTML = "";
-      for (const u of users) {
-        const item = document.createElement("div");
-        item.className = "item";
-        const main = document.createElement("div");
-        main.className = "main";
-        main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
-        main.querySelector(".title").textContent = u.username;
-        main.querySelector(".meta").textContent = `${u.role === "live" ? "live · คนคุมไลฟ์" : "media"} · สร้างเมื่อ ${u.created_at}`;
-        const actions = document.createElement("div");
-        actions.className = "actions";
-        if (u.role === "media") actions.append(button("ตั้งรหัสใหม่", () => resetPassword(u), true), button("ลบ", () => removeUser(u), true));
-        item.append(main, actions);
-        list.append(item);
-      }
-    } catch (err) { say("userMsg", "bad", err.message); }
+      const { rounds, current } = await api("/api/rounds");
+      const sel = $("roundSel");
+      const keep = roundInit ? sel.value : (current?.id ? String(current.id) : "");
+      sel.innerHTML = `<option value="">— ไม่ระบุรอบ —</option>`;
+      for (const r of rounds) sel.append(new Option(r.name + (BO_LABEL[r.bo] ? ` · ${BO_LABEL[r.bo]}` : ""), r.id));
+      sel.value = keep;
+      if (!roundInit) { $("roundMatch").value = current?.match || ""; $("roundGame").value = current?.game || ""; roundInit = true; }
+    } catch { /* rounds may be empty */ }
   }
-  // Load the user list when we learn the role (wrap applyMe)
-  const _applyMe = applyMe;
-  applyMe = function (me, auth) {
-    _applyMe(me, auth);
-    if (me?.role !== myRole) { myRole = me?.role; if (myRole === "live") loadUsers(auth); }
-  };
-  $("userForm").addEventListener("submit", async e => {
-    e.preventDefault();
+  $("roundSave").addEventListener("click", async () => {
+    say("roundMsg", "", "กำลังบันทึก…");
     try {
-      const u = await api("/api/users", { method: "POST", body: { username: $("uName").value, password: $("uPass").value } });
-      $("userForm").reset();
-      say("userMsg", "ok", `สร้างผู้ใช้ ${u.username} (${u.role}) แล้ว ✓`);
-      if (u.role === "live") return location.reload();
-      loadUsers(true);
-    } catch (err) { say("userMsg", "bad", err.message); }
-  });
-  async function resetPassword(u) {
-    const pw = prompt(`รหัสผ่านใหม่ของ ${u.username} (อย่างน้อย 8 ตัว)`);
-    if (!pw) return;
-    try { await api(`/api/users/${u.id}/password`, { method: "POST", body: { password: pw } }); say("userMsg", "ok", `ตั้งรหัสใหม่ให้ ${u.username} แล้ว (ถูกออกจากระบบทุกเครื่อง)`); }
-    catch (err) { say("userMsg", "bad", err.message); }
-  }
-  async function removeUser(u) {
-    if (!confirm(`ลบผู้ใช้ ${u.username}?`)) return;
-    try { await api(`/api/users/${u.id}`, { method: "DELETE" }); loadUsers(true); }
-    catch (err) { say("userMsg", "bad", err.message); }
-  }
-  $("myPassForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    try {
-      await api("/api/me/password", { method: "POST", body: { current: $("curPass").value, password: $("newPass").value } });
-      $("myPassForm").reset();
-      say("myPassMsg", "ok", "เปลี่ยนรหัสผ่านแล้ว ✓ เครื่องอื่นที่ใช้บัญชีนี้จะถูกออกจากระบบ");
-    } catch (err) { say("myPassMsg", "bad", err.message); }
+      await api("/api/round", { method: "POST", body: { round_id: $("roundSel").value || null, match: $("roundMatch").value, game: $("roundGame").value } });
+      say("roundMsg", "ok", "บันทึกรอบ/เกมแล้ว ✓ กราฟิกจะเปลี่ยนในรอบที่ vMix ดึงถัดไป");
+    } catch (err) { say("roundMsg", "bad", err.message); }
   });
 
+  // User management + my-password moved to /admin/settings
+
+  loadRounds();
+  setInterval(loadRounds, 15000);
   loadTeamOptions();
   setInterval(loadTeamOptions, 15000); // keep the dropdowns in sync as teams are registered
   refresh();

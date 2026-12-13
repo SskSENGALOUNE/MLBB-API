@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รายละเอียดทีม · MLBB Admin</title>
+<link rel="stylesheet" href="/admin-base.css">
+<style>
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted);
+          text-decoration: none; font-size: 14px; margin-bottom: 10px; }
+  .back:hover { color: var(--accent); }
+  .team-head { display: flex; align-items: center; gap: 16px; }
+  .team-head img { width: 72px; height: 72px; object-fit: contain; background: var(--bg);
+                   border-radius: 10px; flex: none; }
+  .team-head img.missing { outline: 2px dashed var(--warn); outline-offset: -2px; }
+  .team-head .tname { font-size: 20px; font-weight: 700; }
+  .team-head .tshort { color: var(--muted); font-size: 14px; }
+  .lane-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; margin: 6px 0; }
+  .lane-row { display: flex; align-items: center; gap: 10px; }
+  .lane-row .lane-lab { width: 64px; flex: none; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .lane-row select { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <h1 id="pageTitle">ทีม</h1>
+    <div class="me">
+      <span id="meName"></span>
+      <button id="logout" type="button" class="secondary small">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a href="/admin">🔴 Live</a>
+    <a href="/admin/teams">👥 ทีม</a>
+    <a href="/admin/tournaments">🏆 ทัวร์</a>
+    <a href="/admin/rounds">🎯 รอบ</a>
+    <a href="/admin/settings">⚙️ ตั้งค่า</a>
+  </nav>
+
+  <a class="back" href="/admin/teams">← กลับไปรายชื่อทีม</a>
+
+  <section class="card">
+    <div class="team-head">
+      <img id="teamLogo" alt="">
+      <div style="flex:1; min-width:0">
+        <div class="tname" id="teamName">—</div>
+        <div class="tshort" id="teamShort"></div>
+      </div>
+    </div>
+    <div class="buttons">
+      <button type="button" id="uploadLogo">อัปโหลดโลโก้</button>
+      <button type="button" id="removeLogo" class="secondary" hidden>ลบโลโก้</button>
+      <button type="button" id="editTeam" class="secondary">แก้ไขชื่อ</button>
+      <button type="button" id="deleteTeam" class="secondary">ลบทีม</button>
+    </div>
+    <form class="row-form" id="editForm" style="margin-top:12px" hidden>
+      <input id="editName" maxlength="40" placeholder="ชื่อทีม" required>
+      <input id="editShort" class="narrow" maxlength="12" placeholder="ชื่อย่อ" required>
+      <button type="submit">บันทึก</button>
+      <button type="button" id="editCancel" class="secondary">ยกเลิก</button>
+    </form>
+    <div class="msg" id="teamMsg"></div>
+    <div class="hint">โลโก้: PNG พื้นโปร่งใสดีที่สุด (ระบบย่อให้ไม่เกิน 512×512) · ขึ้นทุกหน้า overlay อัตโนมัติ</div>
+    <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp" hidden>
+  </section>
+
+  <section class="card">
+    <h2>ตัวจริง 5 คน (เลนไม่ซ้ำ)</h2>
+    <div id="lineup"><div class="empty">ยังไม่มีนักแข่งในทีมนี้ — เพิ่มด้านล่างก่อน</div></div>
+    <div class="msg" id="lineupMsg"></div>
+    <div class="hint">เลือกนักแข่งลงแต่ละเลน (EXP/Jungle/Mid/Roam/Gold) · แต่ละเลนเลือกได้คนเดียว · คนที่ไม่ได้ลงเลน = ตัวสำรอง</div>
+  </section>
+
+  <section class="card">
+    <h2>นักแข่งในทีม</h2>
+    <form class="row-form" id="playerForm">
+      <input id="pGameId" class="narrow" inputmode="numeric" maxlength="20" placeholder="Game ID *" required>
+      <input id="pName" maxlength="40" placeholder="ชื่อในเกม">
+      <select id="pLane"><option value="">— เลน —</option></select>
+      <button type="submit" id="pSave">เพิ่มนักแข่ง</button>
+      <button type="button" id="pCancel" class="secondary" hidden>ยกเลิก</button>
+    </form>
+    <div class="msg" id="regPlayerMsg"></div>
+    <div class="list" id="playerList"></div>
+    <div class="hint">
+      Game ID ดูได้ที่โปรไฟล์ในเกม (เลขชุดแรก ไม่ต้องใส่เลข Server ในวงเล็บ) · ใส่ Game ID ที่มีอยู่แล้วจะเป็นการแก้ไขคนนั้น ·
+      <span class="tag ok">อยู่ในห้อง</span> = ตอนนี้อยู่ในห้องแข่ง
+    </div>
+    <input type="file" id="photoInput" accept="image/png,image/jpeg" hidden>
+  </section>
+</main>
+
+<script src="/admin-common.js"></script>
+<script>
+  const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+  const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+  const teamId = Number(location.pathname.split("/").pop());
+  let team = null, players = [];
+  let uploadFor = null, lanesFilled = false, editingPlayer = false;
+
+  for (const lane of LANE_ORDER) $("pLane").append(new Option(LANE_LABELS[lane], lane));
+
+  async function load() {
+    try {
+      const reg = await api("/api/registry");
+      team = reg.teams.find(t => t.id === teamId);
+      if (!team) { say("teamMsg", "bad", "ไม่พบทีมนี้ (อาจถูกลบไปแล้ว)"); return; }
+      players = reg.players.filter(p => p.team_id === teamId);
+      renderHead(); renderLineup(); renderPlayers();
+    } catch (err) { say("teamMsg", "bad", err.message); }
+  }
+
+  function renderHead() {
+    $("pageTitle").textContent = team.short;
+    document.title = `${team.short} · MLBB Admin`;
+    $("teamName").textContent = team.name;
+    $("teamShort").textContent = team.short;
+    const img = $("teamLogo");
+    if (team.logo) { img.src = localUrl(team.logo); img.classList.remove("missing"); }
+    else { img.removeAttribute("src"); img.classList.add("missing"); }
+    $("removeLogo").hidden = !team.logo;
+  }
+
+  // ---------- lineup ----------
+  function renderLineup() {
+    const box = $("lineup");
+    box.innerHTML = "";
+    if (!players.length) { box.innerHTML = `<div class="empty">ยังไม่มีนักแข่งในทีมนี้ — เพิ่มด้านล่างก่อน</div>`; return; }
+    const grid = document.createElement("div");
+    grid.className = "lane-grid";
+    for (const lane of LANE_ORDER) {
+      const row = document.createElement("label");
+      row.className = "lane-row";
+      const lab = document.createElement("span");
+      lab.className = "lane-lab"; lab.textContent = LANE_LABELS[lane];
+      const sel = document.createElement("select");
+      sel.append(new Option("— ว่าง (สำรอง) —", ""));
+      for (const p of players) sel.append(new Option(`${p.name || "(ไม่มีชื่อ)"} · ${p.game_id}`, p.game_id));
+      const cur = players.find(p => p.lane === lane);
+      sel.value = cur ? cur.game_id : "";
+      sel.addEventListener("change", () => setLineup(lane, sel.value || null));
+      row.append(lab, sel);
+      grid.append(row);
+    }
+    box.append(grid);
+    const subs = players.filter(p => !p.lane);
+    const subLine = document.createElement("div");
+    subLine.className = "hint";
+    subLine.textContent = subs.length ? "สำรอง: " + subs.map(p => p.name || p.game_id).join(", ") : "ครบ 5 ตัวจริง · ไม่มีตัวสำรอง";
+    box.append(subLine);
+  }
+  async function setLineup(lane, gameId) {
+    say("lineupMsg", "", "กำลังบันทึก…");
+    try { await api(`/api/registry/teams/${teamId}/lineup`, { method: "POST", body: { lane, game_id: gameId } });
+      say("lineupMsg", "ok", "บันทึกตัวจริงแล้ว ✓"); load();
+    } catch (err) { say("lineupMsg", "bad", err.message); }
+  }
+
+  // ---------- players ----------
+  function renderPlayers() {
+    const list = $("playerList");
+    list.innerHTML = "";
+    if (!players.length) { list.innerHTML = `<div class="empty">ยังไม่มีนักแข่ง</div>`; return; }
+    for (const p of players) {
+      const item = document.createElement("div");
+      item.className = "item";
+      const img = document.createElement("img");
+      img.className = "thumb tall"; img.alt = "";
+      img.src = p.photo ? localUrl(p.photo) : "/images/players/_default.png";
+      if (!p.photo) img.classList.add("missing");
+      const main = document.createElement("div");
+      main.className = "main";
+      main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
+      main.querySelector(".title").textContent = p.name || "(ไม่มีชื่อ)";
+      const meta = main.querySelector(".meta");
+      meta.textContent = `Game ID ${p.game_id} · ${LANE_LABELS[p.lane] || "ไม่ระบุเลน"}`;
+      if (p.in_room) { const tag = document.createElement("span"); tag.className = "tag ok"; tag.textContent = "อยู่ในห้อง"; meta.append(" ", tag); }
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.append(
+        button(p.photo ? "เปลี่ยนรูป" : "อัปโหลดรูป", () => { uploadFor = p.game_id; $("photoInput").value = ""; $("photoInput").click(); }),
+        button("แก้ไข", () => editPlayer(p), true),
+        button("ลบ", () => removePlayer(p), true)
+      );
+      item.append(img, main, actions);
+      list.append(item);
+    }
+  }
+  function editPlayer(p) {
+    editingPlayer = true;
+    $("pGameId").value = p.game_id; $("pName").value = p.name || ""; $("pLane").value = p.lane || "";
+    $("pSave").textContent = "บันทึกการแก้ไข"; $("pCancel").hidden = false;
+    $("pGameId").scrollIntoView({ block: "center" }); $("pName").focus();
+  }
+  function resetPlayerForm() { editingPlayer = false; $("playerForm").reset(); $("pSave").textContent = "เพิ่มนักแข่ง"; $("pCancel").hidden = true; }
+  $("pCancel").addEventListener("click", resetPlayerForm);
+  $("playerForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      const p = await api("/api/registry/players", { method: "POST", body: { game_id: $("pGameId").value.trim(), name: $("pName").value, team_id: teamId, lane: $("pLane").value } });
+      say("regPlayerMsg", "ok", `บันทึก ${p.name || "Game ID " + p.game_id} แล้ว ✓`);
+      resetPlayerForm(); $("pGameId").focus(); load();
+    } catch (err) { say("regPlayerMsg", "bad", err.message); }
+  });
+  async function removePlayer(p) {
+    if (!confirm(`ลบนักแข่ง ${p.name || p.game_id} พร้อมรูป?`)) return;
+    try { await api(`/api/registry/players/${p.game_id}`, { method: "DELETE" }); say("regPlayerMsg", "ok", "ลบแล้ว"); load(); }
+    catch (err) { say("regPlayerMsg", "bad", err.message); }
+  }
+  $("photoInput").addEventListener("change", () => {
+    const file = $("photoInput").files[0];
+    if (!file || !uploadFor) return;
+    if (file.size > 10 * 1024 * 1024) return say("regPlayerMsg", "bad", "ไฟล์ใหญ่เกิน 10 MB");
+    say("regPlayerMsg", "", "กำลังอัปโหลด…");
+    readFile(file).then(async image => {
+      try { await api(`/api/players/${uploadFor}/photo`, { method: "POST", body: { image } }); say("regPlayerMsg", "ok", "อัปโหลดรูปแล้ว ✓"); load(); }
+      catch (err) { say("regPlayerMsg", "bad", err.message); }
+    }).catch(() => say("regPlayerMsg", "bad", "อ่านไฟล์ไม่ได้"));
+  });
+
+  // ---------- team edit / logo / delete ----------
+  $("editTeam").addEventListener("click", () => {
+    $("editName").value = team.name; $("editShort").value = team.short;
+    $("editForm").hidden = false; $("editName").focus();
+  });
+  $("editCancel").addEventListener("click", () => { $("editForm").hidden = true; });
+  $("editForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      await api("/api/registry/teams", { method: "POST", body: { id: teamId, name: $("editName").value, short: $("editShort").value } });
+      say("teamMsg", "ok", "บันทึกแล้ว ✓"); $("editForm").hidden = true; load();
+    } catch (err) { say("teamMsg", "bad", err.message); }
+  });
+  $("uploadLogo").addEventListener("click", () => { $("logoInput").value = ""; $("logoInput").click(); });
+  $("logoInput").addEventListener("change", async () => {
+    const file = $("logoInput").files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return say("teamMsg", "bad", "ไฟล์ใหญ่เกิน 10 MB");
+    say("teamMsg", "", "กำลังอัปโหลดโลโก้…");
+    try { await api(`/api/registry/teams/${teamId}/logo`, { method: "POST", body: { image: await readFile(file) } }); say("teamMsg", "ok", "อัปโหลดโลโก้แล้ว ✓"); load(); }
+    catch (err) { say("teamMsg", "bad", err.message); }
+  });
+  $("removeLogo").addEventListener("click", async () => {
+    try { await api(`/api/registry/teams/${teamId}/logo`, { method: "DELETE" }); load(); }
+    catch (err) { say("teamMsg", "bad", err.message); }
+  });
+  $("deleteTeam").addEventListener("click", async () => {
+    if (!confirm(`ลบทีม ${team.name}? นักแข่งของทีมนี้จะยังอยู่ แต่ไม่มีทีม`)) return;
+    try { await api(`/api/registry/teams/${teamId}`, { method: "DELETE" }); location.href = "/admin/teams"; }
+    catch (err) { say("teamMsg", "bad", err.message); }
+  });
+
+  (async function init() {
+    try { const { auth, me } = await api("/api/status"); applyMe(me, auth); } catch { /* ignore */ }
+    load();
+    setInterval(load, 10000);
+  })();
+</script>
+</body>
+</html>

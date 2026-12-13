@@ -1,6 +1,46 @@
 // Shared helpers for the three admin pages (Live / Teams / Tournaments).
 const $ = id => document.getElementById(id);
 
+// Build the app shell: lift the page's <nav> and user block into a left sidebar.
+// Runs at load time; this script is included after </main>, so <main> already exists.
+(function buildShell() {
+  const main = document.querySelector("main");
+  if (!main || document.querySelector(".layout")) return;
+  const nav = document.querySelector(".nav");
+  const me = document.querySelector(".me");
+  const topbar = document.querySelector(".topbar");
+
+  const layout = document.createElement("div");
+  layout.className = "layout";
+  const aside = document.createElement("aside");
+  aside.className = "sidebar";
+
+  const brand = document.createElement("div");
+  brand.className = "brand";
+  brand.innerHTML = '<span class="brand-dot">🎮</span><span>MLBB Live</span>';
+  aside.appendChild(brand);
+  if (nav) aside.appendChild(nav);
+  const foot = document.createElement("div");
+  foot.className = "side-foot";
+  if (me) foot.appendChild(me);
+  aside.appendChild(foot);
+
+  // Hamburger (mobile only) toggles the sidebar
+  if (topbar) {
+    const burger = document.createElement("button");
+    burger.type = "button";
+    burger.className = "menu-btn";
+    burger.setAttribute("aria-label", "เมนู");
+    burger.textContent = "☰";
+    burger.addEventListener("click", () => aside.classList.toggle("open"));
+    topbar.insertBefore(burger, topbar.firstChild);
+  }
+
+  main.parentNode.insertBefore(layout, main);
+  layout.appendChild(aside);
+  layout.appendChild(main);
+})();
+
 // Session expired or logged out elsewhere: any API call answering 401 sends us to the login page
 const rawFetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
@@ -73,7 +113,9 @@ document.addEventListener("DOMContentLoaded", () => {
     await rawFetch("/api/logout", { method: "POST" }).catch(() => {});
     location.href = "/login";
   });
+  const path = location.pathname;
   for (const a of document.querySelectorAll(".nav a")) {
-    if (a.getAttribute("href") === location.pathname) a.classList.add("active");
+    const href = a.getAttribute("href");
+    if (path === href || (href !== "/admin" && path.startsWith(href + "/"))) a.classList.add("active");
   }
 });

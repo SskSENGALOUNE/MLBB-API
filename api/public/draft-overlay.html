@@ -47,8 +47,9 @@
   }
   /* Designed at 1920x1080; fit() scales it to any window, so it previews fine in a normal browser */
   .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-  /* Both sides use the theme accent — no separate blue / red team colours */
-  .side-1, .side-2 { --side: var(--accent); --side-soft: var(--accent-dim); }
+  /* Left side (side-1) is blue; right side (side-2) keeps the theme accent */
+  .side-1 { --side: #3b82f6; --side-soft: rgba(59, 130, 246, 0.35); }
+  .side-2 { --side: var(--accent); --side-soft: var(--accent-dim); }
 
   /* ---------- centre panel: event logo · team logos + turn arrow · phase + timer ---------- */
   .center {
@@ -277,7 +278,7 @@ const PHASE_LABEL = {
   loading: "LOADING", play: "IN GAME", end: "GAME END"
 };
 const SIDE_NAME = { 1: "BLUE", 2: "RED" };
-const SIDE_COLOR = { 1: "var(--accent)", 2: "var(--accent)" };
+const SIDE_COLOR = { 1: "#3b82f6", 2: "var(--accent)" };
 const DEFAULT_PHOTO = "/images/players/_default.png";
 
 // The server builds image URLs as http://localhost:PORT/...; load them from whatever host served

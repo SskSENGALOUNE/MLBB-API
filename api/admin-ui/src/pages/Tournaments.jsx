@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from "react";
+import { Plus, Pencil, Trash2, Upload, ImageOff } from "lucide-react";
+import { api, readFileAsDataUrl } from "@/lib/api";
+import { useCanEdit } from "@/lib/useMe";
+import { localUrl } from "@/lib/utils";
+import { useToast } from "@/components/ui/toast";
+import { PageHeader } from "@/components/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Dialog } from "@/components/ui/dialog";
+
+const EMPTY = { id: null, name: "", accent: "#f2b155" };
+const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "");
+
+export default function Tournaments() {
+  const canEdit = useCanEdit();
+  const toast = useToast();
+  const [tournaments, setTournaments] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(EMPTY);
+  const [open, setOpen] = useState(false);
+  const logoForId = useRef(null);
+  const fileInput = useRef(null);
+
+  async function load() {
+    try {
+      const { tournaments, activeId } = await api("/api/tournaments");
+      setTournaments(tournaments);
+      setActiveId(activeId);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function save() {
+    if (!form.name.trim()) return toast.error("ต้องใส่ชื่อทัวร์นาเมนต์");
+    try {
+      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent } });
+      toast.ok(`${form.id ? "แก้ไข" : "เพิ่ม"}ทัวร์ ${t.name} แล้ว`);
+      setOpen(false);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
+  async function setActive(id) {
+    try {
+      await api(`/api/tournaments/${id}/active`, { method: "POST" });
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+  async function remove(t) {
+    if (!confirm(`ลบทัวร์ ${t.name}?`)) return;
+    try {
+      await api(`/api/tournaments/${t.id}`, { method: "DELETE" });
+      toast.ok(`ลบ ${t.name} แล้ว`);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+  async function removeLogo(t) {
+    try {
+      await api(`/api/tournaments/${t.id}/logo`, { method: "DELETE" });
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+  function pickLogo(id) {
+    logoForId.current = id;
+    fileInput.current.value = "";
+    fileInput.current.click();
+  }
+  async function onFile(e) {
+    const file = e.target.files[0];
+    if (!file || !logoForId.current) return;
+    if (file.size > 10 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 10 MB");
+    try {
+      await api(`/api/tournaments/${logoForId.current}/logo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
+      toast.ok("อัปโหลดโลโก้แล้ว (จอที่เปิดอยู่ต้องรีโหลด)");
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="จัดการทัวร์นาเมนต์"
+        description="ทัวร์ = ชื่องาน + โลโก้ + สีธีม · เลือกทัวร์ที่ใช้งานเพื่อให้ค่าไปขึ้นทุกจอ"
+        actions={canEdit && <Button onClick={() => { setForm(EMPTY); setOpen(true); }}><Plus /> เพิ่มทัวร์</Button>}
+      />
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">กำลังโหลด…</p>
+      ) : tournaments.length === 0 ? (
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีทัวร์นาเมนต์</CardContent></Card>
+      ) : (
+        <div className="space-y-2">
+          {tournaments.map((t) => {
+            const active = t.id === activeId;
+            return (
+              <Card key={t.id} className={active ? "border-primary/60" : ""}>
+                <CardContent className="flex items-center gap-4 py-4">
+                  {canEdit && (
+                    <input type="radio" name="activeT" checked={active} onChange={() => setActive(t.id)} className="size-4 accent-[hsl(var(--primary))]" title="ตั้งเป็นทัวร์ที่ใช้งาน" />
+                  )}
+                  <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary">
+                    {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 font-medium">
+                      {t.name || "(ไม่มีชื่อ)"}
+                      {active && <Badge variant="success">ใช้งานอยู่</Badge>}
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                      <span className="inline-block size-3 rounded-sm" style={{ background: isHex(t.accent) ? t.accent : "#f2b155" }} />
+                      {t.accent || "#f2b155"}
+                    </div>
+                  </div>
+                  {canEdit && (
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="icon" onClick={() => pickLogo(t.id)} title={t.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้"}><Upload /></Button>
+                      {t.logo && <Button variant="outline" size="icon" onClick={() => removeLogo(t)} title="ลบโลโก้"><ImageOff /></Button>}
+                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155" }); setOpen(true); }}><Pencil /></Button>
+                      <Button variant="outline" size="icon" onClick={() => remove(t)}><Trash2 /></Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onFile} />
+
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={form.id ? "แก้ไขทัวร์นาเมนต์" : "เพิ่มทัวร์นาเมนต์"}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button>
+            <Button onClick={save}>{form.id ? "บันทึก" : "เพิ่ม"}</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>ชื่องาน</Label>
+            <Input value={form.name} maxLength={60} placeholder="เช่น MPL LS SEASON 14" onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>สีธีม</Label>
+            <div className="flex items-center gap-3">
+              <input type="color" value={form.accent} onChange={(e) => setForm({ ...form, accent: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1" />
+              <Input value={form.accent} maxLength={7} className="w-32" onChange={(e) => setForm({ ...form, accent: e.target.value })} />
+            </div>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

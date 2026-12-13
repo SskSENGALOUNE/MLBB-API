@@ -27,24 +27,15 @@
     <a href="/admin">🔴 Live</a>
     <a href="/admin/teams">👥 ทีม</a>
     <a href="/admin/tournaments">🏆 ทัวร์</a>
+    <a href="/admin/rounds">🎯 รอบ</a>
+    <a href="/admin/settings">⚙️ ตั้งค่า</a>
   </nav>
 
   <section class="card live-only">
     <h2 id="formTitle">เพิ่มทัวร์นาเมนต์</h2>
     <div class="row-form">
       <input id="tName" maxlength="60" placeholder="ชื่องาน เช่น MPL LS SEASON 14" style="flex:2 1 220px">
-      <input id="tTitle" maxlength="40" placeholder="หัวข้อจอสรุป เช่น GRAND FINAL (ไม่ใส่ก็ได้)" style="flex:2 1 200px">
-    </div>
-    <div class="row-form" style="margin-top:8px">
-      <label>Best of
-        <select id="tBo">
-          <option value="0">—</option><option value="1">BO1</option><option value="3">BO3</option>
-          <option value="5">BO5</option><option value="7">BO7</option>
-        </select>
-      </label>
-      <input id="tMatch" maxlength="10" placeholder="Match เช่น 1" style="width:110px;flex:none">
-      <input id="tGame" maxlength="10" placeholder="Game เช่น 2" style="width:110px;flex:none">
-      <span class="color-field">สี
+      <span class="color-field">สีธีม
         <input id="tColor" type="color" value="#f2b155">
         <input id="tHex" type="text" maxlength="7" value="#f2b155">
       </span>
@@ -54,7 +45,7 @@
       <button id="tCancel" type="button" class="secondary" hidden>ยกเลิก</button>
     </div>
     <div class="msg" id="tMsg"></div>
-    <div class="hint">สร้างทัวร์ก่อน แล้วค่อยอัปโหลดโลโก้จากรายการด้านล่าง · เลือก ◉ เพื่อตั้งทัวร์ที่ใช้งาน (ค่าจะไปขึ้นทุกจอ)</div>
+    <div class="hint">ทัวร์ = ชื่องาน + โลโก้ + สีธีม · เลือก ◉ เพื่อตั้งทัวร์ที่ใช้งาน (ค่าจะไปขึ้นทุกจอ) · รอบ/BO/หัวข้อจอสรุป ย้ายไปที่หน้า <a href="/admin/rounds">รอบ</a> แล้ว</div>
   </section>
 
   <section class="card">
@@ -79,16 +70,12 @@
     return {
       id: editingId || undefined,
       name: $("tName").value.trim(),
-      title: $("tTitle").value.trim(),
-      bo: Number($("tBo").value) || 0,
-      match: $("tMatch").value.trim(),
-      game: $("tGame").value.trim(),
       accent: $("tHex").value.trim()
     };
   }
   function resetForm() {
     editingId = null;
-    $("tName").value = ""; $("tTitle").value = ""; $("tBo").value = "0"; $("tMatch").value = ""; $("tGame").value = "";
+    $("tName").value = "";
     $("tColor").value = "#f2b155"; $("tHex").value = "#f2b155";
     $("formTitle").textContent = "เพิ่มทัวร์นาเมนต์";
     $("tSave").textContent = "เพิ่มทัวร์นาเมนต์";
@@ -96,8 +83,7 @@
   }
   function editTournament(t) {
     editingId = t.id;
-    $("tName").value = t.name || ""; $("tTitle").value = t.title || "";
-    $("tBo").value = String(t.bo || 0); $("tMatch").value = t.match || ""; $("tGame").value = t.game || "";
+    $("tName").value = t.name || "";
     const hex = /^#[0-9a-fA-F]{6}$/.test(t.accent) ? t.accent : "#f2b155";
     $("tColor").value = hex; $("tHex").value = hex;
     $("formTitle").textContent = `แก้ไข: ${t.name}`;
@@ -163,8 +149,10 @@
       main.className = "main";
       main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
       main.querySelector(".title").textContent = (t.name || "(ไม่มีชื่อ)") + (t.active ? "  ● ใช้งานอยู่" : "");
-      const bits = [BO_LABEL[t.bo] || "", t.title || "", t.match && `Match ${t.match}`, t.game && `Game ${t.game}`].filter(Boolean);
-      main.querySelector(".meta").textContent = bits.join(" · ") || "—";
+      const meta = main.querySelector(".meta");
+      const sw = document.createElement("span");
+      sw.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;background:${/^#[0-9a-fA-F]{6}$/.test(t.accent) ? t.accent : "#f2b155"}`;
+      meta.append(sw, t.accent || "#f2b155");
 
       const actions = document.createElement("div");
       actions.className = "actions live-only";

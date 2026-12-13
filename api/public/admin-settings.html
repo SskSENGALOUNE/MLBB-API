@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตั้งค่า · MLBB Admin</title>
+<link rel="stylesheet" href="/admin-base.css">
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <h1>ตั้งค่า</h1>
+    <div class="me">
+      <span id="meName"></span>
+      <button id="logout" type="button" class="secondary small">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a href="/admin">🔴 Live</a>
+    <a href="/admin/teams">👥 ทีม</a>
+    <a href="/admin/tournaments">🏆 ทัวร์</a>
+    <a href="/admin/rounds">🎯 รอบ</a>
+    <a href="/admin/settings">⚙️ ตั้งค่า</a>
+  </nav>
+
+  <section class="card">
+    <h2>ผู้ใช้</h2>
+    <div class="list" id="userList"></div>
+    <form class="row-form" id="userForm" style="margin-top:12px">
+      <input id="uName" maxlength="32" placeholder="ชื่อผู้ใช้" autocomplete="off" required>
+      <input id="uPass" type="password" minlength="8" placeholder="รหัสผ่าน (อย่างน้อย 8 ตัว)" autocomplete="new-password" required>
+      <button type="submit" id="uSave">เพิ่มผู้ใช้ media</button>
+    </form>
+    <div class="msg" id="userMsg"></div>
+    <div class="hint" id="userHint">
+      <b>live</b> = คนคุมไลฟ์ (มีได้คนเดียว) ทำได้ทุกอย่าง · <b>media</b> = ลงทะเบียนทีม โลโก้ นักแข่ง รูป และเลนได้ แต่เปลี่ยน Judge ID, ชื่อทีมบนจอ, ทัวร์ และผู้ใช้ไม่ได้
+    </div>
+  </section>
+
+  <section class="card" id="myPassCard">
+    <h2>เปลี่ยนรหัสผ่านของฉัน</h2>
+    <form class="row-form" id="myPassForm">
+      <input id="curPass" type="password" placeholder="รหัสผ่านปัจจุบัน" autocomplete="current-password" required>
+      <input id="newPass" type="password" minlength="8" placeholder="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" autocomplete="new-password" required>
+      <button type="submit">เปลี่ยนรหัสผ่าน</button>
+    </form>
+    <div class="msg" id="myPassMsg"></div>
+  </section>
+</main>
+
+<script src="/admin-common.js"></script>
+<script>
+  async function loadUsers(auth) {
+    $("uSave").textContent = auth ? "เพิ่มผู้ใช้ media" : "สร้างผู้ใช้ live (เปิดระบบ login)";
+    if (!auth) { $("userList").innerHTML = `<div class="empty">ยังไม่มีผู้ใช้ ตอนนี้ใครก็เข้าหน้านี้ได้ สร้างผู้ใช้ live คนแรกเพื่อเปิดระบบ login</div>`; return; }
+    try {
+      const { users } = await api("/api/users");
+      const list = $("userList");
+      list.innerHTML = "";
+      for (const u of users) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const main = document.createElement("div");
+        main.className = "main";
+        main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
+        main.querySelector(".title").textContent = u.username;
+        main.querySelector(".meta").textContent = `${u.role === "live" ? "live · คนคุมไลฟ์" : "media"} · สร้างเมื่อ ${u.created_at}`;
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        if (u.role === "media") actions.append(button("ตั้งรหัสใหม่", () => resetPassword(u), true), button("ลบ", () => removeUser(u), true));
+        item.append(main, actions);
+        list.append(item);
+      }
+    } catch (err) { say("userMsg", "bad", err.message); }
+  }
+  $("userForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      const u = await api("/api/users", { method: "POST", body: { username: $("uName").value, password: $("uPass").value } });
+      $("userForm").reset();
+      say("userMsg", "ok", `สร้างผู้ใช้ ${u.username} (${u.role}) แล้ว ✓`);
+      if (u.role === "live") return location.reload();
+      loadUsers(true);
+    } catch (err) { say("userMsg", "bad", err.message); }
+  });
+  async function resetPassword(u) {
+    const pw = prompt(`รหัสผ่านใหม่ของ ${u.username} (อย่างน้อย 8 ตัว)`);
+    if (!pw) return;
+    try { await api(`/api/users/${u.id}/password`, { method: "POST", body: { password: pw } }); say("userMsg", "ok", `ตั้งรหัสใหม่ให้ ${u.username} แล้ว (ถูกออกจากระบบทุกเครื่อง)`); }
+    catch (err) { say("userMsg", "bad", err.message); }
+  }
+  async function removeUser(u) {
+    if (!confirm(`ลบผู้ใช้ ${u.username}?`)) return;
+    try { await api(`/api/users/${u.id}`, { method: "DELETE" }); loadUsers(true); }
+    catch (err) { say("userMsg", "bad", err.message); }
+  }
+  $("myPassForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      await api("/api/me/password", { method: "POST", body: { current: $("curPass").value, password: $("newPass").value } });
+      $("myPassForm").reset();
+      say("myPassMsg", "ok", "เปลี่ยนรหัสผ่านแล้ว ✓ เครื่องอื่นที่ใช้บัญชีนี้จะถูกออกจากระบบ");
+    } catch (err) { say("myPassMsg", "bad", err.message); }
+  });
+
+  // Learn who we are, then show the user list (media accounts can't list users; the section stays hidden for them)
+  (async function init() {
+    try {
+      const { auth, me } = await api("/api/status");
+      applyMe(me, auth);
+      if (!auth || me?.role === "live") loadUsers(auth);
+      else { $("userHint").hidden = true; $("userForm").hidden = true; $("userList").innerHTML = `<div class="empty">เฉพาะผู้ใช้ live เท่านั้นที่จัดการผู้ใช้ได้</div>`; }
+    } catch (err) { say("userMsg", "bad", err.message); }
+  })();
+</script>
+</body>
+</html>

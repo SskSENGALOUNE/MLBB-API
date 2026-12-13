@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Dark admin theme (matches the existing panel look) with the brand gold accent. */
+:root {
+  --background: 222 24% 8%;
+  --foreground: 210 20% 96%;
+  --card: 222 20% 11%;
+  --card-foreground: 210 20% 96%;
+  --primary: 33 86% 64%;          /* brand gold #f2b155 */
+  --primary-foreground: 24 40% 12%;
+  --secondary: 222 16% 18%;
+  --secondary-foreground: 210 20% 92%;
+  --muted: 222 16% 16%;
+  --muted-foreground: 215 14% 60%;
+  --accent: 222 16% 20%;
+  --accent-foreground: 210 20% 96%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 210 20% 98%;
+  --border: 222 16% 20%;
+  --input: 222 16% 22%;
+  --ring: 33 86% 64%;
+  --radius: 0.65rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Noto Sans Thai", "Noto Sans Lao", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

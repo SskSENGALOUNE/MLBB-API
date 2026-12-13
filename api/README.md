@@ -45,7 +45,9 @@ npm test      # unit tests (node --test)
 | --- | --- |
 | `/admin` | Live control: status, on-screen team names, judge id, vMix links, users |
 | `/admin/teams` | Team & player registry, photos, starter lineup (5 lanes, no duplicates) |
-| `/admin/tournaments` | Manage tournaments; the active one feeds every overlay |
+| `/admin/tournaments` | Manage tournaments (name + logo + theme colour); the active one feeds every overlay |
+| `/admin/rounds` | Manage rounds/stages (name, overlay title, best-of); the Live page picks the current one |
+| `/admin/settings` | Users (live/media) and change-my-password |
 | `/draft-overlay` | Draft pick/ban overlay (`?demo=1&bg=1` to preview) |
 | `/endmatch` | End-match scoreboard |
 | `/mvp-overlay` | Player of the game |

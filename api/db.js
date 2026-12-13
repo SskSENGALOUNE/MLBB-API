@@ -63,6 +63,17 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  -- Rounds / stages shared across tournaments (e.g. "รอบ 4 ทีม", "GRAND FINAL").
+  -- The Live page picks the current round; its title + best-of feed the overlays.
+  CREATE TABLE IF NOT EXISTS rounds (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL DEFAULT '',
+    title      TEXT NOT NULL DEFAULT '',
+    bo         INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 // ---------- meta ----------
@@ -230,6 +241,21 @@ const tournaments = {
   }
 };
 
+const rounds = {
+  list: () => db.prepare("SELECT id, name, title, bo FROM rounds ORDER BY id").all(),
+  get: id => db.prepare("SELECT id, name, title, bo FROM rounds WHERE id = ?").get(id),
+  save({ id, name, title, bo }) {
+    if (id) {
+      db.prepare("UPDATE rounds SET name = ?, title = ?, bo = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(name, title, bo, id);
+      return rounds.get(id);
+    }
+    const info = db.prepare("INSERT INTO rounds (name, title, bo) VALUES (?, ?, ?)").run(name, title, bo);
+    return rounds.get(info.lastInsertRowid);
+  },
+  remove: id => db.prepare("DELETE FROM rounds WHERE id = ?").run(id).changes
+};
+
 // One-time import of lanes saved in settings.json before the database existed
 function importLegacyLanes(settingsPlayers) {
   if (getMeta("imported_settings_lanes")) return 0;
@@ -246,4 +272,4 @@ function importLegacyLanes(settingsPlayers) {
   return n;
 }
 
-module.exports = { db, LANES, users, teams, players, tournaments, sessionSecret, importLegacyLanes };
+module.exports = { db, LANES, users, teams, players, tournaments, rounds, sessionSecret, importLegacyLanes };

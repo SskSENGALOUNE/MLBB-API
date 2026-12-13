@@ -60,7 +60,11 @@ const DEFAULT_SETTINGS = {
   // Tournament / event name shown on the draft overlay header, set from /admin
   eventName: "",
   // Series info shown on end-match / MVP overlays (bo = best-of, title = e.g. GRAND FINAL), set from /admin
-  matchInfo: { bo: 0, match: "", game: "", title: "" }
+  matchInfo: { bo: 0, match: "", game: "", title: "" },
+  // The round picked on the Live page: which round (id, from the rounds table) + the current match/game number
+  round: { id: null, match: "", game: "" },
+  // Series score keyed by team short (e.g. { NM: 2, WW: 1 }), set on the Live page; follows the team across side swaps
+  scores: {}
 };
 const MAX_RECENT_JUDGES = 5;
 
@@ -96,6 +100,11 @@ const playerLane = roleid => store.players.lane(roleid);
 //   3. the in-game team name from the API
 // `roleids` are the Game IDs of the players on that side.
 function displayTeam(campid, apiName, apiShort, roleids = []) {
+  const out = buildTeam(campid, apiName, apiShort, roleids);
+  out.score = Number(settings.scores?.[out.short]) || 0; // series score keyed by team short, so it follows the team on a side swap
+  return out;
+}
+function buildTeam(campid, apiName, apiShort, roleids = []) {
   const custom = settings.teams?.[campid] || {};
   if (custom.name || custom.short) {
     const registered = custom.short ? store.teams.byShort(custom.short) : null;
@@ -155,6 +164,26 @@ function activeTournament() {
   return store.tournaments.getActive() || DEFAULT_TOURNAMENT;
 }
 
+// The round picked on the Live page (bo + title come from here), or null when none is selected
+function currentRound() {
+  const id = settings.round?.id;
+  return id ? (store.rounds.get(id) || null) : null;
+}
+
+// Series info the overlays show: best-of + title from the selected round (falling back to the
+// active tournament's legacy fields), with the match/game counters set live from the Live page.
+function matchInfo() {
+  const r = currentRound();
+  const t = activeTournament();
+  return {
+    bo: r ? r.bo : t.bo,
+    title: r ? r.title : t.title,
+    round: r ? r.name : "",
+    match: settings.round?.match || t.match || "",
+    game: settings.round?.game || t.game || ""
+  };
+}
+
 // One-time: seed the first tournament from the legacy settings.json fields and the old event.png
 function migrateTournaments() {
   if (store.tournaments.count() > 0) return;
@@ -199,6 +228,7 @@ function buildSlimVmix(data, picks, bans, view) {
     campid: camp.campid,
     name: camp.team_name || "",
     short: camp.team_simple_name || "",
+    score: camp.series_score || 0,
     logo: camp.team_logo || "",
     score: camp.score ?? 0,
     money: camp.total_money ?? "0",
@@ -270,6 +300,7 @@ function buildSlimVmix(data, picks, bans, view) {
           campid: t.campid,
           name: t.name,
           short: t.short,
+          score: t.score || 0,
           logo: t.logo,
           players: t.players.map(p => ({
             lane: p.lane, name: p.name, hero_id: p.hero_id, image: p.image,
@@ -346,7 +377,7 @@ app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
         .map(camp => {
           const roleids = (camp.player_list || []).filter(p => !p.judger).map(p => p.roleid);
           const t = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, roleids);
-          return { campid: camp.campid, name: t.name, short: t.short, source: t.source };
+          return { campid: camp.campid, name: t.name, short: t.short, source: t.source, score: t.score };
         }),
       updatedAt: Date.now(),
       error: null
@@ -372,6 +403,7 @@ app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
         camp.team_name = team.name;
         camp.team_simple_name = team.short;
         camp.team_logo = team.logo;
+        camp.series_score = team.score;
         camp.game_time = formattedTime;
         camp.total_money = (typeof camp.total_money === 'number' && camp.total_money >= 1000)
           ? Math.round(camp.total_money / 100) / 10 + 'k'
@@ -523,6 +555,7 @@ app.get("/postdata", async (req, res) => {
         team: team.name,
         team_short: team.short,
         team_logo: team.logo,
+        series_score: team.score,
         is_win: camp.campid === winCamp,
         mvp: mvp ? {
           player_name: mvp.name,
@@ -552,6 +585,7 @@ app.get("/postdata", async (req, res) => {
         campid: camp.campid,
         name: team.name,
         short: team.short,
+        score: team.score,
         logo: team.logo,
         is_win: camp.campid === winCamp,
         kills: campPlayers.reduce((sum, p) => sum + (p.kill_num || 0), 0),
@@ -599,7 +633,7 @@ app.get("/postdata", async (req, res) => {
       mvps: mvpResults,
       teams,
       // Series info from the active tournament; the overlays' URL params still override it
-      match_info: (() => { const t = activeTournament(); return { bo: t.bo, match: t.match, game: t.game, title: t.title }; })()
+      match_info: matchInfo()
     };
     // A specific battle asked for by ?battleid= is a one-off; keep the cache for the live game
     if (!requested) lastPostData = result;
@@ -633,7 +667,7 @@ function sameSecret(a, b) {
 }
 
 const SESSION_COOKIE = "mlbb_admin";
-const SESSION_HOURS = 12;
+const SESSION_HOURS = 24;
 // Signs the login cookie; a random secret kept in the database unless SESSION_SECRET is set
 const SESSION_SECRET = process.env.SESSION_SECRET || store.sessionSecret();
 // Behind Cloudflare / nginx, set TRUST_PROXY=1 so the real visitor IP is used for the login limit
@@ -970,12 +1004,12 @@ app.post("/api/me/password", (req, res) => {
   res.json({ ok: true });
 });
 
-app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
-app.get("/admin/teams", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-teams.html")));
-app.get("/admin/tournaments", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-tournaments.html")));
-// Shared assets for the admin pages (public: path doesn't start with /admin/ so requireLogin skips them)
-app.get("/admin-base.css", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-base.css")));
-app.get("/admin-common.js", (req, res) => res.sendFile(path.join(__dirname, "public", "admin-common.js")));
+// Admin is a React single-page app (Vite build in public/admin-dist). The hashed JS/CSS
+// are served from /admin/assets; every other /admin or /admin/* path returns the app shell
+// and React Router takes over. requireLogin (mounted on /admin above) still guards it all.
+const ADMIN_DIST = path.join(__dirname, "public", "admin-dist");
+app.use("/admin/assets", express.static(path.join(ADMIN_DIST, "assets")));
+app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(ADMIN_DIST, "index.html")));
 // Draft pick/ban graphic for a vMix Web Browser input (1920x1080, transparent; add ?bg=1 for a dark background)
 app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
@@ -998,7 +1032,7 @@ app.get("/api/status", (req, res) => {
   // Older settings.json files have no history yet; start it with the judge in use
   const recentJudges = settings.recentJudges?.length ? settings.recentJudges : [settings.judgeId];
   res.json({
-    judgeId: settings.judgeId, recentJudges, teams: settings.teams, lanes: LANES, players, live: liveStatus,
+    judgeId: settings.judgeId, recentJudges, teams: settings.teams, scores: settings.scores || { 1: 0, 2: 0 }, lanes: LANES, players, live: liveStatus,
     activeTournament: withLogo(activeTournament()),
     auth: authEnabled(), // the admin page hides its log-out button when there is no login
     me: { username: req.user.username, role: req.user.role }
@@ -1012,10 +1046,19 @@ app.post("/api/teams", liveOnly, (req, res) => {
     const t = req.body?.teams?.[campid] || {};
     teams[campid] = { name: clean(t.name), short: clean(t.short) };
   }
+  // Scores are keyed by team short; replace the map when the client sends one (reset = {})
+  let scores = settings.scores || {};
+  if (req.body?.scores && typeof req.body.scores === "object") {
+    scores = {};
+    for (const [short, n] of Object.entries(req.body.scores)) {
+      const key = String(short).trim().toUpperCase().slice(0, 12);
+      if (key) scores[key] = Math.max(0, Math.min(99, Math.round(Number(n) || 0)));
+    }
+  }
   try {
-    settings = { ...settings, teams };
+    settings = { ...settings, teams, scores };
     saveSettings();
-    res.json({ teams });
+    res.json({ teams, scores });
   } catch (error) {
     console.error("Error in /api/teams:", error.message);
     res.status(500).json({ error: "บันทึกไม่สำเร็จ: " + error.message });
@@ -1124,6 +1167,45 @@ app.delete("/api/tournaments/:id", liveOnly, (req, res) => {
   if (!changes) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
   fs.rmSync(tournamentLogoPath(id), { force: true });
   res.json({ removed: id, activeId: activeTournament().id || null });
+});
+
+// ------------------- rounds (stages shared across tournaments; the Live page picks the current one) -------------------
+app.get("/api/rounds", (req, res) => {
+  res.json({ rounds: store.rounds.list(), current: settings.round || { id: null, match: "", game: "" } });
+});
+
+app.post("/api/rounds", liveOnly, (req, res) => {
+  const id = req.body?.id ? Number(req.body.id) : null;
+  if (id && !store.rounds.get(id)) return res.status(404).json({ error: "ไม่พบรอบ" });
+  const bo = Number(req.body?.bo) || 0;
+  const fields = {
+    name: String(req.body?.name ?? "").trim().slice(0, 40),
+    title: String(req.body?.title ?? "").trim().slice(0, 40),
+    bo: [0, 1, 3, 5, 7].includes(bo) ? bo : 0
+  };
+  if (!fields.name) return res.status(400).json({ error: "ต้องใส่ชื่อรอบ" });
+  res.json(store.rounds.save({ id, ...fields }));
+});
+
+app.delete("/api/rounds/:id", liveOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const changes = store.rounds.remove(id);
+  if (!changes) return res.status(404).json({ error: "ไม่พบรอบ" });
+  if (settings.round?.id === id) { settings.round = { id: null, match: "", game: "" }; saveSettings(); }
+  res.json({ removed: id });
+});
+
+// The Live page sets the current round + match/game counters that feed the overlays
+app.post("/api/round", liveOnly, (req, res) => {
+  const id = req.body?.round_id ? Number(req.body.round_id) : null;
+  if (id && !store.rounds.get(id)) return res.status(404).json({ error: "ไม่พบรอบ" });
+  settings.round = {
+    id,
+    match: String(req.body?.match ?? "").trim().slice(0, 10),
+    game: String(req.body?.game ?? "").trim().slice(0, 10)
+  };
+  saveSettings();
+  res.json({ round: settings.round, match_info: matchInfo() });
 });
 
 // Express 5 calls this callback with an error too, e.g. when the port is taken

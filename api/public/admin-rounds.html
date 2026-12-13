@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รอบ · MLBB Admin</title>
+<link rel="stylesheet" href="/admin-base.css">
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <h1>จัดการรอบ</h1>
+    <div class="me">
+      <span id="meName"></span>
+      <button id="logout" type="button" class="secondary small">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a href="/admin">🔴 Live</a>
+    <a href="/admin/teams">👥 ทีม</a>
+    <a href="/admin/tournaments">🏆 ทัวร์</a>
+    <a href="/admin/rounds">🎯 รอบ</a>
+    <a href="/admin/settings">⚙️ ตั้งค่า</a>
+  </nav>
+
+  <section class="card live-only">
+    <h2 id="formTitle">เพิ่มรอบ</h2>
+    <div class="row-form">
+      <input id="rName" maxlength="40" placeholder="ชื่อรอบ เช่น รอบ 4 ทีม / รอบชิง" style="flex:2 1 220px">
+      <input id="rTitle" maxlength="40" placeholder="หัวข้อจอสรุป เช่น GRAND FINAL (ไม่ใส่ก็ได้)" style="flex:2 1 200px">
+      <label>Best of
+        <select id="rBo">
+          <option value="0">—</option>
+          <option value="1">BO1</option>
+          <option value="3">BO3</option>
+          <option value="5">BO5</option>
+          <option value="7">BO7</option>
+        </select>
+      </label>
+    </div>
+    <div class="buttons">
+      <button type="button" id="rSave">เพิ่มรอบ</button>
+      <button type="button" id="rCancel" class="secondary" hidden>ยกเลิก</button>
+    </div>
+    <div class="msg" id="formMsg"></div>
+    <div class="hint">สร้างรอบไว้ล่วงหน้า (รอบ 4 ทีม, รอบชิง ฯลฯ) · ใช้ร่วมได้ทุกทัวร์ · เลือกรอบที่ใช้จริงและตั้งเลข Match/Game ที่หน้า <a href="/admin">Live</a></div>
+  </section>
+
+  <section class="card">
+    <h2>รอบทั้งหมด</h2>
+    <div class="list" id="roundList"><div class="empty">กำลังโหลด…</div></div>
+  </section>
+</main>
+
+<script src="/admin-common.js"></script>
+<script>
+  const BO_LABEL = { 0: "—", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
+  let editingId = null;
+
+  async function load() {
+    try {
+      const { rounds } = await api("/api/rounds");
+      const list = $("roundList");
+      list.innerHTML = "";
+      if (!rounds.length) { list.innerHTML = `<div class="empty">ยังไม่มีรอบ — เพิ่มด้านบน</div>`; return; }
+      for (const r of rounds) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const main = document.createElement("div");
+        main.className = "main";
+        main.innerHTML = `<div class="title"></div><div class="meta"></div>`;
+        main.querySelector(".title").textContent = r.name;
+        main.querySelector(".meta").textContent = [BO_LABEL[r.bo], r.title].filter(x => x && x !== "—").join(" · ") || "—";
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        actions.append(button("แก้ไข", () => edit(r), true), button("ลบ", () => remove(r), true));
+        item.append(main, actions);
+        list.append(item);
+      }
+    } catch (err) { say("formMsg", "bad", err.message); }
+  }
+
+  function edit(r) {
+    editingId = r.id;
+    $("rName").value = r.name; $("rTitle").value = r.title || ""; $("rBo").value = String(r.bo || 0);
+    $("formTitle").textContent = "แก้ไขรอบ"; $("rSave").textContent = "บันทึกการแก้ไข"; $("rCancel").hidden = false;
+    $("rName").focus();
+  }
+  function reset() {
+    editingId = null;
+    $("rName").value = ""; $("rTitle").value = ""; $("rBo").value = "0";
+    $("formTitle").textContent = "เพิ่มรอบ"; $("rSave").textContent = "เพิ่มรอบ"; $("rCancel").hidden = true;
+  }
+  $("rCancel").addEventListener("click", reset);
+  $("rSave").addEventListener("click", async () => {
+    try {
+      await api("/api/rounds", { method: "POST", body: { id: editingId, name: $("rName").value, title: $("rTitle").value, bo: Number($("rBo").value) } });
+      say("formMsg", "ok", `${editingId ? "แก้ไข" : "เพิ่ม"}รอบแล้ว ✓`);
+      reset(); load();
+    } catch (err) { say("formMsg", "bad", err.message); }
+  });
+  async function remove(r) {
+    if (!confirm(`ลบรอบ ${r.name}?`)) return;
+    try { await api(`/api/rounds/${r.id}`, { method: "DELETE" }); say("formMsg", "ok", "ลบแล้ว"); load(); }
+    catch (err) { say("formMsg", "bad", err.message); }
+  }
+
+  (async function init() {
+    try { const { auth, me } = await api("/api/status"); applyMe(me, auth); } catch { /* ignore */ }
+    load();
+  })();
+</script>
+</body>
+</html>
