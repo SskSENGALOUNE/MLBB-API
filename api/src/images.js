@@ -4,13 +4,16 @@
 const path = require("path");
 const fs = require("fs");
 
-module.exports = function createImages({ root, port }) {
+module.exports = function createImages({ root, port, host }) {
   const IMAGES = path.join(root, "images");
   const PLAYER_DIR = path.join(IMAGES, "players");
   const TEAM_DIR = path.join(IMAGES, "teams");
   const LOGO_DIR = path.join(IMAGES, "logo");
   const EVENT_LOGO = path.join(LOGO_DIR, "event.png");
-  const host = `http://localhost:${port}`;
+  // Default to localhost (the overlays strip the host anyway). Set PUBLIC_BASE_URL to the
+  // server's public address (e.g. http://139.180.187.59:3000) so image URLs in the JSON
+  // endpoints (/ingame, /vmix-data, /postdata) are reachable when vMix binds them directly.
+  host = (host || `http://localhost:${port}`).replace(/\/+$/, "");
   const mtime = file => Math.round(fs.statSync(file).mtimeMs);
 
   // Hero art for a pick or ban slot (images/<type>/<heroId>.<ext>)

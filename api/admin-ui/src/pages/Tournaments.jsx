@@ -11,8 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { BarChart3 } from "lucide-react";
 
-const EMPTY = { id: null, name: "", accent: "#f2b155" };
+const EMPTY = { id: null, name: "", accent: "#f2b155", record: false };
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "");
 
 export default function Tournaments() {
@@ -44,7 +46,7 @@ export default function Tournaments() {
   async function save() {
     if (!form.name.trim()) return toast.error("ต้องใส่ชื่อทัวร์นาเมนต์");
     try {
-      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent } });
+      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record } });
       toast.ok(`${form.id ? "แก้ไข" : "เพิ่ม"}ทัวร์ ${t.name} แล้ว`);
       setOpen(false);
       load();
@@ -123,9 +125,10 @@ export default function Tournaments() {
                     {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 font-medium">
+                    <div className="flex flex-wrap items-center gap-2 font-medium">
                       {t.name || "(ไม่มีชื่อ)"}
                       {active && <Badge variant="success">ใช้งานอยู่</Badge>}
+                      {t.record ? <Badge variant="secondary"><BarChart3 className="mr-1 size-3" /> เก็บสถิติ</Badge> : null}
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                       <span className="inline-block size-3 rounded-sm" style={{ background: isHex(t.accent) ? t.accent : "#f2b155" }} />
@@ -136,7 +139,7 @@ export default function Tournaments() {
                     <div className="flex gap-2">
                       <Button variant="outline" size="icon" onClick={() => pickLogo(t.id)} title={t.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้"}><Upload /></Button>
                       {t.logo && <Button variant="outline" size="icon" onClick={() => removeLogo(t)} title="ลบโลโก้"><ImageOff /></Button>}
-                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155" }); setOpen(true); }}><Pencil /></Button>
+                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record }); setOpen(true); }}><Pencil /></Button>
                       <Button variant="outline" size="icon" onClick={() => remove(t)}><Trash2 /></Button>
                     </div>
                   )}
@@ -171,6 +174,13 @@ export default function Tournaments() {
               <input type="color" value={form.accent} onChange={(e) => setForm({ ...form, accent: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1" />
               <Input value={form.accent} maxLength={7} className="w-32" onChange={(e) => setForm({ ...form, accent: e.target.value })} />
             </div>
+          </div>
+          <div className="flex items-start justify-between gap-4 rounded-md border border-border p-3">
+            <div>
+              <div className="text-sm font-medium text-foreground">เก็บสถิติผู้เล่น</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">จบเกมแล้วบันทึกผล (KDA, DMG, MVP) ลงหน้า สถิติ อัตโนมัติ</div>
+            </div>
+            <Switch checked={form.record} onCheckedChange={(v) => setForm({ ...form, record: v })} />
           </div>
         </div>
       </Dialog>

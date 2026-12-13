@@ -32,7 +32,7 @@ const {
   getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
   teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl,
   PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO
-} = require("./src/images")({ root: __dirname, port: PORT });
+} = require("./src/images")({ root: __dirname, port: PORT, host: process.env.PUBLIC_BASE_URL });
 // Only re-check which battle is latest every few seconds, so each vMix poll costs one API call instead of two
 const BATTLE_LIST_TTL = 5000;
 
@@ -184,6 +184,49 @@ function matchInfo() {
   };
 }
 
+// Save every player's line from one finished game, when the active tournament has recording on.
+// Safe to call repeatedly: the same game (battle id) is only stored once. Never throws.
+function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
+  try {
+    const tour = activeTournament();
+    if (!tour?.id || !tour.record) return { skipped: "off" };
+    if (store.records.hasGame(tour.id, battleId)) return { duplicate: true, inserted: 0 };
+
+    const mi = matchInfo();
+    const rows = [];
+    for (const camp of camps) {
+      const campPlayers = rawPlayers.filter(p => p.campid === camp.campid);
+      const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, campPlayers.map(p => p.roleid));
+      for (const p of campPlayers) {
+        rows.push({
+          campid: camp.campid,
+          team_short: team.short || "",
+          team_name: team.name || "",
+          game_id: p.roleid,
+          player_name: p.name || "",
+          hero_id: p.heroid || 0,
+          lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "",
+          kills: p.kill_num || 0,
+          deaths: p.dead_num || 0,
+          assists: p.assist_num || 0,
+          gold: p.total_money || 0,
+          damage: p.total_damage || 0,
+          tp: p.offered_rate ?? null,
+          level: p.level || 0,
+          mvp: !!p.mvp,
+          win: camp.campid === winCamp
+        });
+      }
+    }
+    const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game }, rows);
+    if (inserted) console.log(`Recorded game ${battleId}: ${inserted} player rows (tournament ${tour.id})`);
+    return { inserted };
+  } catch (err) {
+    console.error("recordFinishedGame error:", err.message);
+    return { error: err.message };
+  }
+}
+
 // One-time: seed the first tournament from the legacy settings.json fields and the old event.png
 function migrateTournaments() {
   if (store.tournaments.count() > 0) return;
@@ -273,7 +316,16 @@ function buildSlimVmix(data, picks, bans, view) {
 
   // /ingame — scoreboard + players only (drop the draft block)
   if (view === "ingame") {
-    return { state: d.state || "", game_time, roomname: d.roomname || "", teams };
+    // Center fields, pre-computed so vMix can bind them directly (left = camp 1, right = camp 2)
+    const camp = id => (d.camp_list || []).find(c => c.campid === id) || {};
+    const killsOf = c => (c.lane_slots || []).reduce((sum, p) => sum + (p.kill_num || 0), 0);
+    const c1 = camp(1), c2 = camp(2);
+    const center = {
+      score: { left: c1.series_score || 0, right: c2.series_score || 0 }, // manual series score
+      kills: { left: killsOf(c1), right: killsOf(c2) },                   // total kills each side
+      gold: { left: c1.total_money ?? "0", right: c2.total_money ?? "0" } // team gold
+    };
+    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, teams };
   }
   // /draft — pick/ban only (drop per-player stats). Also carries what /draft-overlay needs:
   // the countdown, whose turn it is, each team's 5 pick slots and its bans in order
@@ -637,6 +689,8 @@ app.get("/postdata", async (req, res) => {
     };
     // A specific battle asked for by ?battleid= is a one-off; keep the cache for the live game
     if (!requested) lastPostData = result;
+    // Auto-record the live game once it has a winner (deduped by battle id). Never blocks the response.
+    if (!requested && winCamp) recordFinishedGame(battleId, players, winCamp, camps);
     res.json(result);
   } catch (error) {
     console.error("Error in /postdata:", error.message);
@@ -1135,7 +1189,8 @@ function cleanTournament(body) {
     match: String(body?.match ?? "").trim().slice(0, 10),
     game: String(body?.game ?? "").trim().slice(0, 10),
     title: String(body?.title ?? "").trim().slice(0, 40),
-    accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#f2b155"
+    accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#f2b155",
+    record: body?.record ? 1 : 0
   };
 }
 // Add the logo URL and active flag to a tournament row for the client
@@ -1206,6 +1261,100 @@ app.post("/api/round", liveOnly, (req, res) => {
   };
   saveSettings();
   res.json({ round: settings.round, match_info: matchInfo() });
+});
+
+// ------------------- player records / stats -------------------
+// Aggregate the saved rows into per-player totals (and a game list) for the Stats page
+function aggregateRecords(tournamentId, roundName) {
+  const rows = store.records.rows(tournamentId, roundName);
+
+  // per player
+  const byPlayer = new Map();
+  for (const r of rows) {
+    let p = byPlayer.get(r.game_id);
+    if (!p) {
+      p = { game_id: r.game_id, name: r.player_name, team_short: r.team_short, games: 0, kills: 0, deaths: 0, assists: 0, damage: 0, tpSum: 0, tpCount: 0, mvp: 0, wins: 0, heroes: {} };
+      byPlayer.set(r.game_id, p);
+    }
+    p.name = r.player_name || p.name;         // keep the most recent name/team
+    p.team_short = r.team_short || p.team_short;
+    p.games += 1;
+    p.kills += r.kills; p.deaths += r.deaths; p.assists += r.assists;
+    p.damage += r.damage;
+    if (r.tp != null) { p.tpSum += r.tp; p.tpCount += 1; }
+    p.mvp += r.mvp; p.wins += r.win;
+    if (r.hero_id) p.heroes[r.hero_id] = (p.heroes[r.hero_id] || 0) + 1;
+  }
+  const players = [...byPlayer.values()].map(p => {
+    const topHeroId = Object.keys(p.heroes).sort((a, b) => p.heroes[b] - p.heroes[a])[0];
+    const kda = p.deaths ? (p.kills + p.assists) / p.deaths : p.kills + p.assists;
+    return {
+      game_id: p.game_id, name: p.name, team_short: p.team_short, games: p.games,
+      kills: p.kills, deaths: p.deaths, assists: p.assists,
+      kda: Math.round(kda * 100) / 100,
+      damage: p.damage, damage_avg: Math.round(p.damage / p.games),
+      tp_avg: p.tpCount ? Math.round(p.tpSum / p.tpCount) : null,
+      mvp: p.mvp, wins: p.wins, winrate: Math.round((p.wins / p.games) * 100),
+      top_hero: topHeroId ? { hero_id: Number(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null
+    };
+  }).sort((a, b) => b.games - a.games || b.kda - a.kda);
+
+  // per game
+  const byGame = new Map();
+  for (const r of rows) {
+    let g = byGame.get(r.battle_id);
+    if (!g) {
+      g = { battle_id: r.battle_id, round_name: r.round_name, match_no: r.match_no, game_no: r.game_no, created_at: r.created_at, teams: {} };
+      byGame.set(r.battle_id, g);
+    }
+    const key = r.campid;
+    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0 };
+    g.teams[key].kills += r.kills;
+  }
+  const games = [...byGame.values()].map(g => ({ ...g, teams: Object.values(g.teams).sort((a, b) => a.campid - b.campid) }))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+
+  return { players, games, rounds: store.records.roundNames(tournamentId) };
+}
+
+// Player stats for a tournament (default: the active one), optionally filtered to one round
+app.get("/api/records", (req, res) => {
+  const tournamentId = Number(req.query.tournament_id) || activeTournament().id || null;
+  if (!tournamentId) return res.json({ tournament_id: null, players: [], games: [], rounds: [] });
+  const round = String(req.query.round || "");
+  res.json({ tournament_id: tournamentId, round, ...aggregateRecords(tournamentId, round) });
+});
+
+// Manually record the current game now (for when vMix isn't polling /postdata)
+app.post("/api/records/capture", liveOnly, async (req, res) => {
+  try {
+    const tour = activeTournament();
+    if (!tour?.id || !tour.record) return res.status(400).json({ error: "ทัวร์ที่ใช้งานอยู่ไม่ได้เปิดเก็บสถิติ" });
+    const battleId = await getLatestBattleId();
+    if (!battleId) return res.status(400).json({ error: "ยังไม่มีเกม (หา Battle ID ไม่ได้)" });
+    const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
+    const d = postRes.data;
+    if (d.code !== 0) return res.status(503).json({ error: `MLBB API error ${d.code}: ${d.message}` });
+    const winCamp = d?.data?.win_camp;
+    if (!winCamp) return res.status(400).json({ error: "เกมนี้ยังไม่จบ (ยังไม่มีผู้ชนะ)" });
+    const camps = (d.data.camp_list || []).filter(c => c.campid === 1 || c.campid === 2).sort((a, b) => a.campid - b.campid);
+    const players = (d.data.hero_list || []).filter(p => !p.judger);
+    const result = recordFinishedGame(battleId, players, winCamp, camps);
+    if (result.error) return res.status(500).json({ error: result.error });
+    res.json({ battle_id: battleId, inserted: result.inserted || 0, duplicate: !!result.duplicate });
+  } catch (error) {
+    console.error("Error in /api/records/capture:", error.message);
+    res.status(500).json({ error: error.message || "บันทึกไม่สำเร็จ" });
+  }
+});
+
+// Remove one saved game (fix a mistake / a wrong matchup)
+app.delete("/api/records/games/:battleId", liveOnly, (req, res) => {
+  const tournamentId = Number(req.query.tournament_id) || activeTournament().id;
+  if (!tournamentId) return res.status(400).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  const removed = store.records.removeGame(tournamentId, req.params.battleId);
+  if (!removed) return res.status(404).json({ error: "ไม่พบเกมนี้ในสถิติ" });
+  res.json({ removed });
 });
 
 // Express 5 calls this callback with an error too, e.g. when the port is taken
