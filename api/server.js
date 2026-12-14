@@ -1067,7 +1067,8 @@ app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(ADMIN_DIST, "in
 // Draft pick/ban graphic for a vMix Web Browser input (1920x1080, transparent; add ?bg=1 for a dark background)
 app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
-app.get("/endmatch", (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
+// End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
+app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
 // Player of the Game (the winning team's MVP by default)
 app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
 
@@ -1273,7 +1274,7 @@ function aggregateRecords(tournamentId, roundName) {
   for (const r of rows) {
     let p = byPlayer.get(r.game_id);
     if (!p) {
-      p = { game_id: r.game_id, name: r.player_name, team_short: r.team_short, games: 0, kills: 0, deaths: 0, assists: 0, damage: 0, tpSum: 0, tpCount: 0, mvp: 0, wins: 0, heroes: {} };
+      p = { game_id: r.game_id, name: r.player_name, team_short: r.team_short, games: 0, kills: 0, deaths: 0, assists: 0, damage: 0, tpSum: 0, tpCount: 0, mvp: 0, wins: 0, heroes: {}, lanes: {} };
       byPlayer.set(r.game_id, p);
     }
     p.name = r.player_name || p.name;         // keep the most recent name/team
@@ -1284,12 +1285,14 @@ function aggregateRecords(tournamentId, roundName) {
     if (r.tp != null) { p.tpSum += r.tp; p.tpCount += 1; }
     p.mvp += r.mvp; p.wins += r.win;
     if (r.hero_id) p.heroes[r.hero_id] = (p.heroes[r.hero_id] || 0) + 1;
+    if (r.lane) p.lanes[r.lane] = (p.lanes[r.lane] || 0) + 1;
   }
   const players = [...byPlayer.values()].map(p => {
     const topHeroId = Object.keys(p.heroes).sort((a, b) => p.heroes[b] - p.heroes[a])[0];
+    const lane = Object.keys(p.lanes).sort((a, b) => p.lanes[b] - p.lanes[a])[0] || "";
     const kda = p.deaths ? (p.kills + p.assists) / p.deaths : p.kills + p.assists;
     return {
-      game_id: p.game_id, name: p.name, team_short: p.team_short, games: p.games,
+      game_id: p.game_id, name: p.name, team_short: p.team_short, lane, games: p.games,
       kills: p.kills, deaths: p.deaths, assists: p.assists,
       kda: Math.round(kda * 100) / 100,
       damage: p.damage, damage_avg: Math.round(p.damage / p.games),
@@ -1308,11 +1311,15 @@ function aggregateRecords(tournamentId, roundName) {
       byGame.set(r.battle_id, g);
     }
     const key = r.campid;
-    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0 };
+    // A team is "registered" if its short still matches a team in the registry; otherwise the
+    // name came straight from the in-game room and should be flagged.
+    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0, registered: !!(r.team_short && store.teams.byShort(r.team_short)) };
     g.teams[key].kills += r.kills;
   }
-  const games = [...byGame.values()].map(g => ({ ...g, teams: Object.values(g.teams).sort((a, b) => a.campid - b.campid) }))
-    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const games = [...byGame.values()].map(g => {
+    const teams = Object.values(g.teams).sort((a, b) => a.campid - b.campid);
+    return { ...g, teams, unregistered: teams.some(t => !t.registered) };
+  }).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
   return { players, games, rounds: store.records.roundNames(tournamentId) };
 }
@@ -1330,7 +1337,10 @@ app.post("/api/records/capture", liveOnly, async (req, res) => {
   try {
     const tour = activeTournament();
     if (!tour?.id || !tour.record) return res.status(400).json({ error: "ทัวร์ที่ใช้งานอยู่ไม่ได้เปิดเก็บสถิติ" });
-    const battleId = await getLatestBattleId();
+    // A specific battle id = backfill a past game; otherwise the judge's latest game
+    const asked = req.body?.battle_id ? String(req.body.battle_id) : "";
+    if (asked && !/^\d{5,25}$/.test(asked)) return res.status(400).json({ error: "Battle ID ไม่ถูกต้อง" });
+    const battleId = asked || await getLatestBattleId();
     if (!battleId) return res.status(400).json({ error: "ยังไม่มีเกม (หา Battle ID ไม่ได้)" });
     const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
     const d = postRes.data;
@@ -1345,6 +1355,25 @@ app.post("/api/records/capture", liveOnly, async (req, res) => {
   } catch (error) {
     console.error("Error in /api/records/capture:", error.message);
     res.status(500).json({ error: error.message || "บันทึกไม่สำเร็จ" });
+  }
+});
+
+// Recent games of the current judge, each flagged whether it's already saved for this tournament.
+// Lets the Live/Stats page backfill a game that was missed (vMix wasn't showing the result screen).
+app.get("/api/records/battles", liveOnly, async (req, res) => {
+  try {
+    const tour = activeTournament();
+    const data = await fetchBattleList(settings.judgeId);
+    if (data.code !== 0) return res.status(503).json({ error: `ดึงรายการเกมไม่ได้ (error ${data.code})` });
+    const battles = (Array.isArray(data.result) ? data.result : []).slice(0, 15).map(b => ({
+      battle_id: b.battleid,
+      time: b.reporttime,
+      recorded: tour?.id ? store.records.hasGame(tour.id, b.battleid) : false
+    }));
+    res.json({ tournament_id: tour?.id || null, tournament_name: tour?.name || "", record: !!tour?.record, battles });
+  } catch (error) {
+    console.error("Error in /api/records/battles:", error.message);
+    res.status(500).json({ error: error.message || "ดึงรายการเกมไม่สำเร็จ" });
   }
 });
 
@@ -1368,7 +1397,7 @@ app.listen(PORT, err => {
   console.log(`Proxy running at http://localhost:${PORT}/ingame`);
   console.log(`Proxy running at http://localhost:${PORT}/draft`);
   console.log(`Draft overlay:   http://localhost:${PORT}/draft-overlay`);
-  console.log(`End-match:       http://localhost:${PORT}/endmatch`);
+  console.log(`End-match:       http://localhost:${PORT}/endmatch-overlay`);
   console.log(`Player of game:  http://localhost:${PORT}/mvp-overlay`);
 
   console.log(`Admin page:      http://localhost:${PORT}/admin`);

@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { Trophy, Trash2, BarChart3 } from "lucide-react";
 import { api } from "@/lib/api";
-import { localUrl } from "@/lib/utils";
+import { localUrl, cn } from "@/lib/utils";
+
+const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+
+function SortTh({ label, k, sort, onSort, className }) {
+  const active = sort.key === k;
+  return (
+    <th className={cn("cursor-pointer select-none px-3 py-2 font-medium hover:text-foreground", active && "text-foreground", className)} onClick={() => onSort(k)}>
+      <span className="inline-flex items-center gap-1">{label}{active && (sort.dir === "desc" ? " ▼" : " ▲")}</span>
+    </th>
+  );
+}
 import { useCanEdit } from "@/lib/useMe";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
@@ -56,7 +68,47 @@ export default function Stats() {
     }
   }
 
+  // ---- backfill: record a past game that was missed ----
+  const [battles, setBattles] = useState(null);
+  const [bfLoading, setBfLoading] = useState(false);
+  async function loadBattles() {
+    setBfLoading(true);
+    try {
+      const d = await api("/api/records/battles");
+      setBattles(d);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBfLoading(false);
+    }
+  }
+  async function captureBattle(battleId) {
+    try {
+      const r = await api("/api/records/capture", { method: "POST", body: { battle_id: battleId } });
+      if (r.duplicate) toast.info("เกมนี้เก็บไว้แล้ว");
+      else toast.ok(`เก็บเกม ${battleId} แล้ว (${r.inserted} คน)`);
+      loadBattles();
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
   const activeTour = tournaments.find((t) => String(t.id) === String(tid));
+
+  // lane filter + sortable table
+  const [lane, setLane] = useState("");
+  const [sort, setSort] = useState({ key: "games", dir: "desc" });
+  function toggleSort(key) {
+    setSort((s) => (s.key === key ? { key, dir: s.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }));
+  }
+  const view = data.players
+    .filter((p) => !lane || p.lane === lane)
+    .slice()
+    .sort((a, b) => {
+      const av = a[sort.key] ?? 0, bv = b[sort.key] ?? 0;
+      return sort.dir === "desc" ? bv - av : av - bv;
+    });
 
   return (
     <div className="space-y-6">
@@ -77,10 +129,63 @@ export default function Stats() {
             {data.rounds.map((r) => <option key={r} value={r}>{r}</option>)}
           </Select>
         </div>
+        <div className="min-w-32 flex-1">
+          <Select value={lane} onChange={(e) => setLane(e.target.value)}>
+            <option value="">ทุกเลน</option>
+            {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l]}</option>)}
+          </Select>
+        </div>
       </div>
 
       {activeTour && !activeTour.record && (
         <Card><CardContent className="py-4 text-sm text-muted-foreground">ทัวร์นี้ปิดการเก็บสถิติอยู่ — เปิดได้ที่หน้า ทัวร์ (เกมที่จบหลังเปิดถึงจะถูกบันทึก)</CardContent></Card>
+      )}
+
+      {/* plain-language summary */}
+      {activeTour && activeTour.record && !loading && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4 text-sm">
+            <span className="flex items-center gap-2 text-base font-semibold">
+              <BarChart3 className="size-5 text-primary" />
+              ทัวร์ {activeTour.name} — เก็บแล้ว <span className="text-primary">{data.games.length}</span> เกม
+              {round && <span className="text-muted-foreground">(รอบ {round})</span>}
+            </span>
+            <span className="text-muted-foreground">ผู้เล่น {data.players.length} คน</span>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* backfill: record a past game that was missed */}
+      {canEdit && activeTour && activeTour.record && (
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle>เก็บเกมย้อนหลัง</CardTitle>
+            <Button variant="outline" size="sm" onClick={loadBattles} disabled={bfLoading}>{bfLoading ? "กำลังโหลด…" : "โหลดเกมล่าสุด"}</Button>
+          </CardHeader>
+          <CardContent>
+            {battles === null ? (
+              <p className="text-sm text-muted-foreground">กด"โหลดเกมล่าสุด" เพื่อดูเกมของ Judge แล้วเก็บเกมที่ตกหล่น</p>
+            ) : battles.battles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">ไม่พบเกม</p>
+            ) : (
+              <div className="space-y-2">
+                {battles.battles.map((b) => (
+                  <div key={b.battle_id} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-mono text-xs text-muted-foreground">{b.battle_id}</div>
+                      <div className="text-xs text-muted-foreground">{b.time}</div>
+                    </div>
+                    {b.recorded ? (
+                      <Badge variant="success">เก็บแล้ว</Badge>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => captureBattle(b.battle_id)}>เก็บเกมนี้</Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* player table */}
@@ -100,31 +205,33 @@ export default function Stats() {
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">ผู้เล่น</th>
-                    <th className="px-3 py-2 text-center font-medium">เกม</th>
-                    <th className="px-3 py-2 text-center font-medium">KDA</th>
-                    <th className="px-3 py-2 text-center font-medium">K / D / A</th>
-                    <th className="px-3 py-2 text-center font-medium">DMG เฉลี่ย</th>
-                    <th className="px-3 py-2 text-center font-medium">TP%</th>
-                    <th className="px-3 py-2 text-center font-medium">MVP</th>
-                    <th className="px-3 py-2 text-center font-medium">% ชนะ</th>
+                    <SortTh label="เกม" k="games" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="KDA" k="kda" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="Kill" k="kills" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="Assist" k="assists" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="DMG เฉลี่ย" k="damage_avg" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="TP%" k="tp_avg" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="MVP" k="mvp" sort={sort} onSort={toggleSort} className="text-center" />
+                    <SortTh label="% ชนะ" k="winrate" sort={sort} onSort={toggleSort} className="text-center" />
                     <th className="px-3 py-2 text-center font-medium">Hero</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.players.map((p, i) => (
+                  {view.map((p, i) => (
                     <tr key={p.game_id} className="border-b border-border/60 last:border-0">
                       <td className="py-2.5 pr-3">
                         <div className="flex items-center gap-2">
                           <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
                           <div>
                             <div className="font-medium">{p.name || p.game_id}</div>
-                            <div className="text-xs text-muted-foreground">{p.team_short}</div>
+                            <div className="text-xs text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")}</div>
                           </div>
                         </div>
                       </td>
                       <td className="px-3 text-center">{p.games}</td>
                       <td className="px-3 text-center font-semibold text-primary">{p.kda.toFixed(2)}</td>
-                      <td className="px-3 text-center tabular-nums">{p.kills}/{p.deaths}/{p.assists}</td>
+                      <td className="px-3 text-center tabular-nums">{p.kills}</td>
+                      <td className="px-3 text-center tabular-nums">{p.assists}</td>
                       <td className="px-3 text-center tabular-nums">{p.damage_avg.toLocaleString()}</td>
                       <td className="px-3 text-center">{p.tp_avg != null ? p.tp_avg : "-"}</td>
                       <td className="px-3 text-center">{p.mvp > 0 ? <Badge variant="default">{p.mvp}</Badge> : <span className="text-muted-foreground">0</span>}</td>
@@ -151,11 +258,12 @@ export default function Stats() {
               return (
                 <div key={g.battle_id} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 font-medium">
-                      <span className={a?.win ? "text-emerald-400" : ""}>{a?.short || "?"}</span>
+                    <div className="flex flex-wrap items-center gap-2 font-medium">
+                      <span className={cn(a?.win && "text-emerald-400", a && !a.registered && "text-amber-400")}>{a?.short || "?"}</span>
                       <span className="text-muted-foreground">vs</span>
-                      <span className={b?.win ? "text-emerald-400" : ""}>{b?.short || "?"}</span>
+                      <span className={cn(b?.win && "text-emerald-400", b && !b.registered && "text-amber-400")}>{b?.short || "?"}</span>
                       {a && b && <span className="text-muted-foreground">({a.kills}–{b.kills})</span>}
+                      {g.unregistered && <Badge variant="secondary" className="border border-amber-500/40 text-amber-400">⚠ ทีมนี้ยังไม่ลงทะเบียน</Badge>}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
                       {[g.round_name, g.match_no && `Match ${g.match_no}`, g.game_no && `Game ${g.game_no}`].filter(Boolean).join(" · ") || "—"} · {g.created_at}

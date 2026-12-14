@@ -136,7 +136,7 @@ export default function Settings() {
               </form>
 
               <p className="text-xs text-muted-foreground">
-                <b>live</b> = คนคุมไลฟ์ (มีได้คนเดียว) ทำได้ทุกอย่าง · <b>media</b> = ลงทะเบียนทีม/โลโก้/นักแข่ง/รูป/เลนได้ แต่เปลี่ยน Judge ID, ชื่อทีมบนจอ, ทัวร์ และผู้ใช้ไม่ได้
+<b>live</b> = ทำได้ทุกอย่าง (มีคนเดียว) · <b>media</b> = จัดการทีม/นักแข่ง/รูปเท่านั้น
               </p>
             </>
           )}

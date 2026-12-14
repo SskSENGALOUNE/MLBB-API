@@ -178,7 +178,7 @@ export default function TeamDetail() {
             <Button variant="outline" size="sm" onClick={() => { setEditForm({ name: team.name, short: team.short }); setEditOpen(true); }}><Pencil /> แก้ไขชื่อ</Button>
             <Button variant="outline" size="sm" onClick={deleteTeam}><Trash2 /> ลบทีม</Button>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">โลโก้: PNG พื้นโปร่งใสดีที่สุด (ระบบย่อให้ไม่เกิน 512×512) · ขึ้นทุกหน้า overlay อัตโนมัติ</p>
+          <p className="mt-3 text-xs text-muted-foreground">PNG พื้นโปร่งใส ดีสุด</p>
           <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onLogo} />
         </CardContent>
       </Card>
@@ -261,9 +261,7 @@ export default function TeamDetail() {
               ))}
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            Game ID ดูได้ที่โปรไฟล์ในเกม (เลขชุดแรก ไม่ต้องใส่เลข Server) · ใส่ Game ID ที่มีอยู่แล้ว = แก้ไขคนนั้น
-          </p>
+          <p className="text-xs text-muted-foreground">Game ID ซ้ำ = แก้ไขคนเดิม</p>
           <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto} />
         </CardContent>
       </Card>

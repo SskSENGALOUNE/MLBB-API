@@ -119,6 +119,24 @@ export default function Live() {
     toast.ok("รีเซ็ตคะแนนแล้ว");
   }
 
+  // Keyboard: A/S = left −/+, K/L = right −/+ (ignored while typing in a field)
+  useEffect(() => {
+    function onKey(e) {
+      const tag = (e.target.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "select" || tag === "textarea") return;
+      const map = { a: [1, -1], s: [1, 1], k: [2, -1], l: [2, 1] };
+      const hit = map[e.key.toLowerCase()];
+      if (!hit) return;
+      const [side, delta] = hit;
+      const short = sel[side];
+      if (!short) return;
+      e.preventDefault();
+      setScore(short, (Number(scores[short]) || 0) + delta);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sel, scores]);
+
   const live = status?.live || {};
   const health = computeHealth(status, live);
 
@@ -141,22 +159,6 @@ export default function Live() {
             <Stat label="เวลาเกม" value={formatTime(live.gameTime)} />
             <Stat label="Battle ID" value={live.battleId || "-"} />
           </div>
-          <p className="text-xs text-muted-foreground">สถานะอัปเดตทุกครั้งที่ vMix ดึง <code className="rounded bg-secondary px-1">/vmix-data</code> — ถ้า vMix ยังไม่เปิดจะยังไม่มีข้อมูล</p>
-        </CardContent>
-      </Card>
-
-      {/* active tournament */}
-      <Card>
-        <CardHeader><CardTitle>ทัวร์นาเมนต์ที่ใช้งานอยู่</CardTitle></CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-4">
-            {status?.activeTournament?.logo && <img src={localUrl(status.activeTournament.logo)} alt="" className="size-14 shrink-0 object-contain" />}
-            <div>
-              <div className="text-lg font-semibold">{status?.activeTournament?.name || "(ยังไม่ได้ตั้งชื่อ)"}</div>
-              <div className="text-sm text-muted-foreground">{status?.activeTournament?.accent}</div>
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">ชื่อ/โลโก้/สีที่ขึ้นจอมาจากทัวร์นี้ · <Link to="/tournaments" className="text-primary hover:underline">จัดการทัวร์ &amp; สลับทัวร์ →</Link></p>
         </CardContent>
       </Card>
 
@@ -186,33 +188,25 @@ export default function Live() {
                         <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>{t.short} · {t.name}</option>
                       ))}
                     </Select>
-                    <div className="mt-3 flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">คะแนนซีรีส์</span>
-                      {short ? (
-                        <div className="flex items-center gap-2">
-                          <Button variant="outline" size="icon" onClick={() => setScore(short, n - 1)}><Minus /></Button>
-                          <span className="w-8 text-center text-xl font-bold">{n}</span>
-                          <Button variant="outline" size="icon" onClick={() => setScore(short, n + 1)}><Plus /></Button>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">— เลือกทีมก่อน —</span>
-                      )}
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      ตอนนี้แสดง: {liveSide ? `${[liveSide.name, liveSide.short].filter(Boolean).join(" · ")} (${SOURCE[liveSide.source] || liveSide.source})` : "-"}
-                    </p>
+                    {short ? (
+                      <div className="mt-3 flex items-center justify-center gap-4">
+                        <Button variant="outline" size="icon" className="size-14" title="ลดคะแนน" onClick={() => setScore(short, n - 1)}><Minus className="size-7" /></Button>
+                        <span className="w-14 text-center text-5xl font-extrabold tabular-nums">{n}</span>
+                        <Button variant="outline" size="icon" className="size-14" title="เพิ่มคะแนน" onClick={() => setScore(short, n + 1)}><Plus className="size-7" /></Button>
+                      </div>
+                    ) : (
+                      <div className="mt-3 py-4 text-center text-sm text-muted-foreground">— เลือกทีมก่อนถึงใส่คะแนนได้ —</div>
+                    )}
+                    <div className="mt-2 text-center text-[11px] text-muted-foreground">คีย์ลัด {side === 1 ? "A / S" : "K / L"}</div>
                   </div>
                 );
               })}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={swap}><ArrowLeftRight /> สลับฝั่ง</Button>
-              <Button variant="outline" onClick={clearSides}>ล้างทั้งสองฝั่ง (อัตโนมัติ)</Button>
+              <Button variant="outline" onClick={clearSides}>ล้างทั้งสองฝั่ง</Button>
               <Button variant="outline" onClick={resetScores}>รีเซ็ตคะแนน</Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              คะแนน <b>ผูกกับทีม</b> พอสลับฝั่ง (⇄) คะแนนตามทีมไปด้วย · เว้น "อัตโนมัติ" = ระบบดูจาก Game ID ผู้เล่นในห้อง · เพิ่ม/แก้ทีมที่หน้า <Link to="/teams" className="text-primary hover:underline">ทีม</Link>
-            </p>
           </CardContent>
         </Card>
       )}
@@ -220,7 +214,17 @@ export default function Live() {
       {/* roster */}
       <RosterCard status={status} toast={toast} onChange={loadStatus} />
 
-      {/* judge id */}
+      {/* active tournament (compact — it's set once on the Tournaments page) */}
+      <Card>
+        <CardContent className="flex items-center gap-3 py-4 text-sm">
+          {status?.activeTournament?.logo && <img src={localUrl(status.activeTournament.logo)} alt="" className="size-9 shrink-0 object-contain" />}
+          <span className="text-muted-foreground">ทัวร์:</span>
+          <span className="font-medium">{status?.activeTournament?.name || "(ยังไม่ตั้ง)"}</span>
+          <Link to="/tournaments" className="ml-auto text-primary hover:underline">เปลี่ยน →</Link>
+        </CardContent>
+      </Card>
+
+      {/* judge id (setup — rarely touched during a broadcast) */}
       {canEdit && <JudgeCard status={status} toast={toast} onSaved={loadStatus} />}
 
       {/* vMix links */}
@@ -231,7 +235,7 @@ export default function Live() {
             ["ระหว่างเกม", "/vmix-data"],
             ["หลังจบเกม", "/postdata"],
             ["Draft overlay", "/draft-overlay"],
-            ["End-match", "/endmatch"],
+            ["End-match", "/endmatch-overlay"],
             ["Player of the Game", "/mvp-overlay"],
           ].map(([label, path]) => (
             <div key={path} className="flex flex-wrap items-center gap-2">
@@ -269,12 +273,27 @@ function computeHealth(status, live) {
 // ---- Manual stats capture ----
 function CaptureCard({ toast }) {
   const [busy, setBusy] = useState(false);
+  const [count, setCount] = useState(null);
+
+  async function loadCount() {
+    try {
+      const d = await api("/api/records");
+      setCount(d.games?.length ?? 0);
+    } catch {
+      /* ignore */
+    }
+  }
+  useEffect(() => {
+    loadCount();
+  }, []);
+
   async function capture() {
     setBusy(true);
     try {
       const r = await api("/api/records/capture", { method: "POST" });
       if (r.duplicate) toast.info(`เกม ${r.battle_id} ถูกบันทึกไว้แล้ว`);
       else toast.ok(`บันทึกผลเกม ${r.battle_id} แล้ว (${r.inserted} คน)`);
+      loadCount();
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -287,8 +306,8 @@ function CaptureCard({ toast }) {
         <div className="flex items-start gap-3">
           <BarChart3 className="mt-0.5 size-5 shrink-0 text-primary" />
           <div>
-            <div className="text-sm font-medium">เก็บสถิติเปิดอยู่</div>
-            <div className="text-xs text-muted-foreground">จบเกมแล้วระบบเก็บให้อัตโนมัติ · กดปุ่มนี้ถ้า vMix ไม่ได้เปิด (เก็บซ้ำไม่ได้ ปลอดภัย)</div>
+            <div className="text-sm font-medium">เก็บสถิติเปิดอยู่ · ทัวร์นี้เก็บแล้ว <span className="text-primary">{count ?? "…"}</span> เกม</div>
+            <div className="text-xs text-muted-foreground">จบเกมเก็บอัตโนมัติ · กดถ้า vMix ไม่ได้เปิด · ย้อนหลังที่หน้า สถิติ</div>
           </div>
         </div>
         <Button variant="outline" onClick={capture} disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกผลเกมนี้ตอนนี้"}</Button>
@@ -349,7 +368,6 @@ function RoundCard({ toast }) {
           <Input value={game} maxLength={10} inputMode="numeric" placeholder="Game เช่น 2" onChange={(e) => setGame(e.target.value)} />
           <Button onClick={save}><Save /> บันทึก</Button>
         </div>
-        <p className="text-xs text-muted-foreground">เลือกรอบ (สร้าง/แก้ที่หน้า <Link to="/rounds" className="text-primary hover:underline">รอบ</Link>) แล้วตั้งเลข Match/Game ของเกมนี้ → ขึ้นจอสรุป &amp; MVP</p>
       </CardContent>
     </Card>
   );
@@ -440,9 +458,6 @@ function RosterCard({ status, toast, onChange }) {
             ))}
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          รูปผูกกับ Game ID ใช้ได้ทั้งทัวร์ แม้เปลี่ยนชื่อในเกม · PNG/JPG ระบบย่อเป็น 302×602 ครอปจากด้านบน · จัดการรายชื่อถาวรที่หน้า <Link to="/teams" className="text-primary hover:underline">ทีม</Link>
-        </p>
         <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto} />
       </CardContent>
     </Card>
@@ -492,7 +507,6 @@ function JudgeCard({ status, toast, onSaved }) {
             </div>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">ระบบเช็กกับ MLBB ก่อนว่าเป็นบัญชีกรรมการจริง แล้วสลับไปดึงห้องล่าสุดทันที (เก็บ 5 ID ล่าสุด)</p>
       </CardContent>
     </Card>
   );
