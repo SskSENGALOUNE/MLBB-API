@@ -731,6 +731,80 @@ app.get("/postdata", async (req, res) => {
   }
 });
 
+// ------------------- /win_mvp (Winning team + MVP, flat for vMix) -------------------
+app.get("/win_mvp", async (req, res) => {
+  try {
+    const battleId = await getLatestBattleId();
+    const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
+    const postData = postRes.data;
+    if (postData.code !== 0) throw apiError(`MLBB API error ${postData.code}: ${postData.message}`, 503);
+
+    const gameTime = postData?.data?.game_time || 0;
+    const game_time = `${String(Math.floor(gameTime / 60)).padStart(2, '0')}:${String(gameTime % 60).padStart(2, '0')}`;
+    const winCamp = postData?.data?.win_camp;
+    const camps = (postData?.data?.camp_list || []).filter(c => c.campid === 1 || c.campid === 2);
+    const players = (postData?.data?.hero_list || []).filter(p => !p.judger);
+    const winCampData = camps.find(c => c.campid === winCamp);
+    if (!winCampData) return res.json({ error: "no winner yet" });
+
+    const winPlayers = players
+      .filter(p => p.campid === winCamp)
+      .map(p => ({ ...p, lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "" }));
+    const team = displayTeam(winCampData.campid, winCampData.team_name, winCampData.team_simple_name, winPlayers.map(p => p.roleid));
+
+    let mvp = winPlayers.find(p => p.mvp === true);
+    if (!mvp && winPlayers.length > 0) {
+      mvp = winPlayers.reduce((best, p) => {
+        if ((p.score || 0) !== (best.score || 0)) return (p.score || 0) > (best.score || 0) ? p : best;
+        const bestKA = (best.kill_num || 0) + (best.assist_num || 0);
+        const pKA = (p.kill_num || 0) + (p.assist_num || 0);
+        if (pKA !== bestKA) return pKA > bestKA ? p : best;
+        return (p.total_money || 0) > (best.total_money || 0) ? p : best;
+      });
+    }
+
+    res.json({
+      battle_id: battleId,
+      game_time,
+      team_name: team.name,
+      team_short: team.short,
+      team_logo: team.logo,
+      team_kills: winPlayers.reduce((sum, p) => sum + (p.kill_num || 0), 0),
+      team_gold: formatGold(winCampData.total_money),
+      team_tower: winCampData.kill_tower || 0,
+      team_lord: winCampData.kill_lord || 0,
+      team_turtle: winCampData.kill_totoise ?? winCampData.kill_tortoise ?? 0,
+      mvp_name: mvp?.name || "",
+      mvp_hero_id: mvp?.heroid || 0,
+      mvp_hero_image: mvp ? getHeroImage(mvp.heroid, "pick") : "",
+      mvp_player_image: mvp ? getPlayerImage(mvp.roleid) : "",
+      mvp_lane: mvp ? (playerLane(mvp.roleid) || seatLaneFor(mvp.roleid) || "") : "",
+      mvp_kill: mvp?.kill_num || 0,
+      mvp_death: mvp?.dead_num || 0,
+      mvp_assist: mvp?.assist_num || 0,
+      mvp_gold: formatGold(mvp?.total_money),
+      mvp_rating: mvp?.score ?? 0,
+      mvp_spell_image: mvp ? getSpellImage(mvp.skillid) : "",
+      mvp_items: mvp ? (mvp.equip_list || []).map(getItemImage) : [],
+      players: laneSlots(winPlayers).map(p => ({
+        lane: p.lane || "",
+        name: p.name || "",
+        hero_id: p.heroid || 0,
+        hero_image: p.heroid ? getHeroImage(p.heroid, "pick") : "",
+        kill: p.kill_num || 0,
+        death: p.dead_num || 0,
+        assist: p.assist_num || 0,
+        rating: p.score ?? 0,
+        spell_image: getSpellImage(p.skillid),
+        item_images: (p.equip_list || []).map(getItemImage)
+      }))
+    });
+  } catch (error) {
+    console.error("Error in /win_mvp:", error.message);
+    res.status(error.status || 500).json({ error: error.message || "Error retrieving win MVP data" });
+  }
+});
+
 // ------------------- /admin (change settings without editing code) -------------------
 const isRoleId = value => /^\d+$/.test(String(value));
 
