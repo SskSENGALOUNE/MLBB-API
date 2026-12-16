@@ -1207,12 +1207,14 @@ app.post("/api/teams", liveOnly, (req, res) => {
     teams[campid] = { name: clean(t.name), short: clean(t.short) };
   }
   // Scores are keyed by team short; replace the map when the client sends one (reset = {})
+  const bo = matchInfo().bo || 0;
+  const maxScore = bo > 0 ? Math.ceil(bo / 2) : 99;
   let scores = settings.scores || {};
   if (req.body?.scores && typeof req.body.scores === "object") {
     scores = {};
     for (const [short, n] of Object.entries(req.body.scores)) {
       const key = String(short).trim().toUpperCase().slice(0, 12);
-      if (key) scores[key] = Math.max(0, Math.min(99, Math.round(Number(n) || 0)));
+      if (key) scores[key] = Math.max(0, Math.min(maxScore, Math.round(Number(n) || 0)));
     }
   }
   try {
