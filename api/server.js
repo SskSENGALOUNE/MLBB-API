@@ -321,24 +321,41 @@ function buildSlimVmix(data, picks, bans, view) {
     const killsOf = c => (c.lane_slots || []).reduce((sum, p) => sum + (p.kill_num || 0), 0);
     const c1 = camp(1), c2 = camp(2);
     const center = {
-      score: { left: c1.series_score || 0, right: c2.series_score || 0 }, // manual series score
-      kills: { left: killsOf(c1), right: killsOf(c2) },                   // total kills each side
-      gold: { left: c1.total_money ?? "0", right: c2.total_money ?? "0" } // team gold
+      score: { left: c1.series_score || 0, right: c2.series_score || 0 },
+      kills: { left: killsOf(c1), right: killsOf(c2) },
+      gold: { left: c1.total_money ?? "0", right: c2.total_money ?? "0" }
     };
-    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, teams };
+    const objectives = {
+      left_turtle: c1.kill_tortoise ?? 0,
+      left_lord: c1.kill_lord ?? 0,
+      left_tower: c1.kill_tower ?? 0,
+      right_turtle: c2.kill_tortoise ?? 0,
+      right_lord: c2.kill_lord ?? 0,
+      right_tower: c2.kill_tower ?? 0
+    };
+    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams };
   }
-  // /ingamev2 — objective data only (turtle, lord, tower per team)
+  // /ingamev2 — flat objective data for vMix (left = camp 1, right = camp 2)
   if (view === "ingamev2") {
-    const objectives = (d.camp_list || []).map(camp => ({
-      campid: camp.campid,
-      name: camp.team_name || "",
-      short: camp.team_simple_name || "",
-      logo: camp.team_logo || "",
-      turtle: camp.kill_tortoise ?? 0,
-      lord: camp.kill_lord ?? 0,
-      tower: camp.kill_tower ?? 0
-    }));
-    return { state: d.state || "", game_time, roomname: d.roomname || "", objectives };
+    const c = id => (d.camp_list || []).find(c => c.campid === id) || {};
+    const c1 = c(1), c2 = c(2);
+    return {
+      state: d.state || "",
+      game_time,
+      roomname: d.roomname || "",
+      left_name: c1.team_name || "",
+      left_short: c1.team_simple_name || "",
+      left_logo: c1.team_logo || "",
+      left_turtle: c1.kill_tortoise ?? 0,
+      left_lord: c1.kill_lord ?? 0,
+      left_tower: c1.kill_tower ?? 0,
+      right_name: c2.team_name || "",
+      right_short: c2.team_simple_name || "",
+      right_logo: c2.team_logo || "",
+      right_turtle: c2.kill_tortoise ?? 0,
+      right_lord: c2.kill_lord ?? 0,
+      right_tower: c2.kill_tower ?? 0
+    };
   }
   // /draft — pick/ban only (drop per-player stats). Also carries what /draft-overlay needs:
   // the countdown, whose turn it is, each team's 5 pick slots and its bans in order
