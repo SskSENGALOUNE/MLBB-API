@@ -769,11 +769,6 @@ app.get("/win_mvp", async (req, res) => {
       team_name: team.name,
       team_short: team.short,
       team_logo: team.logo,
-      team_kills: winPlayers.reduce((sum, p) => sum + (p.kill_num || 0), 0),
-      team_gold: formatGold(winCampData.total_money),
-      team_tower: winCampData.kill_tower || 0,
-      team_lord: winCampData.kill_lord || 0,
-      team_turtle: winCampData.kill_totoise ?? winCampData.kill_tortoise ?? 0,
       mvp_name: mvp?.name || "",
       mvp_hero_id: mvp?.heroid || 0,
       mvp_hero_image: mvp ? getHeroImage(mvp.heroid, "pick") : "",
@@ -785,19 +780,7 @@ app.get("/win_mvp", async (req, res) => {
       mvp_gold: formatGold(mvp?.total_money),
       mvp_rating: mvp?.score ?? 0,
       mvp_spell_image: mvp ? getSpellImage(mvp.skillid) : "",
-      mvp_items: mvp ? (mvp.equip_list || []).map(getItemImage) : [],
-      players: laneSlots(winPlayers).map(p => ({
-        lane: p.lane || "",
-        name: p.name || "",
-        hero_id: p.heroid || 0,
-        hero_image: p.heroid ? getHeroImage(p.heroid, "pick") : "",
-        kill: p.kill_num || 0,
-        death: p.dead_num || 0,
-        assist: p.assist_num || 0,
-        rating: p.score ?? 0,
-        spell_image: getSpellImage(p.skillid),
-        item_images: (p.equip_list || []).map(getItemImage)
-      }))
+      mvp_items: mvp ? (mvp.equip_list || []).map(getItemImage) : []
     });
   } catch (error) {
     console.error("Error in /win_mvp:", error.message);
