@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>In-game Events</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    In-game event alerts for a vMix Web Browser input, 1920x1080, TRANSPARENT by design
+    (laid over the game feed). Watches /ingame and pops a banner when a team's turtle or
+    lord kill count goes up.
+    URL options:
+      ?pos=top | bottom        banner position (default bottom)
+      ?bg=1                    dark page background (preview only)
+      ?test=turtle|lord        fire a test banner once
+    Team colours: camp 1 = red (left), camp 2 = gold (right).
+  */
+  :root { --red: #e4141b; --gold: #f5b335; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+    font-family: "Oswald", "Arial Narrow", sans-serif; }
+  body.bg { background: #10141c; }
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+
+  .alert {
+    position: absolute; left: 50%; transform: translateX(-50%) translateY(40px);
+    display: flex; align-items: center; gap: 22px;
+    padding: 20px 46px 20px 36px; border-radius: 10px;
+    background: linear-gradient(100deg, rgba(10, 11, 14, 0.94), rgba(28, 30, 36, 0.94));
+    border: 2px solid var(--c); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55), 0 0 36px -6px var(--c);
+    opacity: 0; pointer-events: none;
+  }
+  .alert.pos-bottom { bottom: 150px; }
+  .alert.pos-top { top: 150px; }
+  .alert.show { animation: pop 4.2s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes pop {
+    0%   { opacity: 0; transform: translateX(-50%) translateY(40px) scale(.9); }
+    10%  { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    88%  { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-24px) scale(.98); }
+  }
+
+  .alert .icon { width: 74px; height: 74px; display: grid; place-items: center; flex: none; color: var(--c); }
+  .alert .icon svg { width: 74px; height: 74px; filter: drop-shadow(0 0 10px var(--c)); }
+  .alert .txt { line-height: 1; }
+  .alert .ev { font-family: "Anton", "Oswald", sans-serif; font-size: 56px; font-weight: 700; color: #fff; letter-spacing: 1px; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+  .alert .team { margin-top: 8px; font-size: 26px; font-weight: 700; letter-spacing: 2px; color: var(--c); text-transform: uppercase; }
+  .alert .logo { width: 70px; height: 70px; object-fit: contain; flex: none; display: none; }
+  .alert.has-logo .logo { display: block; }
+
+  .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: #6b7280; display: none; }
+  body.show-debug .debug { display: block; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="abs alert" id="alert">
+    <div class="icon" id="icon"></div>
+    <img class="logo" id="logo" alt="">
+    <div class="txt"><div class="ev" id="ev"></div><div class="team" id="team"></div></div>
+  </div>
+  <div class="debug" id="debug"></div>
+</div>
+
+<script>
+const POLL_MS = 1200;
+const params = new URLSearchParams(location.search);
+if (params.has("bg")) document.body.classList.add("bg");
+if (params.has("debug")) document.body.classList.add("show-debug");
+const $ = id => document.getElementById(id);
+const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
+
+const POS = params.get("pos") === "top" ? "pos-top" : "pos-bottom";
+$("alert").classList.add(POS);
+
+const ICON = {
+  turtle: `<ellipse cx="50" cy="54" rx="30" ry="22"/><circle cx="86" cy="50" r="9"/><ellipse cx="28" cy="76" rx="8" ry="6"/><ellipse cx="72" cy="76" rx="8" ry="6"/><ellipse cx="28" cy="34" rx="8" ry="6"/><ellipse cx="72" cy="34" rx="8" ry="6"/><path d="M20 54 L6 58 L20 62 Z"/>`,
+  lord: `<path d="M10 30 L30 52 L50 14 L70 52 L90 30 L82 80 H18 Z"/><rect x="18" y="84" width="64" height="8" rx="2"/>`
+};
+const LABEL = { turtle: "TURTLE SLAIN", lord: "LORD SLAIN" };
+
+// ---------- banner queue ----------
+const queue = [];
+let busy = false;
+function enqueue(ev) { queue.push(ev); pump(); }
+function pump() {
+  if (busy || !queue.length) return;
+  busy = true;
+  const { type, team, color } = queue.shift();
+  const a = $("alert");
+  a.style.setProperty("--c", color);
+  $("icon").innerHTML = `<svg viewBox="0 0 100 100" fill="currentColor">${ICON[type]}</svg>`;
+  $("ev").textContent = LABEL[type];
+  $("team").textContent = team.short ? `${team.short} TEAM` : "";
+  const logoUrl = localUrl(team.logo);
+  a.classList.toggle("has-logo", !!logoUrl);
+  if (logoUrl) $("logo").src = logoUrl; else $("logo").removeAttribute("src");
+  a.classList.remove("show"); void a.offsetWidth; a.classList.add("show");
+  setTimeout(() => { busy = false; pump(); }, 4500); // a touch longer than the animation
+}
+
+// ---------- watch /ingame for turtle / lord kills ----------
+const WATCH = ["tortoise", "lord"];
+const TYPE = { tortoise: "turtle", lord: "lord" };
+const COLOR = { 1: "var(--red)", 2: "var(--gold)" };
+let prev = null;           // { battle, teams: { campid: {tortoise, lord} } }
+let shownBattle = null;
+
+function check(data) {
+  const teams = {};
+  for (const t of (data.teams || [])) teams[t.campid] = t;
+  const key = JSON.stringify(Object.keys(teams).sort().map(c => [c, teams[c].tortoise, teams[c].lord]));
+
+  // New game / first run: take a baseline without firing
+  if (!prev || data._battle !== prev.battle) {
+    prev = { battle: data._battle, counts: {} };
+    for (const c of Object.keys(teams)) prev.counts[c] = { tortoise: teams[c].tortoise || 0, lord: teams[c].lord || 0 };
+    return;
+  }
+  for (const c of Object.keys(teams)) {
+    const was = prev.counts[c] || { tortoise: 0, lord: 0 };
+    for (const field of WATCH) {
+      const now = teams[c][field] || 0;
+      if (now > (was[field] || 0)) {
+        enqueue({ type: TYPE[field], team: teams[c], color: COLOR[c] || "var(--gold)" });
+      }
+    }
+    prev.counts[c] = { tortoise: teams[c].tortoise || 0, lord: teams[c].lord || 0 };
+  }
+}
+
+async function poll() {
+  try {
+    const res = await fetch("/ingame", { cache: "no-store" });
+    const data = await res.json();
+    // /ingame has no battle id; use the room + a coarse signature so a new game resets the baseline
+    data._battle = (data.roomname || "") + "|" + (data.teams || []).map(t => t.short).join(",");
+    check(data);
+    $("debug").textContent = `${new Date().toLocaleTimeString()} · ${(data.teams || []).map(t => `${t.short}:T${t.tortoise}/L${t.lord}`).join("  ")}`;
+  } catch (err) {
+    $("debug").textContent = "error: " + err.message;
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+// optional one-shot test banner
+const test = params.get("test");
+if (test && LABEL[test === "turtle" ? "turtle" : "lord"]) {
+  setTimeout(() => enqueue({ type: test === "lord" ? "lord" : "turtle", team: { short: "DFN" }, color: test === "lord" ? "var(--gold)" : "var(--red)" }), 500);
+}
+
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $("stage").style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit);
+fit();
+poll();
+</script>
+</body>
+</html>

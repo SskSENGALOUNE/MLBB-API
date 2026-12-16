@@ -4,165 +4,125 @@
 <meta charset="utf-8">
 <title>End-match Overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<!-- Noto Sans Lao / Thai: player names in Lao or Thai must not depend on fonts installed on the vMix PC -->
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;600;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
 <style>
   /*
     Post-game scoreboard for a vMix Web Browser input, 1920x1080 (full screen).
     Data: /postdata (the judge's latest battle). URL options:
-      ?battleid=286122326394317284   show that battle instead of the latest one
-      ?title=GRAND%20FINAL           big title (default: POST GAME)
-      ?bo=3                          series length; shows "BEST OF 3" and the win boxes
-      ?match=1&game=1                "MATCH 1 | GAME 1"
-      ?w1=0&w2=1                     series wins for the blue / red team (filled win boxes)
-      ?transparent=1                 no background (to lay it over another input)
-    Optional images (served from api/images):
-      teams/<SHORT>.png        team logo (short name set in /admin)
-      logo/sponsors.png        sponsor strip under SPONSORED BY
-      logo/postgame-bg.png     background picture
-      spells/<skillid>.png     battle spell icon in the circle on each hero
-      lanes/<lane>.png         lane icon next to the player name
+      ?battleid=...   show that battle instead of the latest one
+      ?title=GRAND%20FINAL   big title (default from the active round/tournament)
+      ?bo=3  ?match=1&game=1  ?w1=0&w2=1  (series length / counters / win boxes)
+      ?transparent=1  no background
+    Optional images (api/images/logo): mvp-bg.png (cloud bg), mvp-ornament.png (sword divider),
+      sponsors.png (PRESENTED BY). Also teams/<SHORT>.png, spells/<id>.png, lanes/<lane>.png.
   */
   :root {
-    --gold: #f2b155;
-    --gold-dim: rgba(242, 177, 85, .35);
-    --panel: rgba(18, 16, 13, .82);
-    --slot: rgba(242, 177, 85, .08);
-    --text: #ffffff;
-    --muted: #8d8a85;
+    --red: #e4141b;
+    --gold: #f5b335;
+    --ink: #16181d;
+    --card: rgba(22, 24, 30, 0.92);
+    --slot: rgba(22, 24, 30, 0.6);
+    --muted: #6b7280;
   }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0; width: 100%; height: 100%; overflow: hidden; background: #050504; color: var(--text);
+    margin: 0; width: 100%; height: 100%; overflow: hidden; color: #fff;
     font-family: "Oswald", Impact, "Arial Narrow", "Noto Sans Thai", "Noto Sans Lao", sans-serif;
+    background:
+      url("/images/logo/mvp-bg.png") center / cover no-repeat,
+      linear-gradient(160deg, #eef2f7 0%, #c8d2df 55%, #aeb9c7 100%);
   }
   body.transparent { background: transparent; }
-  .stage {
-    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
-    background:
-      url("/images/logo/postgame-bg.png") center / cover no-repeat,
-      radial-gradient(ellipse 60% 55% at 50% 62%, rgba(242, 177, 85, .16), transparent 70%),
-      radial-gradient(ellipse 30% 70% at 50% 100%, rgba(242, 177, 85, .12), transparent 70%),
-      linear-gradient(#0b0a08, #050504);
-  }
-  body.transparent .stage { background: none; }
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
   .abs { position: absolute; }
+  img:not([src]) { visibility: hidden; }
 
   /* ---------- header ---------- */
-  .logo { top: 34px; width: 180px; height: 150px; display: grid; place-items: center; }
-  .logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: none; }
-  .logo .badge {
-    width: 120px; height: 120px; display: grid; place-items: center; border: 3px solid var(--gold);
-    color: var(--gold); font-size: 40px; font-weight: 700;
-  }
-  .logo.has-logo img { display: block; }
-  .logo.has-logo .badge { display: none; }
-  .logo.l { left: 55px; } .logo.r { right: 55px; }
+  .logo { top: 34px; width: 150px; height: 140px; display: grid; place-items: center; }
+  .logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.3)); }
+  .logo .badge { width: 110px; height: 110px; display: grid; place-items: center; border: 3px solid #fff; color: #fff; font-size: 38px; font-weight: 700; }
+  .logo.has-logo img { display: block; } .logo.has-logo .badge { display: none; }
+  .logo.l { left: 48px; } .logo.r { right: 48px; }
 
-  .tname { top: 70px; width: 270px; }
+  .tname { top: 64px; width: 300px; }
   .tname.l { left: 300px; } .tname.r { right: 300px; text-align: right; }
-  .tname .name {
-    font-size: 46px; font-weight: 700; line-height: 1; text-transform: uppercase;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .tname .result { margin-top: 6px; font-size: 24px; font-weight: 500; letter-spacing: 1px; color: var(--muted); }
+  .tname .name { font-size: 44px; font-weight: 700; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .tname .result { margin-top: 8px; font-size: 26px; font-weight: 600; letter-spacing: 2px; color: var(--muted); }
   .tname.win .result { color: var(--gold); }
+  .tname.lose .result { color: var(--gold); }
 
-  .kills { top: 44px; width: 170px; text-align: center; font-size: 96px; font-weight: 700; line-height: 1; }
-  .kills.win { color: var(--gold); }
-  .kills.l { left: 592px; } .kills.r { right: 592px; }
-  .pips { top: 158px; width: 170px; display: flex; justify-content: center; gap: 12px; }
-  .pips.l { left: 592px; } .pips.r { right: 592px; }
-  .pips span { width: 54px; height: 18px; border: 2px solid var(--gold); }
-  .pips span.on { background: var(--gold); }
+  .kills { top: 40px; width: 150px; text-align: center; font-size: 92px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 3px 10px rgba(0,0,0,.3); }
+  .kills.l { left: 600px; } .kills.r { right: 600px; }
+  .pips { top: 150px; width: 150px; display: flex; justify-content: center; gap: 12px; }
+  .pips.l { left: 600px; } .pips.r { right: 600px; }
+  .pips span { width: 50px; height: 18px; border: 2px solid #fff; }
+  .pips.l span.on { background: var(--red); border-color: var(--red); }
+  .pips.r span.on { background: var(--gold); border-color: var(--gold); }
 
-  .title { top: 38px; left: 50%; width: 520px; transform: translateX(-50%); text-align: center; line-height: 1; }
-  .title .bo { font-size: 28px; font-weight: 700; }
-  .title .main { margin-top: 6px; font-size: 64px; font-weight: 700; color: var(--gold); text-transform: uppercase; }
-  .title .sub { margin-top: 8px; font-size: 26px; font-weight: 700; }
-  .rule { top: 216px; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--gold) 12%, var(--gold) 88%, transparent); }
+  .title { top: 40px; left: 50%; width: 520px; transform: translateX(-50%); text-align: center; line-height: 1; }
+  .title .bo { font-size: 26px; font-weight: 600; letter-spacing: 3px; color: var(--ink); }
+  .title .main { margin-top: 4px; font-size: 68px; font-weight: 700; color: var(--red); text-transform: uppercase; font-family: "Anton", "Oswald", sans-serif; }
+  .title .sub { margin-top: 6px; font-size: 24px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
 
-  /* ---------- player rows: hero | info | items (mirrored on the right) ---------- */
-  .row { height: 140px; }
-  .hero { width: 196px; height: 140px; overflow: hidden; background: var(--panel); }
-  .hero img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
-  /* An <img> with no file yet draws a grey frame in Chrome/vMix; keep it invisible until it has one */
-  img:not([src]) { visibility: hidden; }
-  .hero::after { content: ""; position: absolute; inset: 0; }
-  .side-l .hero::after { background: linear-gradient(90deg, rgba(5, 5, 4, .85), transparent 45%); }
-  .side-r .hero::after { background: linear-gradient(270deg, rgba(5, 5, 4, .85), transparent 45%); }
-  .hero .meta { position: absolute; z-index: 1; top: 0; bottom: 0; width: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-  .side-l .hero .meta { left: 6px; } .side-r .hero .meta { right: 6px; }
-  .hero .spell { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--gold); overflow: hidden; }
-  .hero .spell img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  /* No icon for this spell yet: hide the circle instead of showing an empty ring */
-  .hero .spell:not(.has-img) { display: none; }
-  .hero .level { font-size: 24px; font-weight: 700; line-height: 1; text-align: center; text-shadow: 0 1px 4px #000; }
-  .hero .level::before { content: "LV"; display: block; font-size: 12px; letter-spacing: 1px; color: var(--gold); }
-  .hero .level:empty::before { content: none; }
-  .hero .mvp {
-    position: absolute; z-index: 1; top: 8px; padding: 1px 8px; font-size: 16px; font-weight: 700;
-    background: var(--gold); color: #111; display: none;
-  }
-  .side-l .hero .mvp { right: 8px; } .side-r .hero .mvp { left: 8px; }
-  .hero.is-mvp .mvp { display: block; }
-  /* The API names an MVP on both teams; the losing side's badge is outlined so the real MVP stands out */
-  .side-lose .hero .mvp { background: rgba(5, 5, 4, .75); color: var(--gold); outline: 2px solid var(--gold); outline-offset: -2px; }
+  /* red→gold divider + sword */
+  .rule { top: 212px; left: 48px; right: 48px; height: 5px; background: linear-gradient(90deg, var(--red), var(--red) 48%, var(--gold) 52%, var(--gold)); box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .ornament { top: 212px; left: 50%; width: 340px; height: 340px; transform: translate(-50%, -50%) rotate(-90deg); filter: drop-shadow(0 4px 10px rgba(0,0,0,.25)); }
 
-  .info { width: 220px; height: 140px; background: var(--panel); padding: 0 12px; }
-  .info .who { height: 50px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--gold-dim); }
-  .side-r .info .who { flex-direction: row; }
-  .info .lane { width: 26px; height: 26px; flex: none; color: var(--gold); display: grid; place-items: center; }
-  .info .lane svg { width: 26px; height: 26px; }
-  /* The PNG is used as a shape (mask) painted gold; the <img> only checks the file exists */
-  .info .lane img { display: none; }
-  .info .lane .mask {
-    width: 28px; height: 28px; display: none; background: currentColor;
-    -webkit-mask: var(--lane-url) center / contain no-repeat; mask: var(--lane-url) center / contain no-repeat;
-  }
-  .info .lane.has-img .mask { display: block; } .info .lane.has-img svg { display: none; }
+  /* ---------- player rows ---------- */
+  /* per-side colour */
+  .side-l { --c: var(--red); } .side-r { --c: var(--gold); }
+
+  .spell { width: 72px; height: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .spell .ring { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--c); overflow: hidden; background: var(--slot); }
+  .spell .ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .spell .lvl { font-size: 22px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+
+  .info { width: 236px; height: 120px; background: var(--card); padding: 10px 14px; border-left: 4px solid var(--c); }
+  .side-r .info { border-left: 0; border-right: 4px solid var(--c); text-align: right; }
+  .info .who { display: flex; align-items: center; gap: 8px; }
+  .side-r .info .who { flex-direction: row-reverse; }
+  .info .lane { width: 24px; height: 24px; flex: none; color: var(--c); }
+  .info .lane svg { width: 24px; height: 24px; }
   .info .lane.unknown { display: none; }
-  .info .pname { font-size: 24px; font-weight: 500; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .info .stats { display: grid; grid-template-columns: 1fr 1fr; padding-top: 14px; }
-  .info .label { font-size: 15px; font-weight: 700; color: var(--gold); }
-  .info .val { font-size: 26px; font-weight: 500; line-height: 1.25; }
-  .info::before { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--gold); }
-  .side-l .info::before { right: -12px; } .side-r .info::before { left: -12px; }
+  .info .pname { font-size: 24px; font-weight: 600; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  .info .stats { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+  .side-r .info .stats { direction: rtl; }
+  .info .label { font-size: 13px; font-weight: 700; color: var(--c); letter-spacing: 1px; }
+  .info .val { font-size: 26px; font-weight: 600; line-height: 1.1; }
 
-  .items { width: 198px; height: 140px; display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(2, 64px); gap: 6px 6px; align-content: center; }
-  .items .slot { background: var(--slot); border: 1px solid var(--gold-dim); overflow: hidden; }
+  .items { width: 198px; height: 120px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 5px; }
+  .items .slot { background: var(--slot); border: 2px solid var(--c); border-radius: 3px; overflow: hidden; }
+  .items .slot.filled { border-width: 0; }
   .items .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
   /* ---------- centre column ---------- */
-  .center { top: 240px; left: 50%; width: 400px; transform: translateX(-50%); text-align: center; }
-  .center .gt-label { font-size: 28px; font-weight: 700; line-height: 1; }
-  .center .gt { font-size: 74px; font-weight: 700; color: var(--gold); line-height: 1.05; }
-  .center .stats-label { margin: 10px auto 0; display: flex; align-items: center; gap: 22px; justify-content: center; font-size: 26px; font-weight: 700; }
-  .center .stats-label::before, .center .stats-label::after { content: ""; width: 70px; height: 1px; background: var(--gold); }
-  .stat { display: grid; grid-template-columns: 1fr 72px 1fr; align-items: center; height: 88px; }
-  .stat .v { font-size: 46px; font-weight: 700; }
-  .stat .v.a { text-align: right; padding-right: 22px; } .stat .v.b { text-align: left; padding-left: 22px; }
-  .stat .v.lead { color: var(--gold); }
-  .stat .icon { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .stat svg { width: 50px; height: 50px; color: var(--gold); }
-  .stat .name { font-size: 12px; letter-spacing: 1px; color: var(--muted); white-space: nowrap; }
+  .center { top: 238px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; }
+  .center .gt-label { font-size: 26px; font-weight: 700; letter-spacing: 3px; color: var(--ink); }
+  .center .gt { font-size: 76px; font-weight: 700; color: var(--red); line-height: 1.05; font-family: "Anton", "Oswald", sans-serif; }
+  .center .stats-label { margin: 6px auto 4px; display: flex; align-items: center; gap: 18px; justify-content: center; font-size: 24px; font-weight: 700; letter-spacing: 2px; color: var(--ink); }
+  .center .stats-label::before, .center .stats-label::after { content: ""; width: 70px; height: 2px; background: var(--red); }
+  .stat { display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; height: 72px; }
+  .stat .v { font-size: 42px; font-weight: 700; color: var(--ink); font-family: "Anton", "Oswald", sans-serif; }
+  .stat .v.a { text-align: right; padding-right: 20px; } .stat .v.b { text-align: left; padding-left: 20px; }
+  .stat .v.a.lead { color: var(--red); } .stat .v.b.lead { color: var(--gold); }
+  .stat .icon svg { width: 46px; height: 46px; color: var(--red); }
 
-  /* Entrance when a new result arrives: rows slide in from their side, one after another */
+  .sponsor { top: 946px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; display: none; }
+  .sponsor .label { font-size: 20px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
+  .sponsor img { margin-top: 8px; max-width: 360px; max-height: 60px; object-fit: contain; }
+  .sponsor.has-img { display: block; }
+
+  /* entrance */
   @keyframes inLeft { from { opacity: 0; transform: translateX(-40px); } }
   @keyframes inRight { from { opacity: 0; transform: translateX(40px); } }
   @keyframes inFade { from { opacity: 0; transform: translateY(12px); } }
   .entering .side-l > * { animation: inLeft .6s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d); }
   .entering .side-r > * { animation: inRight .6s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d); }
-  .entering .tname, .entering .kills, .entering .logo { animation: inFade .7s ease both; }
-  /* .center is positioned with a transform, so it only fades (a moving keyframe would knock it off centre) */
+  .entering .tname, .entering .kills, .entering .logo, .entering .title { animation: inFade .7s ease both; }
   @keyframes inOpacity { from { opacity: 0; } }
   .entering .center { animation: inOpacity .7s ease .1s both; }
-  .sponsor { top: 952px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; display: none; }
-  .sponsor .label { font-size: 22px; font-weight: 500; color: var(--gold); }
-  .sponsor img { margin-top: 10px; max-width: 420px; max-height: 64px; object-fit: contain; }
-  .sponsor.has-img { display: block; }
 
-  .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: var(--muted); display: none; }
+  .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: #5a5e66; display: none; }
   body.show-debug .debug { display: block; }
 </style>
 </head>
@@ -178,6 +138,7 @@
   <div class="abs pips r" id="pips-2"></div>
   <div class="abs title"><div class="bo" id="bo"></div><div class="main" id="title"></div><div class="sub" id="sub"></div></div>
   <div class="abs rule"></div>
+  <img class="abs ornament" src="/images/logo/mvp-ornament.png" alt="">
 
   <div id="rows"></div>
 
@@ -187,7 +148,7 @@
     <div class="stats-label">STATS</div>
     <div id="stats"></div>
   </div>
-  <div class="abs sponsor" id="sponsor"><div class="label">SPONSORED BY</div><img alt=""></div>
+  <div class="abs sponsor" id="sponsor"><div class="label">PRESENTED BY</div><img alt=""></div>
   <div class="debug" id="debug"></div>
 </div>
 
@@ -199,7 +160,6 @@ if (params.has("debug")) document.body.classList.add("show-debug");
 const $ = id => document.getElementById(id);
 const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
 
-// Load an optional image file; `onClass` goes on `holder` only when the file exists
 function optionalImage(img, holder, onClass, url) {
   holder.classList.remove(onClass);
   img.onload = () => holder.classList.add(onClass);
@@ -207,14 +167,14 @@ function optionalImage(img, holder, onClass, url) {
   if (url) img.src = url; else img.removeAttribute("src");
 }
 
-// ---------- header text: URL params win, else the series info set in /admin ----------
+// ---------- header ----------
 const urlTitle = params.get("title") || "";
 const urlBo = Number(params.get("bo")) || 0;
 const urlMatch = params.get("match") || "";
 const urlGame = params.get("game") || "";
 let headerKey = "";
 function setHeader(info) {
-  const title = urlTitle || info?.title || "POST GAME";
+  const title = urlTitle || info?.title || info?.round || "POST GAME";
   const bo = urlBo || Number(info?.bo) || 0;
   const matchNo = urlMatch || info?.match || "";
   const gameNo = urlGame || info?.game || "";
@@ -224,25 +184,18 @@ function setHeader(info) {
   headerKey = key;
   $("title").textContent = title;
   $("bo").textContent = bo ? `BEST OF ${bo}` : "";
-  const sub = [matchNo && `MATCH ${matchNo}`, gameNo && `GAME ${gameNo}`].filter(Boolean);
-  $("sub").textContent = sub.join(" | ");
-  // Win boxes: a best of 3 needs 2 wins, so 2 boxes per team
+  $("sub").textContent = [matchNo && `MATCH ${matchNo}`, gameNo && `GAME ${gameNo}`].filter(Boolean).join(" | ");
   for (const side of [1, 2]) {
-    const el = $(`pips-${side}`);
-    el.innerHTML = "";
+    const el = $(`pips-${side}`); el.innerHTML = "";
     const wins = side === 1 ? w1 : w2;
-    for (let i = 0; i < Math.ceil(bo / 2); i++) {
-      const s = document.createElement("span");
-      if (i < wins) s.className = "on";
-      el.append(s);
-    }
+    for (let i = 0; i < Math.ceil(bo / 2); i++) { const s = document.createElement("span"); if (i < wins) s.className = "on"; el.append(s); }
   }
 }
 setHeader(null);
 const sponsor = $("sponsor");
 optionalImage(sponsor.querySelector("img"), sponsor, "has-img", "/images/logo/sponsors.png");
 
-// ---------- icons (team gold colour) ----------
+// ---------- icons ----------
 const LANE_ICON = {
   exp: `<path d="M50 6 L59 19 V60 H41 V19 Z"/><rect x="28" y="60" width="44" height="8" rx="3"/><rect x="45" y="68" width="10" height="17"/><circle cx="50" cy="90" r="6"/>`,
   jungle: `<path d="M22 14 Q36 48 24 88 L33 88 Q46 48 31 12 Z"/><path d="M44 10 Q58 48 46 92 L55 92 Q68 48 53 8 Z"/><path d="M66 14 Q80 48 68 88 L77 88 Q90 48 75 12 Z"/>`,
@@ -251,135 +204,124 @@ const LANE_ICON = {
   gold: `<circle cx="50" cy="50" r="32" fill="none" stroke="currentColor" stroke-width="9"/><rect x="45" y="4" width="10" height="26" rx="2"/><rect x="45" y="70" width="10" height="26" rx="2"/><rect x="4" y="45" width="26" height="10" rx="2"/><rect x="70" y="45" width="26" height="10" rx="2"/><circle cx="50" cy="50" r="9"/>`
 };
 const STAT_ICON = {
-  // coin
   gold: `<circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="7"/><text x="50" y="66" text-anchor="middle" font-size="46" font-weight="700" fill="currentColor" font-family="Arial">$</text>`,
-  // turret
   tower: `<rect x="26" y="8" width="10" height="14"/><rect x="45" y="8" width="10" height="14"/><rect x="64" y="8" width="10" height="14"/><rect x="26" y="20" width="48" height="10"/><path d="M32 30 H68 L64 74 H36 Z"/><rect x="20" y="76" width="60" height="14" rx="2"/>`,
-  // crown (Lord)
   lord: `<path d="M10 30 L30 52 L50 14 L70 52 L90 30 L82 80 H18 Z"/><rect x="18" y="84" width="64" height="8" rx="2"/>`,
-  // turtle
   turtle: `<ellipse cx="50" cy="54" rx="30" ry="22"/><circle cx="86" cy="50" r="9"/><ellipse cx="28" cy="76" rx="8" ry="6"/><ellipse cx="72" cy="76" rx="8" ry="6"/><ellipse cx="28" cy="34" rx="8" ry="6"/><ellipse cx="72" cy="34" rx="8" ry="6"/><path d="M20 54 L6 58 L20 62 Z"/>`,
-  // flame (orange buff)
   red_buff: `<path d="M50 6 C58 26 78 34 78 60 C78 80 64 94 50 94 C36 94 22 80 22 60 C22 44 32 36 36 24 C40 36 44 40 48 42 C50 30 48 18 50 6 Z"/>`,
-  // crystal (purple buff)
   blue_buff: `<path d="M50 4 L74 34 L50 96 L26 34 Z"/><path d="M16 40 L28 46 L40 80 Z"/><path d="M84 40 L72 46 L60 80 Z"/>`
 };
 const STATS = [
   { key: "gold", text: "gold_text", name: "GOLD" }, { key: "tower", name: "TURRETS" }, { key: "lord", name: "LORD" },
-  { key: "turtle", name: "TURTLE" }, { key: "red_buff", name: "ORANGE BUFF" }, { key: "blue_buff", name: "PURPLE BUFF" }
+  { key: "turtle", name: "TURTLE" }, { key: "red_buff", name: "ORANGE" }, { key: "blue_buff", name: "PURPLE" }
 ];
 
-// ---------- build the fixed layout once ----------
-const ROW_TOP = 268, ROW_STEP = 155;
+// ---------- build layout once ----------
+const ROW_TOP = 272, ROW_STEP = 150;
 const rows = { 1: [], 2: [] };
 const rowWraps = { 1: [], 2: [] };
 for (const side of [1, 2]) {
   const s = side === 1 ? "l" : "r";
   for (let i = 0; i < 5; i++) {
     const top = ROW_TOP + i * ROW_STEP;
-    const hero = document.createElement("div");
-    hero.className = `abs hero`;
-    hero.style.cssText = `top:${top}px;${s === "l" ? "left:55px" : "right:49px"}`;
-    hero.innerHTML = `<img class="art" alt=""><div class="meta"><div class="spell"><img alt=""></div><div class="level"></div></div><div class="mvp">MVP</div>`;
+    // spell circle + level (outer edge)
+    const spell = document.createElement("div");
+    spell.className = "abs spell";
+    spell.style.cssText = `top:${top + 24}px;${s === "l" ? "left:52px" : "right:52px"}`;
+    spell.innerHTML = `<div class="ring"><img alt=""></div><div class="lvl"></div>`;
+    // info card
     const info = document.createElement("div");
     info.className = "abs info";
-    info.style.cssText = `top:${top}px;${s === "l" ? "left:265px" : "right:260px"}`;
-    info.innerHTML = `<div class="who"><div class="lane"><svg viewBox="0 0 100 100" fill="currentColor"></svg><span class="mask"></span><img alt=""></div><div class="pname"></div></div>
+    info.style.cssText = `top:${top}px;${s === "l" ? "left:148px" : "right:148px"}`;
+    info.innerHTML = `<div class="who"><div class="lane"><svg viewBox="0 0 100 100" fill="currentColor"></svg></div><div class="pname"></div></div>
       <div class="stats"><div><div class="label">KDA</div><div class="val kda"></div></div><div><div class="label">GOLD</div><div class="val gold"></div></div></div>`;
+    // items
     const items = document.createElement("div");
     items.className = "abs items";
-    items.style.cssText = `top:${top}px;${s === "l" ? "left:507px" : "right:502px"}`;
+    items.style.cssText = `top:${top}px;${s === "l" ? "left:400px" : "right:400px"}`;
     for (let k = 0; k < 6; k++) items.insertAdjacentHTML("beforeend", `<div class="slot"></div>`);
     const wrap = document.createElement("div");
     wrap.className = `side-${s}`;
-    wrap.style.setProperty("--d", `${0.15 + i * 0.08}s`); // stagger the entrance row by row
-    wrap.append(hero, info, items);
+    wrap.style.setProperty("--d", `${0.15 + i * 0.08}s`);
+    wrap.append(spell, info, items);
     $("rows").append(wrap);
     rowWraps[side].push(wrap);
-    rows[side].push({ hero, info, items, lane: null, spell: null });
+    rows[side].push({ spell, info, items, lane: null, spellUrl: null });
   }
 }
 for (const st of STATS) {
   $("stats").insertAdjacentHTML("beforeend",
     `<div class="stat"><div class="v a" id="st-${st.key}-1"></div>
-      <div class="icon"><svg viewBox="0 0 100 100" fill="currentColor">${STAT_ICON[st.key]}</svg><div class="name">${st.name}</div></div>
+      <div class="icon"><svg viewBox="0 0 100 100" fill="currentColor">${STAT_ICON[st.key]}</svg></div>
       <div class="v b" id="st-${st.key}-2"></div></div>`);
 }
 
-// Shrink the font until the text fits its box (long team / player names), down to `min` px
 function fitText(el, max, min) {
   el.style.fontSize = max + "px";
   for (let size = max; size > min && el.scrollWidth > el.clientWidth; size -= 2) el.style.fontSize = (size - 2) + "px";
 }
 
-// ---------- render one /postdata response ----------
+// ---------- render ----------
 function render(data) {
   $("gt").textContent = data.duration || "--:--";
   for (const side of [1, 2]) {
     const t = (data.teams || []).find(x => x.campid === side) || {};
-    const label = t.short || t.name || (side === 1 ? "BLUE" : "RED");
+    const label = t.short || t.name || (side === 1 ? "TEAM 1" : "TEAM 2");
     $(`tname-${side}`).querySelector(".name").textContent = t.name || label;
-    // Marks the losing side, for the outlined MVP badge
-    rowWraps[side].forEach(el => el.classList.toggle("side-lose", t.is_win === false));
     $(`tname-${side}`).querySelector(".result").textContent = t.is_win === undefined ? "" : (t.is_win ? "VICTORY" : "DEFEAT");
-    $(`tname-${side}`).classList.toggle("win", !!t.is_win);
+    $(`tname-${side}`).classList.toggle("win", t.is_win === true);
+    $(`tname-${side}`).classList.toggle("lose", t.is_win === false);
     $(`kills-${side}`).textContent = t.kills ?? 0;
-    $(`kills-${side}`).classList.toggle("win", !!t.is_win);
 
     const logo = $(`logo-${side}`);
     logo.querySelector(".badge").textContent = label.slice(0, 3);
     const logoUrl = localUrl(t.logo);
-    if (logo.dataset.url !== logoUrl) {
-      logo.dataset.url = logoUrl;
-      optionalImage(logo.querySelector("img"), logo, "has-logo", logoUrl);
-    }
+    if (logo.dataset.url !== logoUrl) { logo.dataset.url = logoUrl; optionalImage(logo.querySelector("img"), logo, "has-logo", logoUrl); }
 
     (t.players || []).slice(0, 5).forEach((p, i) => {
       const r = rows[side][i];
-      const art = r.hero.querySelector(".art");
-      const heroUrl = localUrl(p.hero_image);
-      if (art.getAttribute("src") !== heroUrl) { if (heroUrl) art.src = heroUrl; else art.removeAttribute("src"); }
-      art.style.visibility = heroUrl ? "visible" : "hidden";
-      r.hero.querySelector(".level").textContent = p.level || "";
-      r.hero.classList.toggle("is-mvp", !!p.mvp);
-      const spellUrl = localUrl(p.spell_image);
-      if (r.spell !== spellUrl) {
-        r.spell = spellUrl;
-        const sp = r.hero.querySelector(".spell");
-        optionalImage(sp.querySelector("img"), sp, "has-img", spellUrl);
+      if (!r) return;
+      try {
+        r.spell.querySelector(".lvl").textContent = p.level || "";
+        const spellUrl = localUrl(p.spell_image);
+        if (r.spellUrl !== spellUrl) {
+          r.spellUrl = spellUrl;
+          const simg = r.spell.querySelector(".ring img");
+          if (spellUrl) { if (simg.getAttribute("src") !== spellUrl) simg.src = spellUrl; }
+          else simg.removeAttribute("src");
+        }
+        if (r.lane !== p.lane) {
+          r.lane = p.lane;
+          const ln = r.info.querySelector(".lane");
+          ln.classList.toggle("unknown", !p.lane);
+          ln.querySelector("svg").innerHTML = LANE_ICON[p.lane] || "";
+        }
+        const pname = r.info.querySelector(".pname");
+        pname.textContent = p.name || "";
+        fitText(pname, 24, 15);
+        r.info.querySelector(".kda").textContent = `${p.kill ?? 0}/${p.death ?? 0}/${p.assist ?? 0}`;
+        r.info.querySelector(".gold").textContent = p.gold_text || "0";
+        [...r.items.children].forEach((slot, k) => {
+          const url = localUrl((p.item_images || [])[k]);
+          if (!url) { slot.innerHTML = ""; slot.classList.remove("filled"); return; }
+          if (!slot.firstChild) slot.innerHTML = `<img alt="">`;
+          slot.classList.add("filled");
+          const el = slot.firstChild;
+          if (el.getAttribute("src") !== url) el.src = url;
+          el.title = (p.items || [])[k] || "";
+        });
+      } catch (e) {
+        console.error("endmatch row error", side, i, e);
+        $("debug").textContent = `row ${side}.${i} error: ${e.message}`;
       }
-      if (r.lane !== p.lane) {
-        r.lane = p.lane;
-        const ln = r.info.querySelector(".lane");
-        // Unknown lane: hide the icon rather than show a guessed one
-        ln.classList.toggle("unknown", !p.lane);
-        ln.querySelector("svg").innerHTML = LANE_ICON[p.lane] || "";
-        ln.style.setProperty("--lane-url", p.lane ? `url("/images/lanes/${p.lane}.png")` : "none");
-        optionalImage(ln.querySelector("img"), ln, "has-img", p.lane ? `/images/lanes/${p.lane}.png` : "");
-      }
-      const pname = r.info.querySelector(".pname");
-      pname.textContent = p.name || "";
-      fitText(pname, 24, 16);
-      r.info.querySelector(".kda").textContent = `${p.kill ?? 0}/${p.death ?? 0}/${p.assist ?? 0}`;
-      r.info.querySelector(".gold").textContent = p.gold_text || "0";
-      [...r.items.children].forEach((slot, k) => {
-        const url = localUrl((p.item_images || [])[k]);
-        const img = slot.querySelector("img");
-        if (!url) { slot.innerHTML = ""; return; }
-        if (!img) slot.innerHTML = `<img alt="">`;
-        const el = slot.querySelector("img");
-        if (el.getAttribute("src") !== url) el.src = url;
-        el.title = (p.items || [])[k] || "";
-      });
     });
   }
-  // Both team names at the same size: whatever the longer name needs to fit
+  // both team names same size
   const names = [1, 2].map(side => $(`tname-${side}`).querySelector(".name"));
-  names.forEach(el => fitText(el, 46, 26));
+  names.forEach(el => fitText(el, 44, 24));
   const size = Math.min(...names.map(el => parseFloat(el.style.fontSize)));
   names.forEach(el => { el.style.fontSize = size + "px"; });
 
-  // Centre stats; the higher number is highlighted in gold
   const [a, b] = [1, 2].map(side => (data.teams || []).find(x => x.campid === side) || {});
   for (const st of STATS) {
     const va = a[st.key] ?? 0, vb = b[st.key] ?? 0;
@@ -390,7 +332,6 @@ function render(data) {
   }
 }
 
-// ---------- data ----------
 const dataUrl = "/postdata" + (params.get("battleid") ? `?battleid=${encodeURIComponent(params.get("battleid"))}` : "");
 let shownBattle = null;
 async function poll() {
@@ -399,18 +340,15 @@ async function poll() {
     const data = await res.json();
     if (data.error) throw new Error(data.error);
     setHeader(data.match_info);
-    // Play the entrance once per game: on the first result and whenever a new battle comes in
     if (data.battle_id !== shownBattle) {
       shownBattle = data.battle_id;
       const stage = $("stage");
-      stage.classList.remove("entering");
-      void stage.offsetWidth;
-      stage.classList.add("entering");
+      stage.classList.remove("entering"); void stage.offsetWidth; stage.classList.add("entering");
     }
     render(data);
     $("debug").textContent = `battle ${data.battle_id} · ${new Date().toLocaleTimeString()}${data.stale ? " · stale" : ""}`;
   } catch (err) {
-    $("debug").textContent = "error: " + err.message; // keep showing the last good result
+    $("debug").textContent = "error: " + err.message;
   } finally {
     setTimeout(poll, POLL_MS);
   }

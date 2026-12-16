@@ -1071,6 +1071,8 @@ app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "publi
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
 // Player of the Game (the winning team's MVP by default)
 app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
+// In-game event alerts (TURTLE / LORD slain), transparent, laid over the game feed
+app.get("/event-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "event-overlay.html")));
 
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => {
@@ -1191,7 +1193,8 @@ function cleanTournament(body) {
     game: String(body?.game ?? "").trim().slice(0, 10),
     title: String(body?.title ?? "").trim().slice(0, 40),
     accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#f2b155",
-    record: body?.record ? 1 : 0
+    record: body?.record ? 1 : 0,
+    category: ["men", "women", "mixed"].includes(body?.category) ? body.category : ""
   };
 }
 // Add the logo URL and active flag to a tournament row for the client

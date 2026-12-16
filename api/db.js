@@ -112,6 +112,10 @@ const tournamentColNames = db.prepare("PRAGMA table_info(tournaments)").all().ma
 if (!tournamentColNames.includes("record")) {
   db.exec("ALTER TABLE tournaments ADD COLUMN record INTEGER NOT NULL DEFAULT 0");
 }
+// category: '' | 'men' | 'women' | 'mixed' (division of the event)
+if (!tournamentColNames.includes("category")) {
+  db.exec("ALTER TABLE tournaments ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+}
 
 // ---------- meta ----------
 function getMeta(key) {
@@ -241,22 +245,23 @@ const players = {
 };
 
 // ---------- tournaments ----------
-const tournamentCols = "id, name, bo, match, game, title, accent, active, record";
+const tournamentCols = "id, name, bo, match, game, title, accent, active, record, category";
 const tournaments = {
   list: () => db.prepare(`SELECT ${tournamentCols} FROM tournaments ORDER BY active DESC, name COLLATE NOCASE, id`).all(),
   get: id => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE id = ?`).get(id),
   getActive: () => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE active = 1 LIMIT 1`).get() || null,
   count: () => db.prepare("SELECT COUNT(*) n FROM tournaments").get().n,
-  save({ id, name, bo, match, game, title, accent, record }) {
+  save({ id, name, bo, match, game, title, accent, record, category }) {
     const rec = record ? 1 : 0;
+    const cat = ["men", "women", "mixed"].includes(category) ? category : "";
     if (id) {
       db.prepare(`UPDATE tournaments SET name = ?, bo = ?, match = ?, game = ?, title = ?, accent = ?,
-        record = ?, updated_at = datetime('now') WHERE id = ?`).run(name, bo, match, game, title, accent, rec, id);
+        record = ?, category = ?, updated_at = datetime('now') WHERE id = ?`).run(name, bo, match, game, title, accent, rec, cat, id);
       return tournaments.get(id);
     }
     const first = tournaments.count() === 0;
-    const info = db.prepare(`INSERT INTO tournaments (name, bo, match, game, title, accent, active, record)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, bo, match, game, title, accent, first ? 1 : 0, rec);
+    const info = db.prepare(`INSERT INTO tournaments (name, bo, match, game, title, accent, active, record, category)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, bo, match, game, title, accent, first ? 1 : 0, rec, cat);
     return tournaments.get(info.lastInsertRowid);
   },
   setActive(id) {

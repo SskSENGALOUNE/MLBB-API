@@ -12,9 +12,11 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { Select } from "@/components/ui/select";
 import { BarChart3 } from "lucide-react";
 
-const EMPTY = { id: null, name: "", accent: "#f2b155", record: false };
+const EMPTY = { id: null, name: "", accent: "#f2b155", record: false, category: "" };
+const CATEGORY = { men: "ชาย", women: "หญิง", mixed: "รวม" };
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "");
 
 export default function Tournaments() {
@@ -46,7 +48,7 @@ export default function Tournaments() {
   async function save() {
     if (!form.name.trim()) return toast.error("ต้องใส่ชื่อทัวร์นาเมนต์");
     try {
-      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record } });
+      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record, category: form.category } });
       toast.ok(`${form.id ? "แก้ไข" : "เพิ่ม"}ทัวร์ ${t.name} แล้ว`);
       setOpen(false);
       load();
@@ -128,6 +130,7 @@ export default function Tournaments() {
                     <div className="flex flex-wrap items-center gap-2 font-medium">
                       {t.name || "(ไม่มีชื่อ)"}
                       {active && <Badge variant="success">ใช้งานอยู่</Badge>}
+                      {t.category ? <Badge variant="outline" className="border-primary/50 text-primary">{CATEGORY[t.category]}</Badge> : null}
                       {t.record ? <Badge variant="secondary"><BarChart3 className="mr-1 size-3" /> เก็บสถิติ</Badge> : null}
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
@@ -139,7 +142,7 @@ export default function Tournaments() {
                     <div className="flex gap-2">
                       <Button variant="outline" size="icon" onClick={() => pickLogo(t.id)} title={t.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้"}><Upload /></Button>
                       {t.logo && <Button variant="outline" size="icon" onClick={() => removeLogo(t)} title="ลบโลโก้"><ImageOff /></Button>}
-                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record }); setOpen(true); }}><Pencil /></Button>
+                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record, category: t.category || "" }); setOpen(true); }}><Pencil /></Button>
                       <Button variant="outline" size="icon" onClick={() => remove(t)}><Trash2 /></Button>
                     </div>
                   )}
@@ -167,6 +170,15 @@ export default function Tournaments() {
           <div className="space-y-1.5">
             <Label>ชื่องาน</Label>
             <Input value={form.name} maxLength={60} placeholder="เช่น MPL LS SEASON 14" onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>ประเภท (สาย)</Label>
+            <Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              <option value="">ไม่ระบุ</option>
+              <option value="men">ชาย (Men)</option>
+              <option value="women">หญิง (Women)</option>
+              <option value="mixed">รวม (Mixed)</option>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label>สีธีม</Label>
