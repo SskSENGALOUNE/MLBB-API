@@ -579,14 +579,18 @@ app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
         bans: banList
       }
     };
-    if (slim) return res.json(buildSlimVmix(lastVmixData.data, pickList, banList, view));
+    if (slim) {
+      const result = buildSlimVmix(lastVmixData.data, pickList, banList, view);
+      return res.json(view === "ingamev2" ? [result] : result);
+    }
     res.json(lastVmixData);
   } catch (error) {
     console.error("Error in /vmix-data:", error.message);
     liveStatus = { ...liveStatus, error: error.message, errorAt: Date.now() };
     if (lastVmixData) {
       if (slim) {
-        return res.json({ ...buildSlimVmix(lastVmixData.data, lastVmixData.draft?.picks, lastVmixData.draft?.bans, view), stale: true });
+        const staleResult = { ...buildSlimVmix(lastVmixData.data, lastVmixData.draft?.picks, lastVmixData.draft?.bans, view), stale: true };
+        return res.json(view === "ingamev2" ? [staleResult] : staleResult);
       }
       return res.json({ ...lastVmixData, stale: true });
     }
@@ -763,7 +767,7 @@ app.get("/win_mvp", async (req, res) => {
       });
     }
 
-    res.json({
+    res.json([{
       battle_id: battleId,
       game_time,
       team_name: team.name,
@@ -786,7 +790,7 @@ app.get("/win_mvp", async (req, res) => {
           mvp && (mvp.equip_list || [])[i] ? getItemImage((mvp.equip_list || [])[i]) : ""
         ])
       )
-    });
+    }]);
   } catch (error) {
     console.error("Error in /win_mvp:", error.message);
     res.status(error.status || 500).json({ error: error.message || "Error retrieving win MVP data" });
