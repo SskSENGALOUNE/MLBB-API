@@ -48,8 +48,8 @@
   /* Designed at 1920x1080; fit() scales it to any window, so it previews fine in a normal browser */
   .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
   /* Left side (side-1) is blue; right side (side-2) keeps the theme accent */
-  .side-1 { --side: #3b82f6; --side-soft: rgba(59, 130, 246, 0.35); }
-  .side-2 { --side: var(--accent); --side-soft: var(--accent-dim); }
+  .side-1 { --side: #e4141b; --side-soft: rgba(228, 20, 27, 0.35); }
+  .side-2 { --side: #f5b335; --side-soft: rgba(245, 179, 53, 0.35); }
 
   /* ---------- centre panel: event logo · team logos + turn arrow · phase + timer ---------- */
   .center {
@@ -277,8 +277,8 @@ const PHASE_LABEL = {
   init: "WAITING", ban: "BAN PHASE", pick: "PICK PHASE", adjust: "ADJUST",
   loading: "LOADING", play: "IN GAME", end: "GAME END"
 };
-const SIDE_NAME = { 1: "BLUE", 2: "RED" };
-const SIDE_COLOR = { 1: "#3b82f6", 2: "var(--accent)" };
+const SIDE_NAME = { 1: "RED", 2: "GOLD" };
+const SIDE_COLOR = { 1: "#e4141b", 2: "#f5b335" };
 const DEFAULT_PHOTO = "/images/players/_default.png";
 
 // The server builds image URLs as http://localhost:PORT/...; load them from whatever host served
@@ -334,21 +334,21 @@ fetch("/api/theme", { cache: "no-store" })
 
 // Built-in lane icons (drawn in the team colour). Put images/lanes/<lane>.png on the server to use your own
 const LANE_ICON = {
-  // sword
-  exp: `<path d="M50 6 L59 19 V60 H41 V19 Z"/><rect x="28" y="60" width="44" height="8" rx="3"/>
-        <rect x="45" y="68" width="10" height="17"/><circle cx="50" cy="90" r="6"/>`,
+  // sword (wider)
+  exp: `<path d="M50 6 L64 22 V56 H36 V22 Z"/><rect x="22" y="56" width="56" height="10" rx="3"/>
+        <rect x="42" y="66" width="16" height="16"/><circle cx="50" cy="88" r="8"/>`,
   // three claw marks
   jungle: `<path d="M22 14 Q36 48 24 88 L33 88 Q46 48 31 12 Z"/><path d="M44 10 Q58 48 46 92 L55 92 Q68 48 53 8 Z"/>
            <path d="M66 14 Q80 48 68 88 L77 88 Q90 48 75 12 Z"/>`,
   // star
-  mid: `<polygon points="50,6 61,38 95,38 67,58 78,92 50,72 22,92 33,58 5,38 39,38"/>`,
+  mid: `<polygon points="50,8 60,36 92,36 66,56 76,88 50,70 24,88 34,56 8,36 40,36"/>`,
   // shield
-  roam: `<path d="M50 6 L88 20 V48 C88 72 70 88 50 96 C30 88 12 72 12 48 V20 Z"/>`,
-  // crosshair (marksman)
-  gold: `<circle cx="50" cy="50" r="32" fill="none" stroke="currentColor" stroke-width="9"/>
-         <rect x="45" y="4" width="10" height="26" rx="2"/><rect x="45" y="70" width="10" height="26" rx="2"/>
-         <rect x="4" y="45" width="26" height="10" rx="2"/><rect x="70" y="45" width="26" height="10" rx="2"/>
-         <circle cx="50" cy="50" r="9"/>`
+  roam: `<path d="M50 8 L86 22 V48 C86 70 68 86 50 94 C32 86 14 70 14 48 V22 Z"/>`,
+  // crosshair (marksman, filled ring)
+  gold: `<path fill-rule="evenodd" d="M50 14 A36 36 0 1 1 49.99 14 Z M50 24 A26 26 0 1 0 50.01 24 Z"/>
+         <rect x="44" y="4" width="12" height="22" rx="2"/><rect x="44" y="74" width="12" height="22" rx="2"/>
+         <rect x="4" y="44" width="22" height="12" rx="2"/><rect x="74" y="44" width="22" height="12" rx="2"/>
+         <circle cx="50" cy="50" r="8"/>`
 };
 
 function setLaneIcon(slot, lane) {
