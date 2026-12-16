@@ -344,10 +344,19 @@ function RoundCard({ toast }) {
     return () => clearInterval(i);
   }, []);
 
-  async function save() {
+  async function selectRound(id) {
+    setRoundId(id);
     try {
-      await api("/api/round", { method: "POST", body: { round_id: roundId || null, match, game } });
-      toast.ok("บันทึกรอบ/เกมแล้ว — กราฟิกเปลี่ยนในรอบที่ vMix ดึงถัดไป");
+      await api("/api/round", { method: "POST", body: { round_id: id || null, match, game } });
+      toast.ok("เปลี่ยนรอบแล้ว");
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
+  async function saveMatchGame(m, g) {
+    try {
+      await api("/api/round", { method: "POST", body: { round_id: roundId || null, match: m, game: g } });
     } catch (err) {
       toast.error(err.message);
     }
@@ -357,16 +366,17 @@ function RoundCard({ toast }) {
     <Card>
       <CardHeader><CardTitle>รอบ &amp; เกมปัจจุบัน</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
-          <Select value={roundId} onChange={(e) => setRoundId(e.target.value)}>
-            <option value="">— ไม่ระบุรอบ —</option>
-            {rounds.map((r) => (
-              <option key={r.id} value={r.id}>{r.name + (BO_LABEL[r.bo] ? ` · ${BO_LABEL[r.bo]}` : "")}</option>
-            ))}
-          </Select>
-          <Input value={match} maxLength={10} inputMode="numeric" placeholder="Match เช่น 1" onChange={(e) => setMatch(e.target.value)} />
-          <Input value={game} maxLength={10} inputMode="numeric" placeholder="Game เช่น 2" onChange={(e) => setGame(e.target.value)} />
-          <Button onClick={save}><Save /> บันทึก</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={!roundId ? "default" : "outline"} size="sm" onClick={() => selectRound("")}>ไม่ระบุ</Button>
+          {rounds.map((r) => (
+            <Button key={r.id} variant={String(r.id) === roundId ? "default" : "outline"} size="sm" onClick={() => selectRound(String(r.id))}>
+              {r.name}{BO_LABEL[r.bo] ? ` · ${BO_LABEL[r.bo]}` : ""}
+            </Button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input value={match} maxLength={10} inputMode="numeric" placeholder="Match เช่น 1" onChange={(e) => setMatch(e.target.value)} onBlur={() => saveMatchGame(match, game)} />
+          <Input value={game} maxLength={10} inputMode="numeric" placeholder="Game เช่น 2" onChange={(e) => setGame(e.target.value)} onBlur={() => saveMatchGame(match, game)} />
         </div>
       </CardContent>
     </Card>
