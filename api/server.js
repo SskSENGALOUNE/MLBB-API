@@ -784,8 +784,8 @@ app.get("/win_mvp", async (req, res) => {
       mvp_gold: formatGold(mvp?.total_money),
       mvp_rating: mvp?.score ?? 0,
       mvp_tp: mvp?.offered_rate ?? 0,
-      mvp_damage: mvp?.total_hero_hurt || 0,
-      mvp_damage_percent: mvp?.hero_hurt_percent || 0,
+      mvp_damage: mvp?.total_damage || 0,
+      mvp_damage_percent: mvp?.damage_percent ?? 0,
       mvp_spell_image: mvp ? getSpellImage(mvp.skillid) : "",
       ...Object.fromEntries(
         Array.from({ length: 6 }, (_, i) => [
