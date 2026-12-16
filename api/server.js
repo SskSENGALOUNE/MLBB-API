@@ -333,7 +333,8 @@ function buildSlimVmix(data, picks, bans, view) {
       right_lord: c2.kill_lord ?? 0,
       right_tower: c2.kill_tower ?? 0
     };
-    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams };
+    const teamsWithMeta = teams.map(t => ({ ...t, state: d.state || "", game_time, roomname: d.roomname || "" }));
+    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams: teamsWithMeta };
   }
   // /ingamev2 — flat objective data for vMix (left = camp 1, right = camp 2)
   if (view === "ingamev2") {
