@@ -327,6 +327,19 @@ function buildSlimVmix(data, picks, bans, view) {
     };
     return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, teams };
   }
+  // /ingamev2 — objective data only (turtle, lord, tower per team)
+  if (view === "ingamev2") {
+    const objectives = (d.camp_list || []).map(camp => ({
+      campid: camp.campid,
+      name: camp.team_name || "",
+      short: camp.team_simple_name || "",
+      logo: camp.team_logo || "",
+      turtle: camp.kill_tortoise ?? 0,
+      lord: camp.kill_lord ?? 0,
+      tower: camp.kill_tower ?? 0
+    }));
+    return { state: d.state || "", game_time, roomname: d.roomname || "", objectives };
+  }
   // /draft — pick/ban only (drop per-player stats). Also carries what /draft-overlay needs:
   // the countdown, whose turn it is, each team's 5 pick slots and its bans in order
   if (view === "draft") {
@@ -392,10 +405,12 @@ function seatLaneFor(roleid) {
 // Same handler serves three routes:
 //   /vmix-data         full raw data (add ?slim=1 for the trimmed shape)
 //   /ingame            trimmed scoreboard + players only
+//   /ingamev2          objective data only (turtle, lord, tower)
 //   /draft             trimmed pick/ban only
-app.get(["/vmix-data", "/ingame", "/draft"], async (req, res) => {
+app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
   // Which trimmed view to send: the route decides, or ?view= / ?slim= on /vmix-data
   const view = req.path === "/ingame" ? "ingame"
+    : req.path === "/ingamev2" ? "ingamev2"
     : req.path === "/draft" ? "draft"
     : req.query.view;
   const slim = view !== undefined || req.query.slim !== undefined;
