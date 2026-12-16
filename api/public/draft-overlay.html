@@ -89,6 +89,13 @@
     transition: color .3s;
   }
   .tm.active .short { color: var(--side); }
+  .tm .dots { display: flex; gap: 6px; justify-content: center; margin-top: 6px; min-height: 14px; }
+  .tm .dots .dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--side); background: transparent;
+    transition: background .3s;
+  }
+  .tm .dots .dot.won { background: var(--side); }
 
   /* Arrow points at the side whose turn it is (ban or pick); it flips with a little bounce */
   .arrow { display: grid; place-items: center; opacity: 0; transition: opacity .3s; color: var(--turn, var(--accent)); }
@@ -249,11 +256,11 @@
   <div class="center" id="center">
     <div class="event"><img id="event-logo" alt=""><div class="event-text">DRAFT</div></div>
     <div class="match">
-      <div class="tm side-1" id="tm-1"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div></div>
+      <div class="tm side-1" id="tm-1"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div><div class="dots" id="dots-1"></div></div>
       <div class="arrow" id="arrow">
         <div class="flip"><svg viewBox="0 0 100 80"><path d="M0 40 L42 0 V22 H100 V58 H42 V80 Z" fill="currentColor"/></svg></div>
       </div>
-      <div class="tm side-2" id="tm-2"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div></div>
+      <div class="tm side-2" id="tm-2"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div><div class="dots" id="dots-2"></div></div>
     </div>
     <div class="strip" id="strip">
       <div class="action" id="phase"></div>
@@ -360,6 +367,17 @@ function setLaneIcon(slot, lane) {
 }
 
 // Team logo file is named after the short name from /admin (e.g. images/teams/LEON.png)
+function setDots(side, score, bo) {
+  const container = document.getElementById(`dots-${side}`);
+  const need = bo > 0 ? Math.ceil(bo / 2) : 0;
+  if (container.children.length !== need) {
+    container.innerHTML = Array.from({ length: need }, () => '<div class="dot"></div>').join("");
+  }
+  for (let i = 0; i < need; i++) {
+    container.children[i].classList.toggle("won", i < score);
+  }
+}
+
 function setTeam(side, team, active) {
   const tm = document.getElementById(`tm-${side}`);
   const label = team.short || team.name || SIDE_NAME[side];
@@ -423,10 +441,12 @@ function render(data) {
   clock = { left: Number(data.state_left_time) || 0, syncedAt: Date.now(), paused: !!data.paused, state };
   renderClock();
 
+  const bo = data.bo || 0;
   const labels = {};
   for (const side of [1, 2]) {
     const team = (data.teams || []).find(t => t.campid === side) || {};
     labels[side] = setTeam(side, team, !!turn && turn.campid === side);
+    setDots(side, team.score || 0, bo);
 
     const players = (team.players || []).slice(0, 5);
     players.forEach((p, i) => {

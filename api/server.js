@@ -271,9 +271,9 @@ function buildSlimVmix(data, picks, bans, view) {
     campid: camp.campid,
     name: camp.team_name || "",
     short: camp.team_simple_name || "",
-    score: camp.series_score || 0,
+    series_score: camp.series_score || 0,
     logo: camp.team_logo || "",
-    score: camp.score ?? 0,
+    kills: camp.score ?? 0,
     money: camp.total_money ?? "0",
     tower: camp.kill_tower ?? 0,
     tortoise: camp.kill_tortoise ?? 0,
@@ -377,13 +377,14 @@ function buildSlimVmix(data, picks, bans, view) {
       turn,
       // Active tournament name for the centre header; the overlay's ?title= still overrides it
       event: activeTournament().name || "",
+      bo: matchInfo().bo || 0,
       teams: teams.map(t => {
         const camp = camps.find(c => c.campid === t.campid) || {};
         return {
           campid: t.campid,
           name: t.name,
           short: t.short,
-          score: t.score || 0,
+          score: t.series_score || 0,
           logo: t.logo,
           players: t.players.map(p => ({
             lane: p.lane, name: p.name, hero_id: p.hero_id, image: p.image,
