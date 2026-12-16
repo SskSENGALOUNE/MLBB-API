@@ -378,6 +378,7 @@ function buildSlimVmix(data, picks, bans, view) {
       // Active tournament name for the centre header; the overlay's ?title= still overrides it
       event: activeTournament().name || "",
       bo: matchInfo().bo || 0,
+      game: matchInfo().game || "",
       teams: teams.map(t => {
         const camp = camps.find(c => c.campid === t.campid) || {};
         return {
@@ -1194,6 +1195,7 @@ app.get("/api/status", (req, res) => {
   res.json({
     judgeId: settings.judgeId, recentJudges, teams: settings.teams, scores: settings.scores || { 1: 0, 2: 0 }, lanes: LANES, players, live: liveStatus,
     activeTournament: withLogo(activeTournament()),
+    match_info: matchInfo(),
     auth: authEnabled(), // the admin page hides its log-out button when there is no login
     me: { username: req.user.username, role: req.user.role }
   });
@@ -1279,6 +1281,8 @@ function themePayload() {
 app.get("/api/theme", (req, res) => res.json({ ...themePayload(), eventName: activeTournament().name || "" }));
 // Shared script the overlays load to apply the accent at runtime
 app.get("/theme.js", (req, res) => res.sendFile(path.join(__dirname, "public", "theme.js")));
+app.get("/icon-turtle.png", (req, res) => res.sendFile(path.join(__dirname, "public", "icon-turtle.png")));
+app.get("/icon-lord.png", (req, res) => res.sendFile(path.join(__dirname, "public", "icon-lord.png")));
 // Public: the active tournament's logo at a stable URL (the draft overlay loads this)
 app.get("/event-logo.png", (req, res) => {
   const id = activeTournament().id;

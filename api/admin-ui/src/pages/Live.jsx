@@ -108,14 +108,19 @@ export default function Live() {
     }
   }
   function setScore(short, n) {
-    const next = { ...scores, [short]: Math.max(0, n) };
+    const bo = status?.match_info?.bo || 0;
+    const max = bo > 0 ? Math.ceil(bo / 2) : 99;
+    const next = { ...scores, [short]: Math.max(0, Math.min(max, n)) };
     setScores(next);
     saveScores(next);
   }
-  function resetScores() {
-    if (!confirm("รีเซ็ตคะแนนทุกทีมเป็น 0?")) return;
+  function resetScoresQuiet() {
     setScores({});
     saveScores({});
+  }
+  function resetScores() {
+    if (!confirm("รีเซ็ตคะแนนทุกทีมเป็น 0?")) return;
+    resetScoresQuiet();
     toast.ok("รีเซ็ตคะแนนแล้ว");
   }
 
@@ -162,17 +167,15 @@ export default function Live() {
         </CardContent>
       </Card>
 
-      {/* round & current game */}
-      {canEdit && <RoundCard toast={toast} />}
-
       {/* stats recording (only when the active tournament has it on) */}
       {canEdit && status?.activeTournament?.record ? <CaptureCard toast={toast} /> : null}
 
-      {/* matchup */}
+      {/* round + matchup combined */}
       {canEdit && (
         <Card>
-          <CardHeader><CardTitle>คู่แข่งของแมตช์</CardTitle></CardHeader>
+          <CardHeader><CardTitle>รอบ &amp; คู่แข่ง</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            <RoundSection toast={toast} scores={scores} resetScores={resetScoresQuiet} />
             <div className="grid gap-4 sm:grid-cols-2">
               {[1, 2].map((side) => {
                 const other = sel[side === 1 ? 2 : 1];
@@ -316,22 +319,34 @@ function CaptureCard({ toast }) {
   );
 }
 
-// ---- Round & current game ----
-function RoundCard({ toast }) {
+// ---- Round & current game (rendered inside the matchup card) ----
+function RoundSection({ toast, scores, resetScores }) {
   const [rounds, setRounds] = useState([]);
   const [roundId, setRoundId] = useState("");
   const [match, setMatch] = useState("");
   const [game, setGame] = useState("");
   const init = useRef(false);
+  const prevBo = useRef(null);
+
+  const autoGame = String(Object.values(scores || {}).reduce((s, v) => s + (Number(v) || 0), 0) + 1);
+
+  function boForId(id) {
+    if (!id) return 0;
+    const r = rounds.find((r) => String(r.id) === id);
+    return r ? r.bo : 0;
+  }
 
   async function load() {
     try {
-      const { rounds, current } = await api("/api/rounds");
-      setRounds(rounds);
+      const { rounds: rr, current } = await api("/api/rounds");
+      setRounds(rr);
       if (!init.current) {
-        setRoundId(current?.id ? String(current.id) : "");
+        const cid = current?.id ? String(current.id) : "";
+        setRoundId(cid);
         setMatch(current?.match || "");
         setGame(current?.game || "");
+        const r = rr.find((r) => String(r.id) === cid);
+        prevBo.current = r ? r.bo : 0;
         init.current = true;
       }
     } catch {
@@ -344,42 +359,54 @@ function RoundCard({ toast }) {
     return () => clearInterval(i);
   }, []);
 
+  useEffect(() => {
+    if (!init.current) return;
+    if (game !== autoGame) {
+      setGame(autoGame);
+      saveRound(roundId, match, autoGame);
+    }
+  }, [autoGame]);
+
   async function selectRound(id) {
+    const newBo = boForId(id);
+    if (prevBo.current !== null && newBo !== prevBo.current) {
+      resetScores();
+      toast.ok("เปลี่ยนรอบแล้ว — รีเซ็ตคะแนน");
+    } else {
+      toast.ok("เปลี่ยนรอบแล้ว");
+    }
+    prevBo.current = newBo;
     setRoundId(id);
     try {
-      await api("/api/round", { method: "POST", body: { round_id: id || null, match, game } });
-      toast.ok("เปลี่ยนรอบแล้ว");
+      await api("/api/round", { method: "POST", body: { round_id: id || null, match, game: "1" } });
     } catch (err) {
       toast.error(err.message);
     }
   }
 
-  async function saveMatchGame(m, g) {
+  async function saveRound(rid, m, g) {
     try {
-      await api("/api/round", { method: "POST", body: { round_id: roundId || null, match: m, game: g } });
+      await api("/api/round", { method: "POST", body: { round_id: rid || null, match: m, game: g } });
     } catch (err) {
       toast.error(err.message);
     }
   }
 
   return (
-    <Card>
-      <CardHeader><CardTitle>รอบ &amp; เกมปัจจุบัน</CardTitle></CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Button variant={!roundId ? "default" : "outline"} size="sm" onClick={() => selectRound("")}>ไม่ระบุ</Button>
-          {rounds.map((r) => (
-            <Button key={r.id} variant={String(r.id) === roundId ? "default" : "outline"} size="sm" onClick={() => selectRound(String(r.id))}>
-              {r.name}{BO_LABEL[r.bo] ? ` · ${BO_LABEL[r.bo]}` : ""}
-            </Button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input value={match} maxLength={10} inputMode="numeric" placeholder="Match เช่น 1" onChange={(e) => setMatch(e.target.value)} onBlur={() => saveMatchGame(match, game)} />
-          <Input value={game} maxLength={10} inputMode="numeric" placeholder="Game เช่น 2" onChange={(e) => setGame(e.target.value)} onBlur={() => saveMatchGame(match, game)} />
-        </div>
-      </CardContent>
-    </Card>
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <Button variant={!roundId ? "default" : "outline"} size="sm" onClick={() => selectRound("")}>ไม่ระบุ</Button>
+        {rounds.map((r) => (
+          <Button key={r.id} variant={String(r.id) === roundId ? "default" : "outline"} size="sm" onClick={() => selectRound(String(r.id))}>
+            {r.name}{BO_LABEL[r.bo] ? ` · ${BO_LABEL[r.bo]}` : ""}
+          </Button>
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input value={match} maxLength={10} inputMode="numeric" placeholder="Match เช่น 1" onChange={(e) => setMatch(e.target.value)} onBlur={() => saveRound(roundId, match, game)} />
+        <Input value={autoGame} disabled className="opacity-70" placeholder="Game (อัตโนมัติ)" />
+      </div>
+    </div>
   );
 }
 

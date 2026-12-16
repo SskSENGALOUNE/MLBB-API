@@ -53,7 +53,7 @@
 
   /* ---------- centre panel: event logo · team logos + turn arrow · phase + timer ---------- */
   .center {
-    position: absolute; bottom: 0; left: 50%; width: 368px; height: 390px; transform: translateX(-50%);
+    position: absolute; bottom: 0; left: 50%; width: 368px; height: 414px; transform: translateX(-50%);
     display: flex; flex-direction: column; overflow: hidden;
     background: var(--panel); border: 2px solid var(--accent);
   }
@@ -109,6 +109,11 @@
   }
   @keyframes nudge { 50% { transform: translateX(-9px); } }
 
+  .game-label {
+    text-align: center; font-size: 16px; letter-spacing: 4px; font-weight: 700;
+    color: var(--accent); padding: 2px 0 0; min-height: 0;
+  }
+  .game-label:empty { display: none; }
   .strip {
     height: 66px; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center;
     border-top: 1px solid var(--accent-dim);
@@ -132,7 +137,7 @@
   .bans.side-1 { left: 0; }
   .bans.side-2 { right: 0; flex-direction: row-reverse; }
   .ban {
-    position: relative; width: 147px; height: 60px; overflow: hidden;
+    position: relative; width: 147px; height: 84px; overflow: hidden;
     background: var(--slot); border: 2px solid var(--line);
   }
   /* Banned hero pops in at full colour, then fades to grey and gets an accent ✕ */
@@ -262,6 +267,7 @@
       </div>
       <div class="tm side-2" id="tm-2"><div class="logo"><img alt=""><div class="badge"></div></div><div class="short"></div><div class="dots" id="dots-2"></div></div>
     </div>
+    <div class="game-label" id="game-label"></div>
     <div class="strip" id="strip">
       <div class="action" id="phase"></div>
       <div class="time" id="time"></div>
@@ -442,6 +448,8 @@ function render(data) {
   renderClock();
 
   const bo = data.bo || 0;
+  const gameNum = data.game || "";
+  document.getElementById("game-label").textContent = gameNum ? `GAME ${gameNum}` : "";
   const labels = {};
   for (const side of [1, 2]) {
     const team = (data.teams || []).find(t => t.campid === side) || {};

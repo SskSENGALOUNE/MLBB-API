@@ -25,3 +25,4 @@
 | --------------- | ------------------------------------------------------------ |
 | Demo Draft      | https://lesf-live.duckdns.org/draft-overlay?demo=1&bg=1      |
 | Demo kill เต่า  | https://lesf-live.duckdns.org/event-overlay?test=turtle&bg=1 |
+| Demo kill หลอด  | https://lesf-live.duckdns.org/event-overlay?test=lord&bg=1   |
