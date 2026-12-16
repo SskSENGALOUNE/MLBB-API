@@ -1368,6 +1368,16 @@ app.post("/api/round", liveOnly, (req, res) => {
     match: String(req.body?.match ?? "").trim().slice(0, 10),
     game: String(req.body?.game ?? "").trim().slice(0, 10)
   };
+  // Re-cap existing scores when round changes
+  const bo = matchInfo().bo || 0;
+  if (bo > 0) {
+    const max = Math.ceil(bo / 2);
+    const scores = settings.scores || {};
+    for (const key of Object.keys(scores)) {
+      scores[key] = Math.min(scores[key], max);
+    }
+    settings.scores = scores;
+  }
   saveSettings();
   res.json({ round: settings.round, match_info: matchInfo() });
 });
