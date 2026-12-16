@@ -780,7 +780,12 @@ app.get("/win_mvp", async (req, res) => {
       mvp_gold: formatGold(mvp?.total_money),
       mvp_rating: mvp?.score ?? 0,
       mvp_spell_image: mvp ? getSpellImage(mvp.skillid) : "",
-      mvp_items: mvp ? (mvp.equip_list || []).map(getItemImage) : []
+      ...Object.fromEntries(
+        Array.from({ length: 6 }, (_, i) => [
+          `mvp_item_${i + 1}`,
+          mvp && (mvp.equip_list || [])[i] ? getItemImage((mvp.equip_list || [])[i]) : ""
+        ])
+      )
     });
   } catch (error) {
     console.error("Error in /win_mvp:", error.message);
