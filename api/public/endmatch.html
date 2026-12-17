@@ -49,13 +49,13 @@
   .tname.win .result { color: var(--gold); }
   .tname.lose .result { color: var(--muted); }
 
-  .kills { top: 40px; width: 150px; text-align: center; font-size: 92px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 3px 10px rgba(0,0,0,.3); }
-  .kills.l { left: 600px; } .kills.r { right: 600px; }
-  .pips { top: 150px; width: 150px; display: flex; justify-content: center; gap: 12px; }
-  .pips.l { left: 600px; } .pips.r { right: 600px; }
-  .pips span { width: 50px; height: 18px; border: 2px solid #fff; }
-  .pips.l span.on { background: var(--red); border-color: var(--red); }
-  .pips.r span.on { background: var(--gold); border-color: var(--gold); }
+  .killwrap { top: 40px; width: 150px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .killwrap.l { left: 600px; } .killwrap.r { right: 600px; }
+  .kills { text-align: center; font-size: 92px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 3px 10px rgba(0,0,0,.3); }
+  .pips { display: flex; justify-content: center; gap: 10px; }
+  .pips span { width: 40px; height: 22px; border: 2px solid rgba(255,255,255,0.5); border-radius: 4px; }
+  .pips.l span.on { background: var(--red); border-color: var(--red); box-shadow: 0 0 8px rgba(228,20,27,.6); }
+  .pips.r span.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px rgba(242,177,85,.6); }
 
   .title { display: none; }
 
@@ -131,7 +131,7 @@
   @keyframes inFade { from { opacity: 0; transform: translateY(12px); } }
   .entering .side-l > * { animation: inLeft .6s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d); }
   .entering .side-r > * { animation: inRight .6s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d); }
-  .entering .tname, .entering .kills, .entering .logo, .entering .title { animation: inFade .7s ease both; }
+  .entering .tname, .entering .killwrap, .entering .logo, .entering .title { animation: inFade .7s ease both; }
   @keyframes inOpacity { from { opacity: 0; } }
   .entering .center { animation: inOpacity .7s ease .1s both; }
 
@@ -145,10 +145,8 @@
   <div class="abs logo r" id="logo-2"><img alt=""><div class="badge"></div></div>
   <div class="abs tname l" id="tname-1"><div class="name"></div><div class="result"></div></div>
   <div class="abs tname r" id="tname-2"><div class="name"></div><div class="result"></div></div>
-  <div class="abs kills l" id="kills-1">0</div>
-  <div class="abs kills r" id="kills-2">0</div>
-  <div class="abs pips l" id="pips-1"></div>
-  <div class="abs pips r" id="pips-2"></div>
+  <div class="abs killwrap l"><div class="kills" id="kills-1">0</div><div class="pips l" id="pips-1"></div></div>
+  <div class="abs killwrap r"><div class="kills" id="kills-2">0</div><div class="pips r" id="pips-2"></div></div>
   <div class="abs title"><div class="bo" id="bo"></div><div class="main" id="title"></div><div class="sub" id="sub"></div></div>
   <div class="abs rule"></div>
   <img class="abs ornament" src="/images/logo/mvp-ornament.png" alt="">
@@ -191,7 +189,8 @@ function setHeader(info) {
   const bo = urlBo || Number(info?.bo) || 0;
   const matchNo = urlMatch || info?.match || "";
   const gameNo = urlGame || info?.game || "";
-  const w1 = Number(params.get("w1")) || 0, w2 = Number(params.get("w2")) || 0;
+  const w1 = params.has("w1") ? Number(params.get("w1")) : Number(info?.series_wins?.[1] ?? 0);
+  const w2 = params.has("w2") ? Number(params.get("w2")) : Number(info?.series_wins?.[2] ?? 0);
   const key = `${title}|${bo}|${matchNo}|${gameNo}|${w1}|${w2}`;
   if (key === headerKey) return;
   headerKey = key;
@@ -408,7 +407,8 @@ function demoData() {
   return {
     battle_id: "demo-001", duration: "18:42", stale: false,
     match_info: { title: "GRAND FINAL", bo: 5, match: "1", game: "3", round: "GRAND FINAL",
-      series_score: { ALP: 1, BRV: 1 } },
+      series_score: { ALP: 2, BRV: 1 },
+      series_wins: { 1: 2, 2: 1 } },
     teams: [
       { campid: 1, name: "TEAM ALPHA", short: "ALP", is_win: true, kills: 24,
         logo: null, gold: 53600, gold_text: "53.6k", total_damage: 185400, total_damage_text: "185.4k", tower: 9, lord: 2, turtle: 3,

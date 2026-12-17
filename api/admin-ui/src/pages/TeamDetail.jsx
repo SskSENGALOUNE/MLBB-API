@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Upload, ImageOff, Pencil, Trash2, Plus, X, UserPlus, Users, Shield } from "lucide-react";
+import { ArrowLeft, Upload, ImageOff, Pencil, Trash2, Plus, X, UserPlus, Users, Shield, Download, FileUp } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
@@ -35,6 +35,7 @@ export default function TeamDetail() {
   const logoInput = useRef(null);
   const photoInput = useRef(null);
   const uploadFor = useRef(null);
+  const importInput = useRef(null);
 
   async function load() {
     try {
@@ -118,6 +119,41 @@ export default function TeamDetail() {
     try {
       await api(`/api/registry/teams/${teamId}/logo`, { method: "DELETE" });
       load();
+    } catch (err) { toast.error(err.message); }
+  }
+
+  function downloadTemplate() {
+    const a = document.createElement("a");
+    a.href = `/api/registry/teams/${teamId}/template.csv`;
+    a.download = `${team?.short || teamId}-players.csv`;
+    a.click();
+  }
+
+  async function onImportFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = "";
+    try {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const start = lines[0]?.toLowerCase().replace(/\s/g, "").includes("game_id") ? 1 : 0;
+      function parseCSVLine(line) {
+        const cols = []; let cur = "", inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const c = line[i];
+          if (inQ) { if (c === '"' && line[i+1] === '"') { cur += '"'; i++; } else if (c === '"') inQ = false; else cur += c; }
+          else { if (c === '"') inQ = true; else if (c === ',') { cols.push(cur); cur = ""; } else cur += c; }
+        }
+        cols.push(cur); return cols;
+      }
+      const players = lines.slice(start).map(line => {
+        const cols = parseCSVLine(line);
+        return { game_id: (cols[0] || "").trim(), name: (cols[1] || "").trim() };
+      }).filter(p => p.game_id);
+      if (!players.length) return toast.error("ไม่พบข้อมูลในไฟล์");
+      const result = await api(`/api/registry/teams/${teamId}/import`, { method: "POST", body: { players } });
+      if (result.errors?.length) toast.error(result.errors.join(" | "));
+      if (result.imported > 0) { toast.ok(`Import สำเร็จ ${result.imported} คน`); load(); }
     } catch (err) { toast.error(err.message); }
   }
 
@@ -211,6 +247,7 @@ export default function TeamDetail() {
           </div>
         </div>
         <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onLogo} />
+        <input ref={importInput} type="file" accept=".csv,.xlsx,.xls,text/csv" hidden onChange={onImportFile} />
       </Card>
 
       {/* ===== LINEUP - ตัวจริง ===== */}
@@ -234,11 +271,11 @@ export default function TeamDetail() {
                     </div>
                     {player ? (
                       <>
-                        <div className="size-16 overflow-hidden rounded-xl border-2 border-border bg-background">
-                          <img src={player.photo ? localUrl(player.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover" />
+                        <div className="w-16 h-32 overflow-hidden rounded-xl border-2 border-border bg-background">
+                          <img src={player.photo ? localUrl(player.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover object-top" />
                         </div>
                         <span className="max-w-full truncate text-sm font-medium leading-tight">{player.name || "(ไม่มีชื่อ)"}</span>
-                        {player.game_id && <span className="text-[10px] text-muted-foreground font-mono">{player.game_id}</span>}
+                        {player.game_id && <span className="text-xs font-mono font-semibold text-foreground/80 tracking-tight">{player.game_id}</span>}
                       </>
                     ) : (
                       <>
@@ -291,9 +328,17 @@ export default function TeamDetail() {
               <CardTitle>นักแข่งทั้งหมด</CardTitle>
               <Badge variant="outline" className="ml-1">{players.length}</Badge>
             </div>
-            <Button size="sm" onClick={() => { setPf(EMPTY_PLAYER); setAddOpen(!addOpen); }}>
-              {addOpen ? <><X className="size-4" /> ปิด</> : <><UserPlus className="size-4" /> เพิ่มนักแข่ง</>}
-            </Button>
+            <div className="flex gap-1.5">
+              <Button size="sm" variant="outline" onClick={downloadTemplate} title="ดาวน์โหลด template CSV">
+                <Download className="size-4" /><span className="hidden sm:inline ml-1.5">Template</span>
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => importInput.current.click()} title="Import จาก CSV">
+                <FileUp className="size-4" /><span className="hidden sm:inline ml-1.5">Import</span>
+              </Button>
+              <Button size="sm" onClick={() => { setPf(EMPTY_PLAYER); setAddOpen(!addOpen); }}>
+                {addOpen ? <><X className="size-4" /> ปิด</> : <><UserPlus className="size-4" /> เพิ่มนักแข่ง</>}
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -340,8 +385,8 @@ export default function TeamDetail() {
             <div className="grid gap-2 sm:grid-cols-2">
               {players.map((p) => (
                 <div key={p.game_id} className="group flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-secondary/40">
-                  <button type="button" onClick={() => pickPhoto(p.game_id)} className="relative size-14 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "เปลี่ยนรูป" : "อัปโหลดรูป"}>
-                    <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover" />
+                  <button type="button" onClick={() => pickPhoto(p.game_id)} className="relative w-12 h-24 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "เปลี่ยนรูป" : "อัปโหลดรูป"}>
+                    <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover object-top" />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                       <Upload className="size-4 text-white" />
                     </div>

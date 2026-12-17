@@ -715,7 +715,14 @@ app.get("/postdata", async (req, res) => {
       mvps: mvpResults,
       teams,
       // Series info from the active tournament; the overlays' URL params still override it
-      match_info: matchInfo()
+      match_info: {
+        ...matchInfo(),
+        // Win counts per campid side for the pips; auto-updated after each game
+        series_wins: {
+          1: teams.find(t => t.campid === 1)?.score || 0,
+          2: teams.find(t => t.campid === 2)?.score || 0
+        }
+      }
     };
     // A specific battle asked for by ?battleid= is a one-off; keep the cache for the live game
     if (!requested) lastPostData = result;
@@ -1104,6 +1111,45 @@ app.post("/api/registry/teams/:id/lineup", (req, res) => {
     if (!p) return res.status(404).json({ error: "ไม่พบนักแข่ง" });
   }
   res.json({ players: store.players.setLineup(teamId, lane, gameId) });
+});
+
+// Download a CSV template for a team's players (pre-filled if players already registered)
+app.get("/api/registry/teams/:id/template.csv", (req, res) => {
+  const id = Number(req.params.id);
+  const team = store.teams.get(id);
+  if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
+  const existing = store.players.byTeam(id);
+  let csv = "game_id,name\n";
+  if (existing.length > 0) {
+    for (const p of existing) {
+      const name = (p.name || "").replace(/"/g, '""');
+      csv += `${p.game_id},"${name}"\n`;
+    }
+  } else {
+    for (let i = 0; i < 7; i++) csv += ",\n";
+  }
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${team.short}-players.csv"`);
+  res.send("﻿" + csv); // UTF-8 BOM so Excel opens Thai names correctly
+});
+
+// Bulk import players from CSV (client parses, sends JSON)
+app.post("/api/registry/teams/:id/import", (req, res) => {
+  const id = Number(req.params.id);
+  const team = store.teams.get(id);
+  if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
+  const rows = req.body?.players;
+  if (!Array.isArray(rows) || !rows.length) return res.status(400).json({ error: "ไม่มีข้อมูล" });
+  const imported = [], errors = [];
+  for (const row of rows) {
+    const game_id = String(row.game_id ?? "").trim();
+    const name = cleanText(String(row.name ?? ""));
+    if (!game_id) continue;
+    if (!isRoleId(game_id) || game_id.length > 20) { errors.push(`Game ID "${game_id}" ไม่ถูกต้อง`); continue; }
+    store.players.upsert(game_id, { name, team_id: id });
+    imported.push({ game_id, name });
+  }
+  res.json({ imported: imported.length, players: imported, errors });
 });
 
 // ---------- logins ----------
