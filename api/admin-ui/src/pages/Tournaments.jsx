@@ -174,6 +174,15 @@ export default function Tournaments() {
             <Input value={form.name} maxLength={60} placeholder="เช่น MPL LS SEASON 14" onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div className="space-y-1.5">
+            <Label>ประเภท (สาย)</Label>
+            <Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              <option value="">ไม่ระบุ</option>
+              <option value="men">ชาย (Men)</option>
+              <option value="women">หญิง (Women)</option>
+              <option value="mixed">รวม (Mixed)</option>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
             <Label>สีธีม</Label>
             <div className="flex items-center gap-3">
               <input type="color" value={form.accent} onChange={(e) => setForm({ ...form, accent: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1" />
