@@ -117,6 +117,11 @@ if (!tournamentColNames.includes("category")) {
   db.exec("ALTER TABLE tournaments ADD COLUMN category TEXT NOT NULL DEFAULT ''");
 }
 
+const teamColNames = db.prepare("PRAGMA table_info(teams)").all().map(c => c.name);
+if (!teamColNames.includes("category")) {
+  db.exec("ALTER TABLE teams ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+}
+
 // ---------- meta ----------
 function getMeta(key) {
   return db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value ?? null;
@@ -177,17 +182,18 @@ const users = {
 // ---------- teams ----------
 const teams = {
   list: () => db.prepare(`
-    SELECT t.id, t.name, t.short, COUNT(p.game_id) AS players
+    SELECT t.id, t.name, t.short, t.category, COUNT(p.game_id) AS players
     FROM teams t LEFT JOIN players p ON p.team_id = t.id
     GROUP BY t.id ORDER BY t.name COLLATE NOCASE`).all(),
-  get: id => db.prepare("SELECT id, name, short FROM teams WHERE id = ?").get(id),
-  byShort: short => db.prepare("SELECT id, name, short FROM teams WHERE short = ?").get(String(short)),
-  save({ id, name, short }) {
+  get: id => db.prepare("SELECT id, name, short, category FROM teams WHERE id = ?").get(id),
+  byShort: short => db.prepare("SELECT id, name, short, category FROM teams WHERE short = ?").get(String(short)),
+  save({ id, name, short, category }) {
+    const cat = ["men", "women", "mixed"].includes(category) ? category : "";
     if (id) {
-      db.prepare("UPDATE teams SET name = ?, short = ?, updated_at = datetime('now') WHERE id = ?").run(name, short, id);
+      db.prepare("UPDATE teams SET name = ?, short = ?, category = ?, updated_at = datetime('now') WHERE id = ?").run(name, short, cat, id);
       return teams.get(id);
     }
-    const info = db.prepare("INSERT INTO teams (name, short) VALUES (?, ?)").run(name, short);
+    const info = db.prepare("INSERT INTO teams (name, short, category) VALUES (?, ?, ?)").run(name, short, cat);
     return teams.get(info.lastInsertRowid);
   },
   remove: id => db.prepare("DELETE FROM teams WHERE id = ?").run(id).changes,

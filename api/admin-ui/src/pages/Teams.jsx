@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
+import { Select } from "@/components/ui/select";
 
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
 
@@ -31,6 +32,7 @@ export default function Teams() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [short, setShort] = useState("");
+  const [category, setCategory] = useState("");
   const [logoPreview, setLogoPreview] = useState(null);
   const [logoData, setLogoData] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -53,7 +55,7 @@ export default function Teams() {
     return () => clearInterval(t);
   }, []);
 
-  function openModal() { setName(""); setShort(""); setLogoPreview(null); setLogoData(null); setOpen(true); }
+  function openModal() { setName(""); setShort(""); setCategory(""); setLogoPreview(null); setLogoData(null); setOpen(true); }
 
   async function pickLogo(e) {
     const file = e.target.files?.[0];
@@ -67,7 +69,7 @@ export default function Teams() {
     e.preventDefault();
     setSaving(true);
     try {
-      const t = await api("/api/registry/teams", { method: "POST", body: { name, short } });
+      const t = await api("/api/registry/teams", { method: "POST", body: { name, short, category } });
       if (logoData) {
         await api(`/api/registry/teams/${t.id}/logo`, { method: "POST", body: { image: logoData } });
       }
@@ -123,6 +125,15 @@ export default function Teams() {
             <Label>ชื่อย่อ</Label>
             <Input value={short} maxLength={12} placeholder="เช่น LEON" required onChange={(e) => setShort(e.target.value.toUpperCase())} />
           </div>
+          <div className="space-y-1.5">
+            <Label>ประเภท</Label>
+            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">ไม่ระบุ</option>
+              <option value="men">ชาย (Men)</option>
+              <option value="women">หญิง (Women)</option>
+              <option value="mixed">รวม (Mixed)</option>
+            </Select>
+          </div>
         </form>
       </Dialog>
 
@@ -147,7 +158,12 @@ export default function Teams() {
                     {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium">{t.name} <span className="text-muted-foreground">({t.short})</span></div>
+                    <div className="flex flex-wrap items-center gap-2 font-medium">
+                      {t.name} <span className="text-muted-foreground">({t.short})</span>
+                      {t.category === "men" && <Badge variant="outline" className="border-blue-500/50 text-blue-400">ชาย</Badge>}
+                      {t.category === "women" && <Badge variant="outline" className="border-pink-500/50 text-pink-400">หญิง</Badge>}
+                      {t.category === "mixed" && <Badge variant="outline" className="border-primary/50 text-primary">รวม</Badge>}
+                    </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       <span>นักแข่ง {teamPlayers.length} คน</span>
                       <Badge variant={starters === 5 ? "success" : "secondary"}>ตัวจริง {starters}/5</Badge>

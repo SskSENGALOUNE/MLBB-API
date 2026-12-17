@@ -1045,11 +1045,12 @@ app.post("/api/registry/teams", (req, res) => {
   const id = req.body?.id ? Number(req.body.id) : null;
   const name = cleanText(req.body?.name);
   const short = cleanText(req.body?.short, 12).toUpperCase();
+  const category = req.body?.category || "";
   if (!name || !short) return res.status(400).json({ error: "ต้องใส่ทั้งชื่อทีมและชื่อย่อ" });
   if (id && !store.teams.get(id)) return res.status(404).json({ error: "ไม่พบทีม" });
   const clash = store.teams.byShort(short);
   if (clash && clash.id !== id) return res.status(409).json({ error: `ชื่อย่อ ${short} ใช้กับทีม ${clash.name} แล้ว` });
-  res.json(store.teams.save({ id, name, short }));
+  res.json(store.teams.save({ id, name, short, category }));
 });
 
 // Players of a deleted team stay registered, just without a team
