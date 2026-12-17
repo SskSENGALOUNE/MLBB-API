@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Radio, Users, Trophy, Settings as SettingsIcon, Menu, LogOut, Gamepad2 } from "lucide-react";
+import { Radio, Users, Trophy, Settings as SettingsIcon, Menu, LogOut, Gamepad2, BarChart2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -10,6 +10,7 @@ const NAV = [
   { to: "/", label: "Live", icon: Radio, end: true },
   { to: "/teams", label: "ทีม", icon: Users },
   { to: "/tournaments", label: "ทัวร์ & รอบ", icon: Trophy },
+  { to: "/stats", label: "สถิติ", icon: BarChart2 },
   { to: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
 ];
 

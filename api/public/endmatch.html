@@ -47,7 +47,7 @@
   .tname .name { font-size: 44px; font-weight: 700; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
   .tname .result { margin-top: 8px; font-size: 26px; font-weight: 600; letter-spacing: 2px; color: var(--muted); }
   .tname.win .result { color: var(--gold); }
-  .tname.lose .result { color: var(--gold); }
+  .tname.lose .result { color: var(--muted); }
 
   .kills { top: 40px; width: 150px; text-align: center; font-size: 92px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 3px 10px rgba(0,0,0,.3); }
   .kills.l { left: 600px; } .kills.r { right: 600px; }
@@ -71,7 +71,7 @@
   .hero-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
   .spell { width: 72px; height: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .spell .ring { width: 56px; height: 56px; border-radius: 8px; border: 3px solid var(--c); overflow: hidden; background: var(--slot); }
+  .spell .ring { width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; border: 3px solid var(--c); overflow: hidden; background: var(--slot); }
   .spell .ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .spell .lvl { font-size: 22px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
 
@@ -88,13 +88,22 @@
   .info .label { font-size: 13px; font-weight: 700; color: var(--c); letter-spacing: 1px; }
   .info .val { font-size: 26px; font-weight: 600; line-height: 1.1; }
 
-  .items { width: 198px; height: 120px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 5px; }
-  .items .slot { background: var(--slot); border: 2px solid var(--c); border-radius: 3px; overflow: hidden; }
+  .items { width: 198px; height: 130px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 5px; }
+  .items .slot { background: var(--slot); border: 2px solid var(--c); border-radius: 50%; overflow: hidden; }
   .items .slot.filled { border-width: 0; }
   .items .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
   .player-img { width: 90px; height: 120px; overflow: hidden; background: var(--slot); border: 2px solid var(--c); }
   .player-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .mvp-badge { display: none; position: absolute; bottom: 0; left: 0; right: 0; color: #fff; font-size: 13px; font-weight: 800; text-align: center; padding: 2px 0; letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  .is-mvp .mvp-badge { display: block; }
+  /* win MVP: red-orange like MLBB */
+  .is-win .is-mvp .mvp-badge { background: linear-gradient(135deg, #e4141b, #ff4d2a); }
+  .is-win .is-mvp { border-color: #e4141b; box-shadow: 0 0 14px rgba(228,20,27,.5), 0 0 6px rgba(255,77,42,.4); }
+  /* lose MVP: purple like MLBB */
+  .is-lose .is-mvp .mvp-badge { background: linear-gradient(135deg, #7c3aed, #c026d3); }
+  .is-lose .is-mvp { border-color: #9333ea; box-shadow: 0 0 14px rgba(147,51,234,.55), 0 0 6px rgba(192,38,211,.4); }
 
   /* ---------- centre column ---------- */
   .center { top: 238px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; }
@@ -103,12 +112,13 @@
   .center .stats-label { margin: 6px auto 4px; display: flex; align-items: center; gap: 18px; justify-content: center; font-size: 24px; font-weight: 700; letter-spacing: 2px; color: var(--ink); }
   .center .stats-label::before, .center .stats-label::after { content: ""; width: 70px; height: 2px; background: var(--red); }
   .stat { display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; height: 72px; }
-  .stat .v { font-size: 42px; font-weight: 700; color: var(--ink); font-family: "Anton", "Oswald", sans-serif; }
+  .stat .v { font-size: 34px; font-weight: 700; color: var(--muted); font-family: "Anton", "Oswald", sans-serif; }
   .stat .v.a { text-align: right; padding-right: 20px; } .stat .v.b { text-align: left; padding-left: 20px; }
   .stat .v.a.lead { color: var(--red); } .stat .v.b.lead { color: var(--gold); }
-  .stat .icon { display: flex; justify-content: center; }
+  .stat .icon { display: flex; justify-content: center; align-items: center; }
   .stat .icon svg { display: none; }
-  .stat .icon .stat-name { font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--muted); }
+  .stat .icon .stat-name { display: none; }
+  .stat .icon::before { content:""; flex-shrink:0; width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,0.5); }
 
   .sponsor { top: 946px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; display: none; }
   .sponsor .label { font-size: 20px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
@@ -215,8 +225,11 @@ const STAT_ICON = {
   blue_buff: `<path d="M50 4 L74 34 L50 96 L26 34 Z"/><path d="M16 40 L28 46 L40 80 Z"/><path d="M84 40 L72 46 L60 80 Z"/>`
 };
 const STATS = [
-  { key: "gold", text: "gold_text", name: "GOLD" }, { key: "tower", name: "TURRETS" }, { key: "lord", name: "LORD" },
-  { key: "turtle", name: "TURTLE" }, { key: "red_buff", name: "ORANGE" }, { key: "blue_buff", name: "PURPLE" }
+  { key: "gold",         text: "gold_text",         name: "GOLD" },
+  { key: "total_damage", text: "total_damage_text",  name: "DAMAGE" },
+  { key: "tower",        name: "TURRETS" },
+  { key: "lord",         name: "LORD" },
+  { key: "turtle",       name: "TURTLE" }
 ];
 
 // ---------- build layout once ----------
@@ -247,7 +260,7 @@ for (const side of [1, 2]) {
     const playerImg = document.createElement("div");
     playerImg.className = "abs player-img";
     playerImg.style.cssText = `top:${top}px;${s === "l" ? "left:496px" : "right:496px"}`;
-    playerImg.innerHTML = `<img alt="">`;
+    playerImg.innerHTML = `<img alt=""><div class="mvp-badge">MVP</div>`;
     // items
     const items = document.createElement("div");
     items.className = "abs items";
@@ -284,6 +297,7 @@ function render(data) {
     $(`tname-${side}`).querySelector(".result").textContent = t.is_win === undefined ? "" : (t.is_win ? "VICTORY" : "DEFEAT");
     $(`tname-${side}`).classList.toggle("win", t.is_win === true);
     $(`tname-${side}`).classList.toggle("lose", t.is_win === false);
+    rowWraps[side].forEach(w => { w.classList.toggle("is-win", t.is_win === true); w.classList.toggle("is-lose", t.is_win === false); });
     $(`kills-${side}`).textContent = t.kills ?? 0;
 
     const logo = $(`logo-${side}`);
@@ -303,7 +317,7 @@ function render(data) {
           if (heroUrl) { if (himg.getAttribute("src") !== heroUrl) himg.src = heroUrl; }
           else himg.removeAttribute("src");
         }
-        // player image
+        // player image + MVP
         const playerUrl = localUrl(p.player_image);
         if (r.playerUrl !== playerUrl) {
           r.playerUrl = playerUrl;
@@ -311,6 +325,7 @@ function render(data) {
           if (playerUrl) { if (pimg.getAttribute("src") !== playerUrl) pimg.src = playerUrl; }
           else pimg.removeAttribute("src");
         }
+        r.playerImg.classList.toggle("is-mvp", !!p.mvp);
         r.spell.querySelector(".lvl").textContent = p.level || "";
         const spellUrl = localUrl(p.spell_image);
         if (r.spellUrl !== spellUrl) {
@@ -363,12 +378,54 @@ function render(data) {
   }
 }
 
+// ---------- demo data ----------
+function demoData() {
+  const lanes = ["exp", "jungle", "mid", "roam", "gold"];
+  const spells = ["/images/spells/20050.png","/images/spells/20020.png","/images/spells/20040.png","/images/spells/20100.png","/images/spells/20030.png","/images/spells/20070.png","/images/spells/20140.png","/images/spells/20160.png","/images/spells/20190.png","/images/spells/20050.png"];
+  const heroes1 = [80,46,21,89,65];
+  const heroes2 = [58,44,73,10,60];
+  const items1 = [[2001,2101,1001,1101,1201,1301],[2002,2103,1002,1102,1202,1301],[2003,2104,1003,1103,1203,1401],[2004,2105,1004,1104,1204,1411],[2005,2106,1005,1105,1205,1412]];
+  const items2 = [[2006,2107,1006,1110,1210,1413],[2001,2101,1007,1111,1301,1501],[2002,2103,1008,1112,1401,1511],[2003,2104,1010,1113,1411,1512],[2004,2105,1001,1101,1412,1513]];
+  const names1 = ["Kairi", "Yawi", "Wise", "OhMyV33nus", "KarlTzy"];
+  const names2 = ["Kelra", "Haze", "Dlar", "Nathzz", "Alberttt"];
+  const kdas1 = [[5,1,8],[8,2,6],[3,0,12],[1,3,14],[7,2,5]];
+  const kdas2 = [[4,3,7],[6,4,5],[2,5,9],[0,6,10],[3,4,6]];
+  const golds1 = ["12.5k","11.8k","9.2k","7.1k","13.0k"];
+  const golds2 = ["10.3k","10.1k","8.5k","6.8k","11.2k"];
+  function mkPlayers(names, kdas, golds, heroIds, spellOff, itemSets, mvpIdx) {
+    return names.map((name, i) => ({
+      name, lane: lanes[i], level: 14 + Math.floor(Math.random()*2),
+      kill: kdas[i][0], death: kdas[i][1], assist: kdas[i][2],
+      gold_text: golds[i],
+      hero_image: `/images/pick/${heroIds[i]}.png`,
+      spell_image: spells[spellOff + i],
+      player_image: "/images/players/demo.png",
+      item_images: itemSets[i].map(id => `/images/items/${id}.png`),
+      items: itemSets[i].map(String),
+      mvp: i === mvpIdx
+    }));
+  }
+  return {
+    battle_id: "demo-001", duration: "18:42", stale: false,
+    match_info: { title: "GRAND FINAL", bo: 5, match: "1", game: "3", round: "GRAND FINAL",
+      series_score: { ALP: 1, BRV: 1 } },
+    teams: [
+      { campid: 1, name: "TEAM ALPHA", short: "ALP", is_win: true, kills: 24,
+        logo: null, gold: 53600, gold_text: "53.6k", total_damage: 185400, total_damage_text: "185.4k", tower: 9, lord: 2, turtle: 3,
+        players: mkPlayers(names1, kdas1, golds1, heroes1, 0, items1, 1) },
+      { campid: 2, name: "TEAM BRAVO", short: "BRV", is_win: false, kills: 8,
+        logo: null, gold: 46900, gold_text: "46.9k", total_damage: 142100, total_damage_text: "142.1k", tower: 3, lord: 0, turtle: 1,
+        players: mkPlayers(names2, kdas2, golds2, heroes2, 5, items2, 0) }
+    ]
+  };
+}
+
+const isDemo = params.has("demo");
 const dataUrl = "/postdata" + (params.get("battleid") ? `?battleid=${encodeURIComponent(params.get("battleid"))}` : "");
 let shownBattle = null;
 async function poll() {
   try {
-    const res = await fetch(dataUrl, { cache: "no-store" });
-    const data = await res.json();
+    const data = isDemo ? demoData() : await (await fetch(dataUrl, { cache: "no-store" })).json();
     if (data.error) throw new Error(data.error);
     setHeader(data.match_info);
     if (data.battle_id !== shownBattle) {
@@ -377,11 +434,13 @@ async function poll() {
       stage.classList.remove("entering"); void stage.offsetWidth; stage.classList.add("entering");
     }
     render(data);
-    $("debug").textContent = `battle ${data.battle_id} · ${new Date().toLocaleTimeString()}${data.stale ? " · stale" : ""}`;
+    $("debug").textContent = isDemo
+      ? `DEMO MODE · ${new Date().toLocaleTimeString()}`
+      : `battle ${data.battle_id} · ${new Date().toLocaleTimeString()}${data.stale ? " · stale" : ""}`;
   } catch (err) {
     $("debug").textContent = "error: " + err.message;
   } finally {
-    setTimeout(poll, POLL_MS);
+    if (!isDemo) setTimeout(poll, POLL_MS);
   }
 }
 

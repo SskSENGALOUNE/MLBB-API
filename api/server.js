@@ -41,6 +41,7 @@ let cachedBattleId = null;
 let cachedBattleIdAt = 0;
 // Last good responses, served again when the API errors (e.g. 10012 "request fast") so graphics don't go blank
 let lastVmixData = null;
+let lastVmixDataAt = 0;
 let lastPostData = null;
 // What the admin page shows; updated on every /vmix-data poll
 let liveStatus = {};
@@ -292,6 +293,7 @@ function buildSlimVmix(data, picks, bans, view) {
       death: p.dead_num ?? 0,
       assist: p.assist_num ?? 0,
       items: p.equip_names || [],
+      item_ids: Array.isArray(p.equip_list) ? p.equip_list : [],
       picking: !!p.picking,
       banning: !!p.banning
     }))
@@ -336,26 +338,33 @@ function buildSlimVmix(data, picks, bans, view) {
     const teamsWithMeta = teams.map(t => ({ ...t, state: d.state || "", game_time, roomname: d.roomname || "" }));
     return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams: teamsWithMeta };
   }
-  // /ingamev2 — flat objective data for vMix (left = camp 1, right = camp 2)
+  // /ingamev2 — flat data for vMix (left = camp 1, right = camp 2), no nested arrays
   if (view === "ingamev2") {
     const c = id => (d.camp_list || []).find(c => c.campid === id) || {};
+    const kills = camp => (camp.lane_slots || []).reduce((s, p) => s + (p.kill_num || 0), 0);
     const c1 = c(1), c2 = c(2);
     return {
       state: d.state || "",
       game_time,
       roomname: d.roomname || "",
-      left_name: c1.team_name || "",
-      left_short: c1.team_simple_name || "",
-      left_logo: c1.team_logo || "",
-      left_turtle: c1.kill_tortoise ?? 0,
-      left_lord: c1.kill_lord ?? 0,
-      left_tower: c1.kill_tower ?? 0,
-      right_name: c2.team_name || "",
+      left_name:   c1.team_name        || "",
+      left_short:  c1.team_simple_name || "",
+      left_logo:   c1.team_logo        || "",
+      left_score:  c1.series_score     ?? 0,
+      left_kills:  kills(c1),
+      left_gold:   formatGold(c1.total_money),
+      left_turtle: c1.kill_tortoise    ?? 0,
+      left_lord:   c1.kill_lord        ?? 0,
+      left_tower:  c1.kill_tower       ?? 0,
+      right_name:  c2.team_name        || "",
       right_short: c2.team_simple_name || "",
-      right_logo: c2.team_logo || "",
-      right_turtle: c2.kill_tortoise ?? 0,
-      right_lord: c2.kill_lord ?? 0,
-      right_tower: c2.kill_tower ?? 0
+      right_logo:  c2.team_logo        || "",
+      right_score: c2.series_score     ?? 0,
+      right_kills: kills(c2),
+      right_gold:  formatGold(c2.total_money),
+      right_turtle: c2.kill_tortoise   ?? 0,
+      right_lord:  c2.kill_lord        ?? 0,
+      right_tower: c2.kill_tower       ?? 0
     };
   }
   // /draft — pick/ban only (drop per-player stats). Also carries what /draft-overlay needs:
@@ -421,69 +430,53 @@ function seatLaneFor(roleid) {
 }
 
 
-// ------------------- /vmix-data (Live Game Data with Pick/Ban Orders) -------------------
-// Same handler serves three routes:
-//   /vmix-data         full raw data (add ?slim=1 for the trimmed shape)
-//   /ingame            trimmed scoreboard + players only
-//   /ingamev2          objective data only (turtle, lord, tower)
-//   /draft             trimmed pick/ban only
-app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
-  // Which trimmed view to send: the route decides, or ?view= / ?slim= on /vmix-data
-  const view = req.path === "/ingame" ? "ingame"
-    : req.path === "/ingamev2" ? "ingamev2"
-    : req.path === "/draft" ? "draft"
-    : req.query.view;
-  const slim = view !== undefined || req.query.slim !== undefined;
-  try {
-    const battleId = await getLatestBattleId();
+// Fetch + process battle data from MLBB API and update lastVmixData / liveStatus.
+// Called by the background poller every 500 ms and by the first request when cache is cold.
+async function fetchAndCacheBattleData() {
+  const battleId = await getLatestBattleId();
+  const dataRes = await axios.post(
+    `${API_BASE}/battledata?authkey=${AUTHKEY}&battleid=${battleId}&dataid=${currentDataId}`
+  );
+  const battleData = dataRes.data;
+  if (battleData.code !== 0) throw apiError(`MLBB API error ${battleData.code}: ${battleData.message}`, 503);
 
-    const dataRes = await axios.post(
-      `${API_BASE}/battledata?authkey=${AUTHKEY}&battleid=${battleId}&dataid=${currentDataId}`
-    );
-    const battleData = dataRes.data;
-    if (battleData.code !== 0) throw apiError(`MLBB API error ${battleData.code}: ${battleData.message}`, 503);
+  currentDataId = battleData.dataid;
+  const state = battleData.data?.state;
+  liveStatus = {
+    battleId,
+    roomname: battleData.data?.roomname,
+    state,
+    gameTime: battleData.data?.game_time,
+    apiTeams: (battleData.data?.camp_list || [])
+      .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
+      .map(camp => ({ campid: camp.campid, name: camp.team_name, short: camp.team_simple_name })),
+    players: (battleData.data?.camp_list || []).flatMap(camp => (camp.player_list || [])
+      .filter(p => !p.judger)
+      .map(p => ({ campid: camp.campid, roleid: p.roleid, name: p.name, pos: p.pos }))),
+    sideTeams: (battleData.data?.camp_list || [])
+      .filter(camp => camp.campid === 1 || camp.campid === 2)
+      .map(camp => {
+        const roleids = (camp.player_list || []).filter(p => !p.judger).map(p => p.roleid);
+        const t = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, roleids);
+        return { campid: camp.campid, name: t.name, short: t.short, source: t.source, score: t.score };
+      }),
+    updatedAt: Date.now(),
+    error: null
+  };
 
-    currentDataId = battleData.dataid;
-    const state = battleData.data?.state;
-    liveStatus = {
-      battleId,
-      roomname: battleData.data?.roomname,
-      state,
-      gameTime: battleData.data?.game_time,
-      // Names as the API sends them, so the admin page can show them next to the overrides
-      apiTeams: (battleData.data?.camp_list || [])
-        .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
-        .map(camp => ({ campid: camp.campid, name: camp.team_name, short: camp.team_simple_name })),
-      // Players in the room, for the admin page's photo and lane settings
-      players: (battleData.data?.camp_list || []).flatMap(camp => (camp.player_list || [])
-        .filter(p => !p.judger)
-        .map(p => ({ campid: camp.campid, roleid: p.roleid, name: p.name, pos: p.pos }))),
-      // Which team each side shows and why (manual / registered / api), for the admin page
-      sideTeams: (battleData.data?.camp_list || [])
-        .filter(camp => camp.campid === 1 || camp.campid === 2)
-        .map(camp => {
-          const roleids = (camp.player_list || []).filter(p => !p.judger).map(p => p.roleid);
-          const t = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, roleids);
-          return { campid: camp.campid, name: t.name, short: t.short, source: t.source, score: t.score };
-        }),
-      updatedAt: Date.now(),
-      error: null
-    };
+  const pickList = [];
+  const banList = [];
 
-    // Add draft pick and ban list by order
-    const pickList = [];
-    const banList = [];
+  if (battleData?.data?.camp_list && typeof battleData.data.game_time !== 'undefined') {
+    const gameTime = battleData.data.game_time;
+    const minutes = String(Math.floor(gameTime / 60)).padStart(2, '0');
+    const seconds = String(gameTime % 60).padStart(2, '0');
+    const formattedTime = `${minutes}:${seconds}`;
 
-    if (battleData?.data?.camp_list && typeof battleData.data.game_time !== 'undefined') {
-      const gameTime = battleData.data.game_time;
-      const minutes = String(Math.floor(gameTime / 60)).padStart(2, '0');
-      const seconds = String(gameTime % 60).padStart(2, '0');
-      const formattedTime = `${minutes}:${seconds}`;
-
-      // Drop the referee camp (campid 5, all judger accounts) so only the two teams remain
-      battleData.data.camp_list = battleData.data.camp_list
-        .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
-        .map(camp => {
+    // Drop the referee camp (campid 5, all judger accounts) so only the two teams remain
+    battleData.data.camp_list = battleData.data.camp_list
+      .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
+      .map(camp => {
         const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name,
           camp.player_list.filter(p => !p.judger).map(p => p.roleid));
         const teamName = team.name;
@@ -495,8 +488,6 @@ app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
         camp.total_money = (typeof camp.total_money === 'number' && camp.total_money >= 1000)
           ? Math.round(camp.total_money / 100) / 10 + 'k'
           : camp.total_money?.toString() || '0';
-
-        // Add state_left_time to each camp (if available at top level)
         camp.state_left_time = battleData?.data?.state_left_time;
 
         camp.player_list = camp.player_list.map(player => {
@@ -505,7 +496,6 @@ app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
           const playerImage = getPlayerImage(player.roleid);
           const lane = playerLane(player.roleid);
 
-          // Add to pick/ban lists (use roleid instead of player name)
           if (player.pick_order !== undefined) {
             pickList.push({
               pick_order: player.pick_order,
@@ -535,56 +525,56 @@ app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
             pick_image: pickImage,
             ban_image: banImage,
             player_image: playerImage,
-            // Player photo until a hero is picked, then the hero
             slot_image: pickImage || playerImage,
             lane,
             equip_names: Array.isArray(player.equip_list) ? player.equip_list.map(eid => equipNames[eid] || "") : []
           };
         });
         camp.lane_slots = laneSlots(camp.player_list);
-
         return camp;
       });
+  }
+
+  pickList.sort((a, b) => a.pick_order - b.pick_order);
+  banList.sort((a, b) => a.ban_order - b.ban_order);
+
+  lastVmixData = {
+    ...battleData,
+    state_left_time: battleData?.data?.state_left_time,
+    draft: { picks: pickList, bans: banList }
+  };
+  lastVmixDataAt = Date.now();
+}
+
+// Background poller: keep lastVmixData fresh every 500 ms so every request is instant.
+setInterval(async () => {
+  try {
+    await fetchAndCacheBattleData();
+  } catch (err) {
+    liveStatus = { ...liveStatus, error: err.message, errorAt: Date.now() };
+  }
+}, 500);
+
+// ------------------- /vmix-data (Live Game Data with Pick/Ban Orders) -------------------
+// Same handler serves three routes:
+//   /vmix-data         full raw data (add ?slim=1 for the trimmed shape)
+//   /ingame            trimmed scoreboard + players only
+//   /ingamev2          flat data for vMix (array-wrapped, no nested arrays)
+//   /draft             trimmed pick/ban only
+app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
+  const view = req.path === "/ingame" ? "ingame"
+    : req.path === "/ingamev2" ? "ingamev2"
+    : req.path === "/draft" ? "draft"
+    : req.query.view;
+  const slim = view !== undefined || req.query.slim !== undefined;
+  try {
+    // Serve from cache when fresh; fetch now only on the very first request (cache cold)
+    if (!lastVmixData || Date.now() - lastVmixDataAt > 1000) {
+      await fetchAndCacheBattleData();
     }
-
-    // Sort pick/ban lists by order
-    pickList.sort((a, b) => a.pick_order - b.pick_order);
-    banList.sort((a, b) => a.ban_order - b.ban_order);
-
-    // Print draft pick/ban lists and camp_list in terminal for debugging
-    // console.log('Draft Picks:', JSON.stringify(pickList, null, 2));
-    // console.log('Draft Bans:', JSON.stringify(banList, null, 2));
-    // console.log('Camp List:', JSON.stringify(battleData.data.camp_list, null, 2));
-
-    // If the game state is 'end', automatically trigger the /postdata logic
-    // if (state === 'end') {
-    //   try {
-    //     const judgeRes = await axios.post(`https://esportsdata-sg.mobilelegends.com/battlelist/judge?authkey=${AUTHKEY}&judgeid=${JUDGEID}`);
-    //     const battles = judgeRes.data.result;
-    //     if (battles && battles.length > 0) {
-    //       const latestBattle = battles[0];
-    //       const battleId = latestBattle.battleid;
-    //       const postRes = await axios.post(`https://esportsdata-sg.mobilelegends.com/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
-    //       const postData = postRes.data;
-    //       // Optionally, log or process postData here
-    //       console.log('Auto /postdata result:', JSON.stringify(postData, null, 2));
-    //     }
-    //   } catch (err) {
-    //     console.error('Auto /postdata error:', err.message);
-    //   }
-    // }
-
-    lastVmixData = {
-      ...battleData,
-      state_left_time: battleData?.data?.state_left_time,
-      draft: {
-        picks: pickList,
-        bans: banList
-      }
-    };
     if (slim) {
-      const result = buildSlimVmix(lastVmixData.data, pickList, banList, view);
-      return res.json(view === "ingamev2" ? [result] : result);
+      const result = buildSlimVmix(lastVmixData.data, lastVmixData.draft?.picks, lastVmixData.draft?.bans, view);
+      return res.json(view === "ingamev2" || view === "ingame" ? [result] : result);
     }
     res.json(lastVmixData);
   } catch (error) {
@@ -593,7 +583,7 @@ app.get(["/vmix-data", "/ingame", "/ingamev2", "/draft"], async (req, res) => {
     if (lastVmixData) {
       if (slim) {
         const staleResult = { ...buildSlimVmix(lastVmixData.data, lastVmixData.draft?.picks, lastVmixData.draft?.bans, view), stale: true };
-        return res.json(view === "ingamev2" ? [staleResult] : staleResult);
+        return res.json(view === "ingamev2" || view === "ingame" ? [staleResult] : staleResult);
       }
       return res.json({ ...lastVmixData, stale: true });
     }
@@ -685,8 +675,8 @@ app.get("/postdata", async (req, res) => {
         tower: camp.kill_tower || 0,
         lord: camp.kill_lord || 0,
         turtle: camp.kill_totoise ?? camp.kill_tortoise ?? 0, // the API spells it "totoise" here
-        red_buff: camp.red_buff_num || 0,
-        blue_buff: camp.blue_buff_num || 0,
+        total_damage: campPlayers.reduce((s, p) => s + (p.total_damage || 0), 0),
+        total_damage_text: formatGold(campPlayers.reduce((s, p) => s + (p.total_damage || 0), 0)),
         // Same EXP, Jungle, Mid, Roam, Gold order as the draft
         players: laneSlots(campPlayers).map(p => ({
           // Post-game data has no seat or lane, so only send a lane we actually know
@@ -1181,6 +1171,10 @@ app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join
 app.get("/mvp-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay.html")));
 // In-game event alerts (TURTLE / LORD slain), transparent, laid over the game feed
 app.get("/event-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "event-overlay.html")));
+
+app.get("/jungle-intro", (req, res) => res.sendFile(path.join(__dirname, "public", "jungle-intro.html")));
+
+app.get("/ingame-hud", (req, res) => res.sendFile(path.join(__dirname, "public", "ingame-hud.html")));
 
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => {

@@ -1,24 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, ChevronRight, ImageOff } from "lucide-react";
+import { Plus, ChevronRight, ImageOff, Upload } from "lucide-react";
 import { api } from "@/lib/api";
 import { localUrl } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Dialog } from "@/components/ui/dialog";
 
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+
+function readFileAsDataURL(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
 
 export default function Teams() {
   const navigate = useNavigate();
   const toast = useToast();
   const [registry, setRegistry] = useState({ teams: [], players: [] });
   const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [short, setShort] = useState("");
+  const [logoPreview, setLogoPreview] = useState(null);
+  const [logoData, setLogoData] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef();
 
   async function load() {
     try {
@@ -37,35 +53,78 @@ export default function Teams() {
     return () => clearInterval(t);
   }, []);
 
+  function openModal() { setName(""); setShort(""); setLogoPreview(null); setLogoData(null); setOpen(true); }
+
+  async function pickLogo(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const data = await readFileAsDataURL(file);
+    setLogoData(data);
+    setLogoPreview(data);
+  }
+
   async function addTeam(e) {
     e.preventDefault();
+    setSaving(true);
     try {
       const t = await api("/api/registry/teams", { method: "POST", body: { name, short } });
-      toast.ok(`เพิ่มทีม ${t.name} แล้ว — กดที่ทีมเพื่อเพิ่มนักแข่ง`);
-      setName("");
-      setShort("");
+      if (logoData) {
+        await api(`/api/registry/teams/${t.id}/logo`, { method: "POST", body: { image: logoData } });
+      }
+      toast.ok(`เพิ่มทีม ${t.name} แล้ว`);
+      setOpen(false);
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ทีม" description="กดที่ทีมเพื่อจัดการนักแข่ง ตัวจริง และโลโก้ของทีมนั้น" />
+      <div className="flex items-center justify-between">
+        <PageHeader title="ทีม" description="กดที่ทีมเพื่อจัดการนักแข่ง ตัวจริง และโลโก้ของทีมนั้น" />
+        <Button onClick={openModal}><Plus className="size-4" /> เพิ่มทีม</Button>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>เพิ่มทีม</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={addTeam} className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
-            <Input value={name} maxLength={40} placeholder="ชื่อทีม เช่น LEON ESPORTS" required onChange={(e) => setName(e.target.value)} />
-            <Input value={short} maxLength={12} placeholder="ชื่อย่อ เช่น LEON" required onChange={(e) => setShort(e.target.value)} />
-            <Button type="submit"><Plus /> เพิ่มทีม</Button>
-          </form>
-        </CardContent>
-      </Card>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="เพิ่มทีมใหม่"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" form="add-team-form" disabled={saving}>{saving ? "กำลังบันทึก…" : "เพิ่มทีม"}</Button>
+          </>
+        }
+      >
+        <form id="add-team-form" onSubmit={addTeam} className="space-y-4">
+          {/* Logo picker */}
+          <div className="flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex size-24 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-secondary transition-colors hover:border-primary"
+            >
+              {logoPreview
+                ? <img src={logoPreview} alt="" className="size-full object-contain" />
+                : <Upload className="size-6 text-muted-foreground" />}
+            </button>
+            <span className="text-xs text-muted-foreground">คลิกเพื่ออัปโหลดโลโก้ (ไม่บังคับ)</span>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickLogo} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>ชื่อทีม</Label>
+            <Input value={name} maxLength={40} placeholder="เช่น LEON ESPORTS" required autoFocus onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>ชื่อย่อ</Label>
+            <Input value={short} maxLength={12} placeholder="เช่น LEON" required onChange={(e) => setShort(e.target.value.toUpperCase())} />
+          </div>
+        </form>
+      </Dialog>
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">ทีมทั้งหมด</h2>
@@ -92,7 +151,6 @@ export default function Teams() {
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       <span>นักแข่ง {teamPlayers.length} คน</span>
                       <Badge variant={starters === 5 ? "success" : "secondary"}>ตัวจริง {starters}/5</Badge>
-                      {!t.logo && <Badge variant="secondary">ยังไม่มีโลโก้</Badge>}
                     </div>
                   </div>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" />

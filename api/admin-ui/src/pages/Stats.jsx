@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trophy, Trash2, BarChart3 } from "lucide-react";
+import { Trophy, Trash2, BarChart3, ChartNoAxesColumn } from "lucide-react";
 import { api } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 
@@ -15,12 +15,46 @@ function SortTh({ label, k, sort, onSort, className }) {
   );
 }
 import { useCanEdit } from "@/lib/useMe";
+import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+
+function RankingCards({ players, teamLogos }) {
+  const categories = [
+    { label: "🏆 KDA สูงสุด", key: "kda", format: (v) => v.toFixed(2), color: "text-yellow-400" },
+    { label: "⚔️ Kill สูงสุด", key: "kills", format: (v) => v, color: "text-red-400" },
+    { label: "💥 Damage สูงสุด", key: "damage_avg", format: (v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v, color: "text-orange-400" },
+    { label: "⭐ MVP สูงสุด", key: "mvp", format: (v) => v, color: "text-primary" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {categories.map(({ label, key, format, color }) => {
+        const top = [...players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0))[0];
+        if (!top) return null;
+        const logo = teamLogos[top.team_short];
+        return (
+          <div key={key} className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
+            <div className="text-xs text-muted-foreground font-medium">{label}</div>
+            <div className="flex items-center gap-3">
+              {logo
+                ? <img src={localUrl(logo)} alt="" className="size-10 rounded object-contain shrink-0" />
+                : <div className="size-10 rounded bg-secondary shrink-0" />}
+              <div className="min-w-0">
+                <div className="font-semibold truncate">{top.name || top.game_id}</div>
+                <div className="text-xs text-muted-foreground">{[top.team_short, LANE_LABELS[top.lane]].filter(Boolean).join(" · ")}</div>
+              </div>
+            </div>
+            <div className={`text-2xl font-bold tabular-nums ${color}`}>{format(top[key] ?? 0)}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function Stats() {
   const canEdit = useCanEdit();
@@ -30,8 +64,9 @@ export default function Stats() {
   const [round, setRound] = useState("");
   const [data, setData] = useState({ players: [], games: [], rounds: [] });
   const [loading, setLoading] = useState(true);
+  const [teamLogos, setTeamLogos] = useState({}); // short → logo url
 
-  // tournament list for the filter (only ones with recording are interesting, but show all)
+  // tournament list + team logos
   useEffect(() => {
     api("/api/tournaments")
       .then(({ tournaments, activeId }) => {
@@ -39,6 +74,13 @@ export default function Stats() {
         setTid(String(activeId || tournaments[0]?.id || ""));
       })
       .catch((err) => toast.error(err.message));
+    api("/api/registry/teams")
+      .then(({ teams }) => {
+        const map = {};
+        teams.forEach((t) => { if (t.short && t.logo) map[t.short] = t.logo; });
+        setTeamLogos(map);
+      })
+      .catch(() => {});
   }, []);
 
   async function load() {
@@ -58,10 +100,10 @@ export default function Stats() {
   }, [tid, round]);
 
   async function deleteGame(battleId) {
-    if (!confirm("ลบผลเกมนี้ออกจากสถิติ?")) return;
     try {
       await api(`/api/records/games/${battleId}?tournament_id=${tid}`, { method: "DELETE" });
       toast.ok("ลบแล้ว");
+      setDeleteTarget(null);
       load();
     } catch (err) {
       toast.error(err.message);
@@ -71,6 +113,7 @@ export default function Stats() {
   // ---- backfill: record a past game that was missed ----
   const [battles, setBattles] = useState(null);
   const [bfLoading, setBfLoading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   async function loadBattles() {
     setBfLoading(true);
     try {
@@ -114,6 +157,29 @@ export default function Stats() {
     <div className="space-y-6">
       <PageHeader title="สถิตินักกีฬา" description="สถิติผู้เล่นจากเกมที่บันทึกไว้ (เปิดเก็บสถิติต่อทัวร์ได้ที่หน้า ทัวร์)" />
 
+      <Dialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="ลบผลเกมนี้?"
+        description="ข้อมูลสถิติของเกมนี้จะหายถาวร ไม่สามารถย้อนกลับได้"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button variant="destructive" onClick={() => deleteGame(deleteTarget)}>ลบเกม</Button>
+          </>
+        }
+      />
+
+      {!loading && tournaments.length === 0 && (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <BarChart3 className="size-10 text-muted-foreground" />
+            <p className="font-medium">ยังไม่มีทัวร์นาเมนต์</p>
+            <p className="text-sm text-muted-foreground">สร้างทัวร์และเปิดเก็บสถิติได้ที่หน้า <strong>ทัวร์ &amp; รอบ</strong></p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* filters */}
       <div className="flex flex-wrap gap-3">
         <div className="min-w-48 flex-1">
@@ -153,6 +219,11 @@ export default function Stats() {
             <span className="text-muted-foreground">ผู้เล่น {data.players.length} คน</span>
           </CardContent>
         </Card>
+      )}
+
+      {/* ranking cards */}
+      {!loading && data.players.length > 0 && (
+        <RankingCards players={data.players} teamLogos={teamLogos} />
       )}
 
       {/* backfill: record a past game that was missed */}
@@ -221,7 +292,10 @@ export default function Stats() {
                     <tr key={p.game_id} className="border-b border-border/60 last:border-0">
                       <td className="py-2.5 pr-3">
                         <div className="flex items-center gap-2">
-                          <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
+                          <span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{i + 1}</span>
+                          {teamLogos[p.team_short]
+                            ? <img src={localUrl(teamLogos[p.team_short])} alt="" className="size-6 shrink-0 rounded object-contain" />
+                            : <div className="size-6 shrink-0 rounded bg-secondary" />}
                           <div>
                             <div className="font-medium">{p.name || p.game_id}</div>
                             <div className="text-xs text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")}</div>
@@ -270,7 +344,7 @@ export default function Stats() {
                     </div>
                   </div>
                   <Badge variant={a?.win ? "success" : "secondary"}><Trophy className="mr-1 size-3" />{a?.win ? a.short : b?.short}</Badge>
-                  {canEdit && <Button variant="outline" size="icon" onClick={() => deleteGame(g.battle_id)} title="ลบเกมนี้"><Trash2 /></Button>}
+                  {canEdit && <Button variant="outline" size="icon" className="text-destructive hover:border-destructive/50" onClick={() => setDeleteTarget(g.battle_id)} title="ลบเกมนี้"><Trash2 /></Button>}
                 </div>
               );
             })}

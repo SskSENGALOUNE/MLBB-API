@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ingame HUD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    Ingame HUD overlay — 1920×1080 transparent for vMix.
+    Shows top bar (teams, heroes, objectives, gold, timer, kills)
+    + bottom bar (5 player rows per team with items + KDA).
+    URL: ?demo=1  ?bg=1
+  */
+  :root {
+    --red:#e4141b; --gold:#f5b335; --ink:#16181d;
+    --bg:rgba(10,12,16,0.93); --bg2:rgba(14,17,24,0.97);
+    --dim:rgba(255,255,255,0.4); --line:rgba(255,255,255,0.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;height:100%;overflow:hidden;background:transparent;
+    font-family:"Oswald",Impact,sans-serif;color:#fff;}
+  body.bg{background:#0a0d14;}
+  .stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;
+    transform-origin:center center;overflow:hidden;}
+  img{display:block;}
+  img:not([src]),img[src=""]{visibility:hidden;}
+
+  /* ════════════════ TOP BAR ════════════════ */
+  .top{position:absolute;left:0;top:0;right:0;height:88px;
+    background:var(--bg);border-bottom:2px solid var(--line);
+    display:grid;grid-template-columns:1fr 240px 1fr;}
+
+  .top-team{display:flex;align-items:center;gap:10px;padding:0 14px;overflow:hidden;}
+  .top-team.left {background:linear-gradient(90deg,rgba(228,20,27,.35),transparent 65%);}
+  .top-team.right{background:linear-gradient(-90deg,rgba(245,179,53,.35),transparent 65%);
+    flex-direction:row-reverse;}
+
+  /* Logo */
+  .t-logo{width:52px;height:52px;border-radius:8px;overflow:hidden;
+    background:rgba(0,0,0,.35);display:grid;place-items:center;flex-shrink:0;}
+  .t-logo img{width:100%;height:100%;object-fit:contain;}
+  .t-logo .fbadge{font-size:16px;font-weight:700;}
+  .t-logo.has-logo .fbadge{display:none;}
+
+  /* Team name */
+  .t-name{font-size:21px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+    white-space:nowrap;flex-shrink:0;}
+
+  /* Hero icons row */
+  .top-heroes{display:flex;gap:4px;align-items:center;}
+  .top-hero{width:44px;height:44px;border-radius:6px;overflow:hidden;flex-shrink:0;
+    background:rgba(255,255,255,.07);}
+  .top-team.left  .top-hero{border:1px solid rgba(228,20,27,.55);}
+  .top-team.right .top-hero{border:1px solid rgba(245,179,53,.55);}
+  .top-hero img{width:100%;height:100%;object-fit:cover;}
+
+  .spacer{flex:1;}
+
+  /* Objectives */
+  .objs{display:flex;align-items:center;gap:14px;padding:0 12px;flex-shrink:0;
+    border-left:1px solid var(--line);border-right:1px solid var(--line);}
+  .obj{display:flex;align-items:center;gap:5px;
+    font-family:"Anton",sans-serif;font-size:21px;font-weight:700;}
+  .obj img{width:24px;height:24px;object-fit:contain;}
+  .obj-t{font-size:17px;line-height:1;}
+
+  /* Gold */
+  .t-gold{font-family:"Anton",sans-serif;font-size:21px;
+    color:var(--gold);white-space:nowrap;flex-shrink:0;letter-spacing:1px;}
+
+  /* Center */
+  .top-center{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1px;background:var(--bg2);
+    border-left:1px solid var(--line);border-right:1px solid var(--line);}
+  .game-timer{font-family:"Anton",sans-serif;font-size:38px;letter-spacing:3px;line-height:1;}
+  .kills-label{font-size:11px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;}
+  .kills-row{display:flex;align-items:center;gap:10px;
+    font-family:"Anton",sans-serif;font-size:26px;line-height:1;}
+  .kills-row .kl{color:var(--red);}
+  .kills-row .kr{color:var(--gold);}
+  .kills-row .ks{color:var(--dim);font-size:18px;}
+
+  /* ════════════════ BOTTOM BAR ════════════════ */
+  .bottom{position:absolute;left:0;bottom:0;right:0;height:252px;
+    background:var(--bg);border-top:2px solid var(--line);
+    padding:7px 0;display:flex;flex-direction:column;gap:3px;}
+
+  /* ── Match row: both teams on same line ── */
+  .mrow{flex:1;display:grid;grid-template-columns:1fr 110px 1fr;min-height:0;}
+  .mrow:nth-child(odd){background:rgba(255,255,255,.025);}
+
+  /* Left side: outer→inner = hero items kda name */
+  .mr-left{display:flex;align-items:center;gap:7px;padding:0 10px 0 14px;overflow:hidden;}
+  /* Right side: outer→inner = hero items kda name, visually mirrored */
+  .mr-right{display:flex;align-items:center;gap:7px;padding:0 14px 0 10px;
+    flex-direction:row-reverse;overflow:hidden;}
+
+  /* Center: lane icon */
+  .mr-mid{display:flex;align-items:center;justify-content:center;gap:6px;
+    background:rgba(0,0,0,.3);border-left:1px solid var(--line);border-right:1px solid var(--line);}
+  .mr-mid .lane-ic{width:30px;height:30px;}
+  .mr-mid .lane-ic img{width:100%;height:100%;object-fit:contain;filter:brightness(0) invert(1);opacity:.6;}
+  .mr-mid .sc{font-family:"Anton",sans-serif;font-size:14px;line-height:1;text-align:center;}
+  .mr-mid .sc .s1{color:var(--red);}
+  .mr-mid .sc .s2{color:var(--gold);}
+
+  /* Hero portrait */
+  .phero{width:40px;height:40px;border-radius:5px;overflow:hidden;flex-shrink:0;
+    background:rgba(255,255,255,.07);}
+  .mr-left  .phero{border:1px solid rgba(228,20,27,.55);}
+  .mr-right .phero{border:1px solid rgba(245,179,53,.55);}
+  .phero img{width:100%;height:100%;object-fit:cover;}
+
+  /* Items */
+  .items{display:flex;gap:2px;align-items:center;flex-shrink:0;}
+  .isl{width:26px;height:26px;border-radius:3px;overflow:hidden;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);}
+  .isl.on{border-color:transparent;}
+  .isl img{width:100%;height:100%;object-fit:cover;}
+
+  /* KDA */
+  .kda{font-size:14px;font-weight:600;white-space:nowrap;flex-shrink:0;
+    min-width:52px;text-align:center;letter-spacing:.3px;}
+  .kda .kk{color:#fff;}
+  .kda .kd{color:#e55;}
+  .kda .ka{color:var(--dim);}
+
+  /* Name (closest to center) */
+  .pinfo{flex:1;min-width:0;overflow:hidden;}
+  .mr-right .pinfo{text-align:right;}
+  .pname{font-size:17px;font-weight:700;text-transform:uppercase;
+    letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1;}
+  .mr-left  .pname{color:rgba(255,180,180,1);}
+  .mr-right .pname{color:rgba(255,220,120,1);}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- ── TOP BAR ── -->
+  <div class="top">
+    <div class="top-team left">
+      <div class="t-logo" id="tlogo-1"><img id="logo-1" alt=""><span class="fbadge" id="tbadge-1">T1</span></div>
+      <div class="t-name" id="tname-1">TEAM 1</div>
+      <div class="top-heroes" id="top-heroes-1"></div>
+      <div class="spacer"></div>
+      <div class="objs">
+        <div class="obj"><img src="/icon-turtle.png" alt=""><span id="turtle-1">0</span></div>
+        <div class="obj"><img src="/icon-lord.png" alt=""><span id="lord-1">0</span></div>
+        <div class="obj"><span class="obj-t">🏯</span><span id="tower-1">0</span></div>
+      </div>
+      <div class="t-gold" id="gold-1">—</div>
+    </div>
+
+    <div class="top-center">
+      <div class="game-timer" id="game-timer">00:00</div>
+      <div class="kills-label">kills</div>
+      <div class="kills-row">
+        <span class="kl" id="kills-l">0</span>
+        <span class="ks">:</span>
+        <span class="kr" id="kills-r">0</span>
+      </div>
+    </div>
+
+    <div class="top-team right">
+      <div class="t-logo" id="tlogo-2"><img id="logo-2" alt=""><span class="fbadge" id="tbadge-2">T2</span></div>
+      <div class="t-name" id="tname-2">TEAM 2</div>
+      <div class="top-heroes" id="top-heroes-2"></div>
+      <div class="spacer"></div>
+      <div class="objs">
+        <div class="obj"><img src="/icon-turtle.png" alt=""><span id="turtle-2">0</span></div>
+        <div class="obj"><img src="/icon-lord.png" alt=""><span id="lord-2">0</span></div>
+        <div class="obj"><span class="obj-t">🏯</span><span id="tower-2">0</span></div>
+      </div>
+      <div class="t-gold" id="gold-2">—</div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM BAR ── -->
+  <div class="bottom">
+    <div id="rows"></div>
+  </div>
+
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const P = new URLSearchParams(location.search);
+const isDemo = P.get("demo") === "1";
+if (P.get("bg") === "1") document.body.classList.add("bg");
+
+const LANES = ["exp","jungle","mid","gold","roam"];
+const local = url => (url||"").replace(/^https?:\/\/[^/]+/,"");
+
+function fit() {
+  const s = Math.min(innerWidth/1920, innerHeight/1080);
+  $("stage").style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+fit(); addEventListener("resize", fit);
+
+/* ── demo data ── */
+function demoData() {
+  const mk = (names, hids, kda, iids) => LANES.map((lane,i) => ({
+    lane, name:names[i],
+    hero_image:`/images/pick/${hids[i]}.png`,
+    player_image:"/images/players/demo.png",
+    kill:kda[i][0], death:kda[i][1], assist:kda[i][2],
+    item_ids:iids[i]
+  }));
+  return {
+    state:"playing", game_time:"04:07",
+    teams:[
+      { campid:1, name:"FS SHARKZ", short:"FS", logo:"",
+        kills:5, money:"22.4k", tortoise:1, lord:0, tower:2, series_score:1,
+        players:mk(
+          ["Ashearth","Overone","Agetsive","Sharkz","Noarje"],
+          [80,89,21,46,65],
+          [[2,0,3],[1,1,2],[0,2,4],[3,0,1],[0,1,3]],
+          [[2001,2301,1020,2305,1001,2101],[2101,2302,1021,2001,0,0],
+           [2001,2305,1001,0,0,0],[2101,2001,2302,1020,1021,2305],[2001,2101,0,0,0,0]]
+        )
+      },
+      { campid:2, name:"BOX GAMING", short:"BOX", logo:"",
+        kills:3, money:"20.1k", tortoise:0, lord:1, tower:1, series_score:0,
+        players:mk(
+          ["Tringuyen","Qbot","Chip","Ciara","Mapu"],
+          [58,44,73,60,10],
+          [[1,0,2],[0,1,3],[1,2,1],[2,1,0],[0,2,2]],
+          [[2001,2301,1001,0,0,0],[2101,2302,1020,2305,0,0],
+           [2001,1021,2302,0,0,0],[2101,2001,1020,2305,1001,0],[2301,2001,0,0,0,0]]
+        )
+      }
+    ]
+  };
+}
+
+/* ── item slots HTML ── */
+function itemsHtml(p) {
+  return Array.from({length:6}, (_,i) => {
+    const id = (p.item_ids||[])[i];
+    return id ? `<div class="isl on"><img src="/images/items/${id}.png" alt=""></div>`
+              : `<div class="isl"></div>`;
+  }).join("");
+}
+
+/* ── build one MATCH row (both teams, same line) ── */
+function buildMatchRow(p1, p2, lane, score1, score2) {
+  const kda = p => `<span class="kk">${p.kill??0}</span>/<span class="kd">${p.death??0}</span>/<span class="ka">${p.assist??0}</span>`;
+  const row = document.createElement("div");
+  row.className = "mrow";
+  row.innerHTML = `
+    <div class="mr-left">
+      <div class="phero"><img src="${local(p1.hero_image)||""}" alt=""></div>
+      <div class="items">${itemsHtml(p1)}</div>
+      <div class="kda">${kda(p1)}</div>
+      <div class="pinfo"><div class="pname">${p1.name||"—"}</div></div>
+    </div>
+    <div class="mr-mid">
+      <div class="lane-ic"><img src="/images/lanes/${lane}.png" alt=""></div>
+    </div>
+    <div class="mr-right">
+      <div class="phero"><img src="${local(p2.hero_image)||""}" alt=""></div>
+      <div class="items">${itemsHtml(p2)}</div>
+      <div class="kda">${kda(p2)}</div>
+      <div class="pinfo"><div class="pname">${p2.name||"—"}</div></div>
+    </div>`;
+  return row;
+}
+
+/* ── render ── */
+function render(data) {
+  if (!data?.teams) return;
+  $("game-timer").textContent = data.game_time || "00:00";
+
+  for (const side of [1,2]) {
+    const team = data.teams.find(t=>t.campid===side) || data.teams[side-1];
+    if (!team) continue;
+
+    $(`tname-${side}`).textContent = team.short || team.name || `TEAM ${side}`;
+    $(`tbadge-${side}`).textContent = team.short || (team.name||"").slice(0,3).toUpperCase() || `T${side}`;
+    $(`gold-${side}`).textContent = team.money || "—";
+    $(`turtle-${side}`).textContent = team.tortoise ?? 0;
+    $(`lord-${side}`).textContent = team.lord ?? 0;
+    $(`tower-${side}`).textContent = team.tower ?? 0;
+
+    const logoUrl = local(team.logo||"");
+    if (logoUrl) { $(`logo-${side}`).src = logoUrl; $(`tlogo-${side}`).classList.add("has-logo"); }
+
+    // Top bar hero icons (lane order)
+    const heroesEl = $(`top-heroes-${side}`);
+    heroesEl.innerHTML = "";
+    LANES.forEach(lane => {
+      const p = (team.players||[]).find(x=>x.lane===lane);
+      const d = document.createElement("div");
+      d.className = "top-hero";
+      if (p?.hero_image) {
+        const img = document.createElement("img");
+        img.src = local(p.hero_image); img.alt = "";
+        d.appendChild(img);
+      }
+      heroesEl.appendChild(d);
+    });
+
+  }
+
+  // Kill counts
+  const t1 = data.teams.find(t=>t.campid===1) || data.teams[0];
+  const t2 = data.teams.find(t=>t.campid===2) || data.teams[1];
+  $("kills-l").textContent = t1?.kills ?? 0;
+  $("kills-r").textContent = t2?.kills ?? 0;
+
+  // Unified match rows (1 row per lane, both teams)
+  const rowsEl = $("rows");
+  rowsEl.innerHTML = "";
+  rowsEl.style.cssText = "display:flex;flex-direction:column;gap:3px;height:100%;";
+  LANES.forEach(lane => {
+    const p1 = (t1?.players||[]).find(x=>x.lane===lane) || {lane,name:"—",kill:0,death:0,assist:0};
+    const p2 = (t2?.players||[]).find(x=>x.lane===lane) || {lane,name:"—",kill:0,death:0,assist:0};
+    rowsEl.appendChild(buildMatchRow(p1, p2, lane));
+  });
+}
+
+/* ── poll ── */
+const POLL = 2000;
+async function poll() {
+  try {
+    if (isDemo) { render(demoData()); return; }
+    const res = await fetch("/ingame", {cache:"no-store"});
+    if (res.ok) { const j = await res.json(); render(Array.isArray(j) ? j[0] : j); }
+  } catch(e){}
+  setTimeout(poll, POLL);
+}
+poll();
+</script>
+</body>
+</html>

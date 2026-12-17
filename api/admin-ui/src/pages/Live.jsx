@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Dialog } from "@/components/ui/dialog";
 
 const STATE_LABELS = { end: "จบเกม" };
 const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
@@ -31,6 +32,7 @@ export default function Live() {
   const [sel, setSel] = useState({ 1: "", 2: "" });
   const [scores, setScores] = useState({});
   const selInit = useRef(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const teamObj = (short) => {
     const t = regTeams.find((x) => x.short === short);
@@ -115,11 +117,8 @@ export default function Live() {
     setScores({});
     saveScores({});
   }
-  function resetScores() {
-    if (!confirm("รีเซ็ตคะแนนทุกทีมเป็น 0?")) return;
-    resetScoresQuiet();
-    toast.ok("รีเซ็ตคะแนนแล้ว");
-  }
+  function resetScores() { setConfirmReset(true); }
+  function doReset() { setConfirmReset(false); resetScoresQuiet(); toast.ok("รีเซ็ตคะแนนแล้ว"); }
 
   // Keyboard: A/S = left −/+, K/L = right −/+ (ignored while typing in a field)
   useEffect(() => {
@@ -145,6 +144,19 @@ export default function Live() {
   return (
     <div className="space-y-6">
       <PageHeader title="Live" description="ควบคุมข้อมูลสดที่ขึ้นจอ vMix" />
+
+      <Dialog
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        title="รีเซ็ตคะแนน?"
+        description="คะแนนของทุกทีมจะกลับเป็น 0 ทันที ไม่สามารถย้อนกลับได้"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmReset(false)}>ยกเลิก</Button>
+            <Button variant="destructive" onClick={doReset}>รีเซ็ต</Button>
+          </>
+        }
+      />
 
       {/* status */}
       <Card>
@@ -202,10 +214,12 @@ export default function Live() {
                 );
               })}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={swap}><ArrowLeftRight /> สลับฝั่ง</Button>
               <Button variant="outline" onClick={clearSides}>ล้างทั้งสองฝั่ง</Button>
-              <Button variant="outline" onClick={resetScores}>รีเซ็ตคะแนน</Button>
+              <span className="ml-auto">
+                <Button variant="destructive" onClick={resetScores}>รีเซ็ตคะแนน</Button>
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -233,8 +247,8 @@ function computeHealth(status, live) {
     return live.updatedAt
       ? { color: "text-amber-400", dot: "bg-amber-400", text: "ใช้ข้อมูลสำรองอยู่ — " + live.error }
       : { color: "text-destructive", dot: "bg-destructive", text: "ดึงข้อมูลไม่ได้ — " + live.error };
-  if (age === null) return { color: "text-muted-foreground", dot: "bg-muted-foreground", text: "ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)" };
-  if (age > 10) return { color: "text-amber-400", dot: "bg-amber-400", text: `ไม่มีข้อมูลใหม่ ${age} วินาทีแล้ว — vMix ยังดึงข้อมูลอยู่ไหม?` };
+  if (age === null) return { color: "text-muted-foreground", dot: "bg-muted-foreground", text: "ยังไม่มีข้อมูล — กำลังรอข้อมูลจากเกม" };
+  if (age > 10) return { color: "text-amber-400", dot: "bg-amber-400", text: `ไม่ได้รับข้อมูลใหม่ ${age} วินาทีแล้ว — ตรวจสอบ Judge ID หรือสัญญาณเน็ต` };
   return { color: "text-emerald-400", dot: "bg-emerald-400", text: `ข้อมูลมาปกติ · อัปเดตล่าสุด ${age} วินาทีที่แล้ว` };
 }
 
