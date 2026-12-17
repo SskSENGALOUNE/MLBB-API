@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lane Matchup Intro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /*
+    5-lane matchup intro overlay — 1920×1080 transparent for vMix.
+    Shows all 5 lane matchups at game start (≤15s), auto-hides after ?dur= seconds.
+    URL: ?demo=1  ?dur=10  ?bg=1
+  */
+      :root {
+        --red: #e4141b;
+        --gold: #f5b335;
+        --ink: #16181d;
+        --bg: rgba(10, 12, 16, 0.96);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        font-family: "Oswald", Impact, "Arial Narrow", sans-serif;
+        color: #fff;
+      }
+      body.bg {
+        background: #0a0c10;
+      }
+
+      /* Stage: 1920×1080, scaled + centered in browser viewport */
+      .stage {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 1920px;
+        height: 1080px;
+        transform-origin: center center;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* ── Wrapper ── */
+      .wrap {
+        width: 1240px;
+        background: var(--bg);
+        border-radius: 20px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.07);
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .wrap.show {
+        animation: wrapIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      .wrap.hide {
+        animation: wrapOut 0.4s ease-in forwards;
+      }
+      @keyframes wrapIn {
+        from {
+          opacity: 0;
+          transform: scale(0.9);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      @keyframes wrapOut {
+        from {
+          opacity: 1;
+          transform: scale(1);
+        }
+        to {
+          opacity: 0;
+          transform: scale(1.04);
+        }
+      }
+
+      /* ── Header ── */
+      .header {
+        display: grid;
+        grid-template-columns: 1fr 80px 1fr;
+        height: 76px;
+      }
+      .hdr-team {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 28px;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      .hdr-team.left {
+        background: linear-gradient(
+          90deg,
+          var(--red),
+          rgba(228, 20, 27, 0.25),
+          transparent
+        );
+      }
+      .hdr-team.right {
+        background: linear-gradient(
+          -90deg,
+          var(--gold),
+          rgba(245, 179, 53, 0.25),
+          transparent
+        );
+        flex-direction: row-reverse;
+      }
+      .hdr-team.right .tname {
+        color: #fff;
+      }
+      .hdr-mid {
+        background: linear-gradient(180deg, var(--red), var(--gold));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "Anton", "Oswald", sans-serif;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 4px;
+        color: #fff;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+      .t-logo {
+        width: 48px;
+        height: 48px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: rgba(0, 0, 0, 0.35);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      .t-logo img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .t-logo img:not([src]) {
+        visibility: hidden;
+      }
+      .t-logo .fbadge {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .t-logo.has-logo .fbadge {
+        display: none;
+      }
+
+      /* ── Rows ── */
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 10px 14px 14px;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 72px 1fr;
+        height: 106px;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+
+      /* row slide animations — added after .wrap.show fires */
+      .wrap.show .row-left {
+        animation: slideL 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .wrap.show .row-right {
+        animation: slideR 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .wrap.show .row:nth-child(1) .row-left,
+      .wrap.show .row:nth-child(1) .row-right {
+        animation-delay: 0.55s;
+      }
+      .wrap.show .row:nth-child(2) .row-left,
+      .wrap.show .row:nth-child(2) .row-right {
+        animation-delay: 0.68s;
+      }
+      .wrap.show .row:nth-child(3) .row-left,
+      .wrap.show .row:nth-child(3) .row-right {
+        animation-delay: 0.81s;
+      }
+      .wrap.show .row:nth-child(4) .row-left,
+      .wrap.show .row:nth-child(4) .row-right {
+        animation-delay: 0.94s;
+      }
+      .wrap.show .row:nth-child(5) .row-left,
+      .wrap.show .row:nth-child(5) .row-right {
+        animation-delay: 1.07s;
+      }
+      @keyframes slideL {
+        from {
+          opacity: 0;
+          transform: translateX(-40px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes slideR {
+        from {
+          opacity: 0;
+          transform: translateX(40px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .row-left,
+      .row-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        background: rgba(255, 255, 255, 0.03);
+        opacity: 0; /* hidden until animation fires */
+      }
+      .wrap.show .row-left,
+      .wrap.show .row-right {
+        opacity: 1;
+      } /* animation handles the reveal */
+      .row-right {
+        flex-direction: row-reverse;
+      }
+
+      /* lane center column */
+      .row-mid {
+        background: rgba(0, 0, 0, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .lane-ic {
+        width: 46px;
+        height: 46px;
+      }
+      .lane-ic img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: brightness(0) invert(1);
+        opacity: 0.75;
+        display: block;
+      }
+
+      /* hero portrait */
+      .hero {
+        width: 76px;
+        height: 90px;
+        border-radius: 8px;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .row-left .hero {
+        border: 2px solid var(--red);
+      }
+      .row-right .hero {
+        border: 2px solid var(--gold);
+      }
+      .hero img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .hero img:not([src]) {
+        visibility: hidden;
+      }
+
+      /* player photo */
+      .photo {
+        width: 62px;
+        height: 80px;
+        border-radius: 7px;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .row-left .photo {
+        border: 2px solid rgba(228, 20, 27, 0.5);
+      }
+      .row-right .photo {
+        border: 2px solid rgba(245, 179, 53, 0.5);
+      }
+      .photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .photo img:not([src]) {
+        visibility: hidden;
+      }
+
+      /* text */
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+      .row-right .info {
+        text-align: right;
+      }
+      .pname {
+        font-size: 26px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      }
+      .lane-lbl {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        margin-top: 2px;
+      }
+      .row-left .lane-lbl {
+        color: var(--red);
+      }
+      .row-right .lane-lbl {
+        color: var(--gold);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <div class="wrap" id="wrap">
+        <!-- Header -->
+        <div class="header">
+          <div class="hdr-team left">
+            <div class="t-logo" id="tlogo-1">
+              <img id="logo-1" alt="" /><span class="fbadge" id="tbadge-1"
+                >T1</span
+              >
+            </div>
+            <span class="tname" id="tname-1">TEAM 1</span>
+          </div>
+          <div class="hdr-mid">VS</div>
+          <div class="hdr-team right">
+            <div class="t-logo" id="tlogo-2">
+              <img id="logo-2" alt="" /><span class="fbadge" id="tbadge-2"
+                >T2</span
+              >
+            </div>
+            <span class="tname" id="tname-2">TEAM 2</span>
+          </div>
+        </div>
+
+        <!-- Rows (injected by JS) -->
+        <div class="rows" id="rows"></div>
+      </div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const P = new URLSearchParams(location.search);
+      const isDemo = P.get("demo") === "1";
+      const SHOW_DUR = (Number(P.get("dur")) || 10) * 1000;
+      if (P.get("bg") === "1") document.body.classList.add("bg");
+
+      const LANES = ["exp", "jungle", "mid", "gold", "roam"];
+      const LANE_LBL = {
+        exp: "EXP Lane",
+        jungle: "Jungle",
+        mid: "Mid Lane",
+        gold: "Gold Lane",
+        roam: "Roam",
+      };
+      const local = (url) => (url || "").replace(/^https?:\/\/[^/]+/, "");
+
+      /* ── center stage in browser viewport ── */
+      function fit() {
+        const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+        $("stage").style.transform = `translate(-50%,-50%) scale(${s})`;
+      }
+      fit();
+      addEventListener("resize", fit);
+
+      /* ── demo data ── */
+      function demo() {
+        const mk = (names, hids) =>
+          LANES.map((lane, i) => ({
+            lane,
+            name: names[i],
+            hero_image: `/images/pick/${hids[i]}.png`,
+            player_image: "/images/players/demo.png",
+          }));
+        return {
+          state: "playing",
+          game_time: "00:05",
+          teams: [
+            {
+              campid: 1,
+              name: "TEAM ALPHA",
+              short: "ALP",
+              logo: "",
+              players: mk(
+                ["Kairi", "KarlTzy", "Wise", "Yawi", "OhMyV33nus"],
+                [80, 89, 21, 46, 65],
+              ),
+            },
+            {
+              campid: 2,
+              name: "TEAM BRAVO",
+              short: "BRV",
+              logo: "",
+              players: mk(
+                ["Haze", "Kelra", "Dlar", "Alberttt", "NathZz"],
+                [58, 44, 73, 60, 10],
+              ),
+            },
+          ],
+        };
+      }
+
+      /* ── render ── */
+      let shown = false,
+        hideTimer = null;
+
+      function render(data) {
+        if (!data?.teams?.length) return;
+
+        for (const side of [1, 2]) {
+          const team =
+            data.teams.find((t) => t.campid === side) || data.teams[side - 1];
+          if (!team) continue;
+          const short =
+            team.short ||
+            (team.name || "").slice(0, 3).toUpperCase() ||
+            `T${side}`;
+          $(`tname-${side}`).textContent =
+            team.short || team.name || `TEAM ${side}`;
+          $(`tbadge-${side}`).textContent = short;
+          const logoUrl = local(team.logo);
+          if (logoUrl) {
+            $(`logo-${side}`).src = logoUrl;
+            $(`tlogo-${side}`).classList.add("has-logo");
+          }
+        }
+
+        const t1 = data.teams.find((t) => t.campid === 1) || data.teams[0];
+        const t2 = data.teams.find((t) => t.campid === 2) || data.teams[1];
+
+        const rows = $("rows");
+        rows.innerHTML = "";
+        for (const lane of LANES) {
+          const p1 = (t1.players || []).find((p) => p.lane === lane) || {
+            lane,
+            name: "—",
+          };
+          const p2 = (t2.players || []).find((p) => p.lane === lane) || {
+            lane,
+            name: "—",
+          };
+
+          const row = document.createElement("div");
+          row.className = "row";
+          row.innerHTML = `
+      <div class="row-left">
+        <div class="hero"><img src="${local(p1.hero_image) || ""}" alt=""></div>
+        <div class="photo"><img src="${local(p1.player_image) || ""}" alt=""></div>
+        <div class="info">
+          <div class="pname">${p1.name || "—"}</div>
+          <div class="lane-lbl">${LANE_LBL[lane] || lane}</div>
+        </div>
+      </div>
+      <div class="row-mid">
+        <div class="lane-ic"><img src="/images/lanes/${lane}.png" alt="${lane}"></div>
+      </div>
+      <div class="row-right">
+        <div class="hero"><img src="${local(p2.hero_image) || ""}" alt=""></div>
+        <div class="photo"><img src="${local(p2.player_image) || ""}" alt=""></div>
+        <div class="info">
+          <div class="pname">${p2.name || "—"}</div>
+          <div class="lane-lbl">${LANE_LBL[lane] || lane}</div>
+        </div>
+      </div>`;
+          rows.appendChild(row);
+        }
+
+        if (!shown) {
+          shown = true;
+          $("wrap").classList.add("show");
+          hideTimer = setTimeout(() => {
+            $("wrap").classList.remove("show");
+            $("wrap").classList.add("hide");
+          }, SHOW_DUR);
+        }
+      }
+
+      /* ── poll ── */
+      const POLL = 1500;
+      let lastRoom = null;
+
+      async function poll() {
+        try {
+          if (isDemo) {
+            render(demo());
+            return;
+          }
+          const res = await fetch("/ingame", { cache: "no-store" });
+          if (!res.ok) {
+            setTimeout(poll, POLL);
+            return;
+          }
+          const data = await res.json();
+
+          const room = data.roomname || "";
+          if (room && room !== lastRoom) {
+            lastRoom = room;
+            shown = false;
+            if (hideTimer) {
+              clearTimeout(hideTimer);
+              hideTimer = null;
+            }
+            const w = $("wrap");
+            w.classList.remove("show", "hide");
+            w.style.opacity = "0";
+          }
+
+          const [mm, ss] = (data.game_time || "00:00").split(":").map(Number);
+          if (mm * 60 + ss <= 15 && data.state === "playing" && !shown)
+            render(data);
+        } catch (e) {}
+        setTimeout(poll, POLL);
+      }
+
+      poll();
+    </script>
+  </body>
+</html>
