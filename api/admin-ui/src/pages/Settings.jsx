@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { UserPlus, KeyRound, Trash2, ShieldAlert } from "lucide-react";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/useMe";
+import { useMe, useCanEdit } from "@/lib/useMe";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,8 +12,10 @@ import { Badge } from "@/components/ui/badge";
 
 export default function Settings() {
   const { me, auth, ready } = useMe();
+  const canEdit = useCanEdit();
   const toast = useToast();
   const isLive = !auth || me?.role === "live";
+  const origin = window.location.origin;
 
   const [users, setUsers] = useState([]);
   const [uName, setUName] = useState("");
@@ -84,7 +86,29 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ตั้งค่า" description="จัดการผู้ใช้และรหัสผ่านของคุณ" />
+      <PageHeader title="ตั้งค่า" description="Judge ID, vMix, ผู้ใช้ และรหัสผ่าน" />
+
+      {/* Judge ID */}
+      {canEdit && <JudgeCard toast={toast} />}
+
+      {/* vMix Links */}
+      <Card>
+        <CardHeader><CardTitle>ลิงก์สำหรับ vMix</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          {[
+            ["ระหว่างเกม", "/vmix-data"],
+            ["หลังจบเกม", "/postdata"],
+            ["Draft overlay", "/draft-overlay"],
+            ["End-match", "/endmatch-overlay"],
+            ["Player of the Game", "/mvp-overlay"],
+          ].map(([label, path]) => (
+            <div key={path} className="flex flex-wrap items-center gap-2">
+              <span className="w-40 text-muted-foreground">{label}:</span>
+              <code className="rounded bg-secondary px-2 py-0.5 text-xs">{origin + path}</code>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Users */}
       <Card>
@@ -159,5 +183,57 @@ export default function Settings() {
         </Card>
       )}
     </div>
+  );
+}
+
+function JudgeCard({ toast }) {
+  const [status, setStatus] = useState(null);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function loadStatus() {
+    try { setStatus(await api("/api/status")); } catch { /* ignore */ }
+  }
+  useEffect(() => { loadStatus(); }, []);
+
+  const recent = status?.recentJudges || [];
+  const current = status?.judgeId;
+
+  async function submit(judgeId) {
+    const id = (judgeId ?? value).trim();
+    if (!id) return;
+    setBusy(true);
+    try {
+      const data = await api("/api/settings", { method: "POST", body: { judgeId: id } });
+      toast.ok(`บันทึกแล้ว — บัญชีนี้มีประวัติ ${data.battleCount} แมตช์`);
+      setValue("");
+      loadStatus();
+    } catch (err) { toast.error(err.message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>Judge ID (บัญชีกรรมการ)</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="text-sm text-muted-foreground">ใช้อยู่: <span className="font-medium text-foreground">{current || "—"}</span></div>
+        <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <Input value={value} inputMode="numeric" autoComplete="off" placeholder="Game ID ของบัญชีกรรมการ เช่น 76751172" onChange={(e) => setValue(e.target.value)} />
+          <Button type="submit" disabled={busy}>{busy ? "กำลังตรวจสอบ…" : "ตรวจสอบและบันทึก"}</Button>
+        </form>
+        {recent.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-xs text-muted-foreground">ID ที่เคยใช้ล่าสุด</div>
+            <div className="flex flex-wrap gap-2">
+              {recent.map((id) => (
+                <Button key={id} variant={id === current ? "default" : "outline"} size="sm" disabled={id === current || busy} onClick={() => submit(id)}>
+                  {id === current ? `${id} ✓` : id}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Minus, Plus, ArrowLeftRight, Upload, Trash2, Save, BarChart3 } from "lucide-react";
+import { Minus, Plus, ArrowLeftRight, Upload, Trash2, BarChart3 } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useCanEdit } from "@/lib/useMe";
@@ -32,8 +31,6 @@ export default function Live() {
   const [sel, setSel] = useState({ 1: "", 2: "" });
   const [scores, setScores] = useState({});
   const selInit = useRef(false);
-
-  const origin = window.location.origin;
 
   const teamObj = (short) => {
     const t = regTeams.find((x) => x.short === short);
@@ -214,40 +211,8 @@ export default function Live() {
         </Card>
       )}
 
-      {/* roster */}
+      {/* roster (collapsible) */}
       <RosterCard status={status} toast={toast} onChange={loadStatus} />
-
-      {/* active tournament (compact — it's set once on the Tournaments page) */}
-      <Card>
-        <CardContent className="flex items-center gap-3 py-4 text-sm">
-          {status?.activeTournament?.logo && <img src={localUrl(status.activeTournament.logo)} alt="" className="size-9 shrink-0 object-contain" />}
-          <span className="text-muted-foreground">ทัวร์:</span>
-          <span className="font-medium">{status?.activeTournament?.name || "(ยังไม่ตั้ง)"}</span>
-          <Link to="/tournaments" className="ml-auto text-primary hover:underline">เปลี่ยน →</Link>
-        </CardContent>
-      </Card>
-
-      {/* judge id (setup — rarely touched during a broadcast) */}
-      {canEdit && <JudgeCard status={status} toast={toast} onSaved={loadStatus} />}
-
-      {/* vMix links */}
-      <Card>
-        <CardHeader><CardTitle>ลิงก์สำหรับ vMix</CardTitle></CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {[
-            ["ระหว่างเกม", "/vmix-data"],
-            ["หลังจบเกม", "/postdata"],
-            ["Draft overlay", "/draft-overlay"],
-            ["End-match", "/endmatch-overlay"],
-            ["Player of the Game", "/mvp-overlay"],
-          ].map(([label, path]) => (
-            <div key={path} className="flex flex-wrap items-center gap-2">
-              <span className="w-40 text-muted-foreground">{label}:</span>
-              <code className="rounded bg-secondary px-2 py-0.5 text-xs">{origin + path}</code>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
     </div>
   );
 }
@@ -410,8 +375,9 @@ function RoundSection({ toast, scores, resetScores }) {
   );
 }
 
-// ---- Roster (in-room players) ----
+// ---- Roster (in-room players, collapsible) ----
 function RosterCard({ status, toast, onChange }) {
+  const [expanded, setExpanded] = useState(false);
   const photoInput = useRef(null);
   const uploadFor = useRef(null);
   const players = status?.players || [];
@@ -423,18 +389,14 @@ function RosterCard({ status, toast, onChange }) {
       await api(`/api/players/${roleid}`, { method: "POST", body: { lane } });
       toast.ok(`บันทึกเลนของ Game ID ${roleid} แล้ว`);
       onChange();
-    } catch (err) {
-      toast.error(err.message);
-    }
+    } catch (err) { toast.error(err.message); }
   }
   async function removePhoto(roleid) {
     try {
       await api(`/api/players/${roleid}/photo`, { method: "DELETE" });
       toast.ok(`ลบรูปของ Game ID ${roleid} แล้ว`);
       onChange();
-    } catch (err) {
-      toast.error(err.message);
-    }
+    } catch (err) { toast.error(err.message); }
   }
   function pickPhoto(roleid) {
     uploadFor.current = roleid;
@@ -450,101 +412,57 @@ function RosterCard({ status, toast, onChange }) {
       await api(`/api/players/${roleid}/photo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
       toast.ok(`อัปโหลดรูปของ Game ID ${roleid} แล้ว`);
       onChange();
-    } catch (err) {
-      toast.error(err.message);
-    }
+    } catch (err) { toast.error(err.message); }
   }
 
   return (
     <Card>
-      <CardHeader><CardTitle>นักแข่งในห้องตอนนี้ (รูป + เลน)</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
-        {players.length === 0 ? (
-          <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</p>
-        ) : (
-          <div className="grid gap-5 lg:grid-cols-2">
-            {[1, 2].map((campid) => (
-              <div key={campid}>
-                <h3 className={cn("mb-2 text-sm font-semibold", campid === 1 ? "text-blue-400" : "text-red-400")}>
-                  {SIDE_LABELS[campid]}
-                  {teams?.[campid]?.name ? " · " + teams[campid].name : ""}
-                </h3>
-                <div className="space-y-2">
-                  {players.filter((p) => p.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0)).map((p) => (
-                    <div key={p.roleid} className="flex items-center gap-3 rounded-md border border-border p-2.5">
-                      <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{p.name}</div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <span>ID {p.roleid}</span>
-                          <Badge variant={p.registered ? "success" : "secondary"}>{p.registered ? p.team || "ลงทะเบียนแล้ว" : "ยังไม่ลงทะเบียน"}</Badge>
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <Select value={p.lane || ""} className="h-8 text-xs" onChange={(e) => saveLane(p.roleid, e.target.value)}>
-                            <option value="">— เลน —</option>
-                            {lanes.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
-                          </Select>
-                          <Button variant="outline" size="icon" className="size-8" onClick={() => pickPhoto(p.roleid)} title="อัปโหลดรูป"><Upload /></Button>
-                          {p.photo && <Button variant="outline" size="icon" className="size-8" onClick={() => removePhoto(p.roleid)} title="ลบรูป"><Trash2 /></Button>}
+      <button type="button" className="flex w-full items-center justify-between px-6 py-4" onClick={() => setExpanded(!expanded)}>
+        <span className="text-lg font-semibold">นักแข่งในห้อง ({players.length})</span>
+        <span className={cn("text-muted-foreground transition-transform", expanded && "rotate-180")}>▼</span>
+      </button>
+      {expanded && (
+        <CardContent className="space-y-4 pt-0">
+          {players.length === 0 ? (
+            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</p>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {[1, 2].map((campid) => (
+                <div key={campid}>
+                  <h3 className={cn("mb-2 text-sm font-semibold", campid === 1 ? "text-blue-400" : "text-red-400")}>
+                    {SIDE_LABELS[campid]}
+                    {teams?.[campid]?.name ? " · " + teams[campid].name : ""}
+                  </h3>
+                  <div className="space-y-2">
+                    {players.filter((p) => p.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0)).map((p) => (
+                      <div key={p.roleid} className="flex items-center gap-3 rounded-md border border-border p-2.5">
+                        <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium">{p.name}</div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span>ID {p.roleid}</span>
+                            <Badge variant={p.registered ? "success" : "secondary"}>{p.registered ? p.team || "ลงทะเบียนแล้ว" : "ยังไม่ลงทะเบียน"}</Badge>
+                          </div>
+                          <div className="mt-2 flex items-center gap-2">
+                            <Select value={p.lane || ""} className="h-8 text-xs" onChange={(e) => saveLane(p.roleid, e.target.value)}>
+                              <option value="">— เลน —</option>
+                              {lanes.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
+                            </Select>
+                            <Button variant="outline" size="icon" className="size-8" onClick={() => pickPhoto(p.roleid)} title="อัปโหลดรูป"><Upload /></Button>
+                            {p.photo && <Button variant="outline" size="icon" className="size-8" onClick={() => removePhoto(p.roleid)} title="ลบรูป"><Trash2 /></Button>}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto} />
-      </CardContent>
-    </Card>
-  );
-}
-
-// ---- Judge ID ----
-function JudgeCard({ status, toast, onSaved }) {
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const recent = status?.recentJudges || [];
-  const current = status?.judgeId;
-
-  async function submit(judgeId) {
-    const id = (judgeId ?? value).trim();
-    if (!id) return;
-    setBusy(true);
-    try {
-      const data = await api("/api/settings", { method: "POST", body: { judgeId: id } });
-      toast.ok(`บันทึกแล้ว — บัญชีนี้มีประวัติ ${data.battleCount} แมตช์`);
-      setValue("");
-      onSaved();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card>
-      <CardHeader><CardTitle>เปลี่ยน Judge ID (บัญชีกรรมการ)</CardTitle></CardHeader>
-      <CardContent className="space-y-3">
-        <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <Input value={value} inputMode="numeric" autoComplete="off" placeholder="Game ID ของบัญชีกรรมการ เช่น 76751172" onChange={(e) => setValue(e.target.value)} />
-          <Button type="submit" disabled={busy}>{busy ? "กำลังตรวจสอบ…" : "ตรวจสอบและบันทึก"}</Button>
-        </form>
-        {recent.length > 0 && (
-          <div>
-            <div className="mb-1.5 text-xs text-muted-foreground">ID ที่เคยใช้ล่าสุด</div>
-            <div className="flex flex-wrap gap-2">
-              {recent.map((id) => (
-                <Button key={id} variant={id === current ? "default" : "outline"} size="sm" disabled={id === current || busy} onClick={() => submit(id)}>
-                  {id === current ? `${id} ✓ ใช้อยู่` : id}
-                </Button>
               ))}
             </div>
-          </div>
-        )}
-      </CardContent>
+          )}
+          <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto} />
+        </CardContent>
+      )}
     </Card>
   );
 }
+

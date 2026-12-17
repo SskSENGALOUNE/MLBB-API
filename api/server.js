@@ -1072,8 +1072,12 @@ app.delete("/api/registry/teams/:id", (req, res) => {
 
 // Register or update a player by Game ID; only the fields sent are changed
 app.post("/api/registry/players", (req, res) => {
-  const gameId = String(req.body?.game_id ?? "").trim();
-  if (!isRoleId(gameId) || gameId.length > 20) return res.status(400).json({ error: "Game ID ต้องเป็นตัวเลขเท่านั้น" });
+  let gameId = String(req.body?.game_id ?? "").trim();
+  if (!gameId) {
+    gameId = String(Date.now());
+  } else if (!isRoleId(gameId) || gameId.length > 20) {
+    return res.status(400).json({ error: "Game ID ต้องเป็นตัวเลขเท่านั้น" });
+  }
   const fields = {};
   if (req.body.name !== undefined) fields.name = cleanText(req.body.name);
   if (req.body.lane !== undefined) {

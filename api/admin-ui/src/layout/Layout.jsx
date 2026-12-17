@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Radio, Users, Trophy, Target, BarChart3, Settings as SettingsIcon, Menu, LogOut, Gamepad2 } from "lucide-react";
+import { Radio, Users, Trophy, Settings as SettingsIcon, Menu, LogOut, Gamepad2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -9,9 +9,7 @@ import { useMe } from "@/lib/useMe";
 const NAV = [
   { to: "/", label: "Live", icon: Radio, end: true },
   { to: "/teams", label: "ทีม", icon: Users },
-  { to: "/tournaments", label: "ทัวร์", icon: Trophy },
-  { to: "/rounds", label: "รอบ", icon: Target },
-  { to: "/stats", label: "สถิติ", icon: BarChart3 },
+  { to: "/tournaments", label: "ทัวร์ & รอบ", icon: Trophy },
   { to: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
 ];
 
@@ -34,7 +32,7 @@ export function Layout({ children }) {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-border bg-card transition-transform md:static md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex h-screen w-60 flex-col border-r border-border bg-card transition-transform md:sticky md:top-0 md:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -42,7 +40,7 @@ export function Layout({ children }) {
           <Gamepad2 className="size-6 text-primary" />
           <span>MLBB Live</span>
         </div>
-        <nav className="flex flex-1 flex-col gap-1 px-3">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}

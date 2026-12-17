@@ -176,17 +176,13 @@
     background: radial-gradient(circle at 50% 42%, var(--side-soft), transparent 68%);
     transition: opacity .45s ease, transform .6s cubic-bezier(.16, 1, .3, 1);
   }
-  .card .lane-icon svg { width: 72px; height: 72px; margin-top: -34px; filter: drop-shadow(0 0 14px var(--side-soft)); }
-  /* Optional custom icon from images/lanes/<lane>.png replaces the built-in one */
-  /* The PNG is used as a shape (mask) and painted in the team colour; the <img> only checks the file exists */
+  .card .lane-icon svg { width: 72px; height: 72px; margin-top: -34px; filter: drop-shadow(0 0 14px var(--side-soft)); display: none; }
   .card .lane-icon img { display: none; }
   .card .lane-icon .mask {
-    width: 80px; height: 80px; margin-top: -34px; display: none; background: currentColor;
+    width: 80px; height: 80px; background: currentColor;
     -webkit-mask: var(--lane-url) center / contain no-repeat; mask: var(--lane-url) center / contain no-repeat;
     filter: drop-shadow(0 0 14px var(--side-soft));
   }
-  .card.has-lane-img .lane-icon .mask { display: block; }
-  .card.has-lane-img .lane-icon svg { display: none; }
   .card.picking .lane-icon, .card.locked .lane-icon { opacity: 0; transform: scale(.75); }
 
   /* Player photo slides up when it's their turn to pick */
@@ -220,8 +216,8 @@
     position: absolute; inset: auto 0 0 0; height: 46%; z-index: 1;
     background: linear-gradient(to top, rgba(4, 7, 14, .96) 15%, transparent);
   }
-  .card .info { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 9px; }
-  .card .lane { font-size: 13px; letter-spacing: 2px; color: var(--side); }
+  .card .info { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 9px; display: flex; flex-direction: column; justify-content: flex-end; height: 44px; }
+  .card .lane { font-size: 13px; letter-spacing: 2px; color: var(--side); line-height: 1; }
   .card .pname {
     font-size: 21px; font-weight: 700; text-transform: uppercase; line-height: 1.15;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -367,9 +363,7 @@ const LANE_ICON = {
 function setLaneIcon(slot, lane) {
   if (slot.lane === lane) return;
   slot.lane = lane;
-  slot.el.querySelector(".lane-icon svg").innerHTML = LANE_ICON[lane] || "";
   slot.el.style.setProperty("--lane-url", lane ? `url("/images/lanes/${lane}.png")` : "none");
-  optionalImage(slot.el.querySelector(".lane-icon img"), slot.el, "has-lane-img", lane ? `/images/lanes/${lane}.png` : "");
 }
 
 // Team logo file is named after the short name from /admin (e.g. images/teams/LEON.png)

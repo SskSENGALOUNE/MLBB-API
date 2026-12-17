@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, Trash2, Upload, ImageOff } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, ImageOff, BarChart3 } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { useCanEdit } from "@/lib/useMe";
 import { localUrl } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,11 +13,13 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
-import { BarChart3 } from "lucide-react";
 
 const EMPTY = { id: null, name: "", accent: "#f2b155", record: false, category: "" };
 const CATEGORY = { men: "ชาย", women: "หญิง", mixed: "รวม" };
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "");
+
+const BO_LABEL = { 0: "—", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
+const EMPTY_ROUND = { id: null, name: "", title: "", bo: 0 };
 
 export default function Tournaments() {
   const canEdit = useCanEdit();
@@ -196,6 +198,116 @@ export default function Tournaments() {
           </div>
         </div>
       </Dialog>
+
+      {/* ========== ROUNDS SECTION ========== */}
+      <RoundsSection canEdit={canEdit} toast={toast} />
     </div>
+  );
+}
+
+function RoundsSection({ canEdit, toast }) {
+  const [rounds, setRounds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(EMPTY_ROUND);
+  const [open, setOpen] = useState(false);
+
+  async function load() {
+    try {
+      const { rounds } = await api("/api/rounds");
+      setRounds(rounds);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function save() {
+    if (!form.name.trim()) return toast.error("ต้องใส่ชื่อรอบ");
+    try {
+      await api("/api/rounds", { method: "POST", body: { ...form, bo: Number(form.bo) } });
+      toast.ok(form.id ? "แก้ไขรอบแล้ว" : "เพิ่มรอบแล้ว");
+      setOpen(false);
+      load();
+    } catch (err) { toast.error(err.message); }
+  }
+
+  async function remove(r) {
+    if (!confirm(`ลบรอบ ${r.name}?`)) return;
+    try {
+      await api(`/api/rounds/${r.id}`, { method: "DELETE" });
+      toast.ok("ลบแล้ว");
+      load();
+    } catch (err) { toast.error(err.message); }
+  }
+
+  return (
+    <>
+      <Card className="mt-8">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>จัดการรอบ</CardTitle>
+            {canEdit && <Button size="sm" onClick={() => { setForm(EMPTY_ROUND); setOpen(true); }}><Plus className="size-4" /> เพิ่มรอบ</Button>}
+          </div>
+          <p className="text-sm text-muted-foreground">สร้างรอบไว้ล่วงหน้า (รอบ 4 ทีม, รอบชิง ฯลฯ) — เลือกรอบที่ใช้จริงที่หน้า Live</p>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-sm text-muted-foreground">กำลังโหลด…</p>
+          ) : rounds.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">ยังไม่มีรอบ</p>
+          ) : (
+            <div className="space-y-2">
+              {rounds.map((r) => (
+                <div key={r.id} className="flex items-center gap-4 rounded-lg border border-border p-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{r.name}</div>
+                    <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                      {r.bo > 0 && <Badge variant="secondary">{BO_LABEL[r.bo]}</Badge>}
+                      {r.title && <span>{r.title}</span>}
+                    </div>
+                  </div>
+                  {canEdit && (
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: r.id, name: r.name, title: r.title || "", bo: r.bo || 0 }); setOpen(true); }}><Pencil className="size-4" /></Button>
+                      <Button variant="outline" size="icon" onClick={() => remove(r)}><Trash2 className="size-4" /></Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={form.id ? "แก้ไขรอบ" : "เพิ่มรอบ"}
+        footer={<><Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button><Button onClick={save}>{form.id ? "บันทึก" : "เพิ่ม"}</Button></>}
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>ชื่อรอบ</Label>
+            <Input value={form.name} maxLength={40} placeholder="เช่น รอบ 4 ทีม / รอบชิง" onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>หัวข้อจอสรุป (ไม่ใส่ก็ได้)</Label>
+            <Input value={form.title} maxLength={40} placeholder="เช่น GRAND FINAL" onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Best of</Label>
+            <Select value={form.bo} onChange={(e) => setForm({ ...form, bo: Number(e.target.value) })}>
+              <option value={0}>—</option>
+              <option value={1}>BO1</option>
+              <option value={3}>BO3</option>
+              <option value={5}>BO5</option>
+              <option value={7}>BO7</option>
+            </Select>
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }

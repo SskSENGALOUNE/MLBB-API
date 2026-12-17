@@ -53,9 +53,6 @@
   .alert .team { margin-top: 8px; font-size: 26px; font-weight: 700; letter-spacing: 2px; color: var(--c); text-transform: uppercase; }
   .alert .logo { width: 70px; height: 70px; object-fit: contain; flex: none; display: none; }
   .alert.has-logo .logo { display: block; }
-  .alert .players { display: flex; gap: 6px; flex: none; }
-  .alert .players img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 2px solid var(--c); }
-  .alert .players:empty { display: none; }
 
   .debug { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 14px system-ui, sans-serif; color: #6b7280; display: none; }
   body.show-debug .debug { display: block; }
@@ -67,7 +64,6 @@
     <div class="icon" id="icon"></div>
     <img class="logo" id="logo" alt="">
     <div class="txt"><div class="ev" id="ev"></div><div class="team" id="team"></div></div>
-    <div class="players" id="players"></div>
   </div>
   <div class="debug" id="debug"></div>
 </div>
@@ -87,7 +83,9 @@ const ICON = {
   turtle: '/icon-turtle.png',
   lord: '/icon-lord.png'
 };
-const LABEL = { turtle: "TURTLE SLAIN", lord: "LORD SLAIN" };
+// Preload icons so they appear instantly with the banner
+Object.values(ICON).forEach(src => { const img = new Image(); img.src = src; });
+const LABEL = { turtle: "TURTLE KILLED", lord: "LORD KILLED" };
 
 // ---------- banner queue ----------
 const queue = [];
@@ -104,19 +102,19 @@ function pump() {
   $("team").textContent = team.short ? `${team.short} TEAM` : "";
   const logoUrl = localUrl(team.logo);
   a.classList.toggle("has-logo", !!logoUrl);
-  if (logoUrl) $("logo").src = logoUrl; else $("logo").removeAttribute("src");
-  const pl = $("players");
-  pl.innerHTML = "";
-  for (const p of (team.players || []).slice(0, 5)) {
-    const src = localUrl(p.image || p.player_image);
-    if (!src) continue;
-    const img = document.createElement("img");
-    img.src = src;
-    img.alt = p.name || "";
-    pl.appendChild(img);
+
+  function show() {
+    a.classList.remove("show"); void a.offsetWidth; a.classList.add("show");
+    setTimeout(() => { busy = false; pump(); }, 4500);
   }
-  a.classList.remove("show"); void a.offsetWidth; a.classList.add("show");
-  setTimeout(() => { busy = false; pump(); }, 4500); // a touch longer than the animation
+  if (logoUrl) {
+    const img = $("logo");
+    img.onload = img.onerror = show;
+    img.src = logoUrl;
+  } else {
+    $("logo").removeAttribute("src");
+    show();
+  }
 }
 
 // ---------- watch /ingame for turtle / lord kills ----------

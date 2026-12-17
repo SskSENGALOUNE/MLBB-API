@@ -28,9 +28,7 @@
   html, body {
     margin: 0; width: 100%; height: 100%; overflow: hidden; color: #fff;
     font-family: "Oswald", Impact, "Arial Narrow", "Noto Sans Thai", "Noto Sans Lao", sans-serif;
-    background:
-      url("/images/logo/mvp-bg.png") center / cover no-repeat,
-      linear-gradient(160deg, #eef2f7 0%, #c8d2df 55%, #aeb9c7 100%);
+    background: transparent;
   }
   body.transparent { background: transparent; }
   .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
@@ -59,21 +57,21 @@
   .pips.l span.on { background: var(--red); border-color: var(--red); }
   .pips.r span.on { background: var(--gold); border-color: var(--gold); }
 
-  .title { top: 40px; left: 50%; width: 520px; transform: translateX(-50%); text-align: center; line-height: 1; }
-  .title .bo { font-size: 26px; font-weight: 600; letter-spacing: 3px; color: var(--ink); }
-  .title .main { margin-top: 4px; font-size: 68px; font-weight: 700; color: var(--red); text-transform: uppercase; font-family: "Anton", "Oswald", sans-serif; }
-  .title .sub { margin-top: 6px; font-size: 24px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
+  .title { display: none; }
 
   /* red→gold divider + sword */
-  .rule { top: 212px; left: 48px; right: 48px; height: 5px; background: linear-gradient(90deg, var(--red), var(--red) 48%, var(--gold) 52%, var(--gold)); box-shadow: 0 2px 6px rgba(0,0,0,.2); }
-  .ornament { top: 212px; left: 50%; width: 340px; height: 340px; transform: translate(-50%, -50%) rotate(-90deg); filter: drop-shadow(0 4px 10px rgba(0,0,0,.25)); }
+  .rule { display: none; }
+  .ornament { display: none; }
 
   /* ---------- player rows ---------- */
   /* per-side colour */
   .side-l { --c: var(--red); } .side-r { --c: var(--gold); }
 
+  .hero-portrait { width: 90px; height: 120px; overflow: hidden; background: var(--slot); border: 2px solid var(--c); }
+  .hero-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
   .spell { width: 72px; height: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .spell .ring { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--c); overflow: hidden; background: var(--slot); }
+  .spell .ring { width: 56px; height: 56px; border-radius: 8px; border: 3px solid var(--c); overflow: hidden; background: var(--slot); }
   .spell .ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .spell .lvl { font-size: 22px; font-weight: 700; line-height: 1; font-family: "Anton", "Oswald", sans-serif; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
 
@@ -81,8 +79,8 @@
   .side-r .info { border-left: 0; border-right: 4px solid var(--c); text-align: right; }
   .info .who { display: flex; align-items: center; gap: 8px; }
   .side-r .info .who { flex-direction: row-reverse; }
-  .info .lane { width: 24px; height: 24px; flex: none; color: var(--c); }
-  .info .lane svg { width: 24px; height: 24px; }
+  .info .lane { width: 24px; height: 24px; flex: none; }
+  .info .lane img { width: 24px; height: 24px; object-fit: contain; display: block; }
   .info .lane.unknown { display: none; }
   .info .pname { font-size: 24px; font-weight: 600; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
   .info .stats { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
@@ -95,6 +93,9 @@
   .items .slot.filled { border-width: 0; }
   .items .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+  .player-img { width: 90px; height: 120px; overflow: hidden; background: var(--slot); border: 2px solid var(--c); }
+  .player-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
   /* ---------- centre column ---------- */
   .center { top: 238px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; }
   .center .gt-label { font-size: 26px; font-weight: 700; letter-spacing: 3px; color: var(--ink); }
@@ -105,7 +106,9 @@
   .stat .v { font-size: 42px; font-weight: 700; color: var(--ink); font-family: "Anton", "Oswald", sans-serif; }
   .stat .v.a { text-align: right; padding-right: 20px; } .stat .v.b { text-align: left; padding-left: 20px; }
   .stat .v.a.lead { color: var(--red); } .stat .v.b.lead { color: var(--gold); }
-  .stat .icon svg { width: 46px; height: 46px; color: var(--red); }
+  .stat .icon { display: flex; justify-content: center; }
+  .stat .icon svg { display: none; }
+  .stat .icon .stat-name { font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--muted); }
 
   .sponsor { top: 946px; left: 50%; width: 420px; transform: translateX(-50%); text-align: center; display: none; }
   .sponsor .label { font-size: 20px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
@@ -233,26 +236,36 @@ for (const side of [1, 2]) {
     const info = document.createElement("div");
     info.className = "abs info";
     info.style.cssText = `top:${top}px;${s === "l" ? "left:148px" : "right:148px"}`;
-    info.innerHTML = `<div class="who"><div class="lane"><svg viewBox="0 0 100 100" fill="currentColor"></svg></div><div class="pname"></div></div>
+    info.innerHTML = `<div class="who"><div class="lane"><img alt=""></div><div class="pname"></div></div>
       <div class="stats"><div><div class="label">KDA</div><div class="val kda"></div></div><div><div class="label">GOLD</div><div class="val gold"></div></div></div>`;
+    // hero portrait (before items)
+    const hero = document.createElement("div");
+    hero.className = "abs hero-portrait";
+    hero.style.cssText = `top:${top}px;${s === "l" ? "left:400px" : "right:400px"}`;
+    hero.innerHTML = `<img alt="">`;
+    // player image
+    const playerImg = document.createElement("div");
+    playerImg.className = "abs player-img";
+    playerImg.style.cssText = `top:${top}px;${s === "l" ? "left:496px" : "right:496px"}`;
+    playerImg.innerHTML = `<img alt="">`;
     // items
     const items = document.createElement("div");
     items.className = "abs items";
-    items.style.cssText = `top:${top}px;${s === "l" ? "left:400px" : "right:400px"}`;
+    items.style.cssText = `top:${top}px;${s === "l" ? "left:592px" : "right:592px"}`;
     for (let k = 0; k < 6; k++) items.insertAdjacentHTML("beforeend", `<div class="slot"></div>`);
     const wrap = document.createElement("div");
     wrap.className = `side-${s}`;
     wrap.style.setProperty("--d", `${0.15 + i * 0.08}s`);
-    wrap.append(spell, info, items);
+    wrap.append(spell, info, hero, playerImg, items);
     $("rows").append(wrap);
     rowWraps[side].push(wrap);
-    rows[side].push({ spell, info, items, lane: null, spellUrl: null });
+    rows[side].push({ hero, playerImg, spell, info, items, lane: null, spellUrl: null, heroUrl: null, playerUrl: null });
   }
 }
 for (const st of STATS) {
   $("stats").insertAdjacentHTML("beforeend",
     `<div class="stat"><div class="v a" id="st-${st.key}-1"></div>
-      <div class="icon"><svg viewBox="0 0 100 100" fill="currentColor">${STAT_ICON[st.key]}</svg></div>
+      <div class="icon"><svg viewBox="0 0 100 100" fill="currentColor">${STAT_ICON[st.key]}</svg><span class="stat-name">${st.name}</span></div>
       <div class="v b" id="st-${st.key}-2"></div></div>`);
 }
 
@@ -282,6 +295,22 @@ function render(data) {
       const r = rows[side][i];
       if (!r) return;
       try {
+        // hero portrait
+        const heroUrl = localUrl(p.hero_image);
+        if (r.heroUrl !== heroUrl) {
+          r.heroUrl = heroUrl;
+          const himg = r.hero.querySelector("img");
+          if (heroUrl) { if (himg.getAttribute("src") !== heroUrl) himg.src = heroUrl; }
+          else himg.removeAttribute("src");
+        }
+        // player image
+        const playerUrl = localUrl(p.player_image);
+        if (r.playerUrl !== playerUrl) {
+          r.playerUrl = playerUrl;
+          const pimg = r.playerImg.querySelector("img");
+          if (playerUrl) { if (pimg.getAttribute("src") !== playerUrl) pimg.src = playerUrl; }
+          else pimg.removeAttribute("src");
+        }
         r.spell.querySelector(".lvl").textContent = p.level || "";
         const spellUrl = localUrl(p.spell_image);
         if (r.spellUrl !== spellUrl) {
@@ -294,7 +323,9 @@ function render(data) {
           r.lane = p.lane;
           const ln = r.info.querySelector(".lane");
           ln.classList.toggle("unknown", !p.lane);
-          ln.querySelector("svg").innerHTML = LANE_ICON[p.lane] || "";
+          const laneImg = ln.querySelector("img");
+          if (p.lane) { laneImg.src = `/images/lanes/${p.lane}.png`; }
+          else laneImg.removeAttribute("src");
         }
         const pname = r.info.querySelector(".pname");
         pname.textContent = p.name || "";
