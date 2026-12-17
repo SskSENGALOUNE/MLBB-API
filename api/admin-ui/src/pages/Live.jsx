@@ -168,11 +168,34 @@ export default function Live() {
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
             <Stat label="Judge ID" value={status?.judgeId || "-"} />
+            {live.judgeName && <Stat label="ชื่อกรรมการ" value={live.judgeName} />}
             <Stat label="ห้อง" value={live.roomname || "-"} />
             <Stat label="สถานะเกม" value={live.state ? STATE_LABELS[live.state] || live.state : "-"} />
             <Stat label="เวลาเกม" value={formatTime(live.gameTime)} />
             <Stat label="Battle ID" value={live.battleId || "-"} />
           </div>
+          {(status?.players?.length > 0) && (
+            <div className="space-y-1.5 border-t border-border pt-3">
+              {[1, 2].map(campid => {
+                const camp = (status.players || []).filter(p => p.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0));
+                if (!camp.length) return null;
+                return (
+                  <div key={campid} className="flex items-center gap-2 text-xs">
+                    <span className="shrink-0 font-semibold text-muted-foreground">Camp {campid}</span>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      {camp.map(p => (
+                        <span key={p.roleid} className={cn("flex items-center gap-1", p.registered ? "text-foreground" : "text-muted-foreground")}>
+                          {p.lane ? <span className="text-[10px] text-muted-foreground uppercase">{LANE_LABELS[p.lane] || p.lane}</span> : null}
+                          <span className="font-medium">{p.name || `ID ${p.roleid}`}</span>
+                          {!p.registered && <span className="text-amber-400">!</span>}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
 

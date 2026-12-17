@@ -450,6 +450,7 @@ async function fetchAndCacheBattleData() {
     apiTeams: (battleData.data?.camp_list || [])
       .filter(camp => Array.isArray(camp.player_list) && camp.player_list.some(p => !p.judger))
       .map(camp => ({ campid: camp.campid, name: camp.team_name, short: camp.team_simple_name })),
+    judgeName: (battleData.data?.camp_list || []).flatMap(camp => camp.player_list || []).find(p => p.judger)?.name || "",
     players: (battleData.data?.camp_list || []).flatMap(camp => (camp.player_list || [])
       .filter(p => !p.judger)
       .map(p => ({ campid: camp.campid, roleid: p.roleid, name: p.name, pos: p.pos }))),

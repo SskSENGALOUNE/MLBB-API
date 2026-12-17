@@ -55,7 +55,12 @@ export default function TeamDetail() {
   async function savePlayer(e) {
     e.preventDefault();
     try {
-      const p = await api("/api/registry/players", { method: "POST", body: { game_id: pf.game_id.trim(), name: pf.name, team_id: teamId, lane: pf.lane } });
+      const newId = pf.game_id.trim();
+      const oldId = pf._origId;
+      if (pf.editing && oldId && oldId !== newId) {
+        await api(`/api/registry/players/${oldId}`, { method: "DELETE" });
+      }
+      const p = await api("/api/registry/players", { method: "POST", body: { game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane } });
       if (pf.photoFile) {
         const dataUrl = await readFileAsDataUrl(pf.photoFile);
         await api(`/api/players/${p.game_id}/photo`, { method: "POST", body: { image: dataUrl } });
@@ -229,10 +234,11 @@ export default function TeamDetail() {
                     </div>
                     {player ? (
                       <>
-                        <div className="size-12 overflow-hidden rounded-full border-2 border-border bg-background">
+                        <div className="size-16 overflow-hidden rounded-xl border-2 border-border bg-background">
                           <img src={player.photo ? localUrl(player.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover" />
                         </div>
-                        <span className="max-w-full truncate text-sm font-medium">{player.name || "(ไม่มีชื่อ)"}</span>
+                        <span className="max-w-full truncate text-sm font-medium leading-tight">{player.name || "(ไม่มีชื่อ)"}</span>
+                        {player.game_id && <span className="text-[10px] text-muted-foreground font-mono">{player.game_id}</span>}
                       </>
                     ) : (
                       <>
@@ -309,7 +315,7 @@ export default function TeamDetail() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Game ID <span className="text-muted-foreground">(ไม่บังคับ — ไว้จับคู่กับข้อมูลสด)</span></Label>
-                  <Input value={pf.game_id} inputMode="numeric" maxLength={20} placeholder="ใส่ทีหลังได้" disabled={pf.editing} onChange={(e) => setPf({ ...pf, game_id: e.target.value })} />
+                  <Input value={pf.game_id} inputMode="numeric" maxLength={20} placeholder="ใส่ทีหลังได้" onChange={(e) => setPf({ ...pf, game_id: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">รูปนักแข่ง</Label>
@@ -349,7 +355,7 @@ export default function TeamDetail() {
                     <p className="mt-0.5 text-xs text-muted-foreground">ID {p.game_id}</p>
                   </div>
                   <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, name: p.name || "", lane: p.lane || "", editing: true, photoFile: null }); setAddOpen(true); }} title="แก้ไข"><Pencil className="size-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, _origId: p.game_id, name: p.name || "", lane: p.lane || "", editing: true, photoFile: null }); setAddOpen(true); }} title="แก้ไข"><Pencil className="size-3.5" /></Button>
                     <Button variant="ghost" size="icon" className="size-8 hover:text-destructive" onClick={() => removePlayer(p)} title="ลบ"><Trash2 className="size-3.5" /></Button>
                   </div>
                 </div>
