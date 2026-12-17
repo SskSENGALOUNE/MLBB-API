@@ -30,6 +30,7 @@ export default function TeamDetail() {
   const [pf, setPf] = useState(EMPTY_PLAYER);
   const [addOpen, setAddOpen] = useState(false);
   const [selectingLane, setSelectingLane] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const logoInput = useRef(null);
   const photoInput = useRef(null);
@@ -67,7 +68,12 @@ export default function TeamDetail() {
   }
 
   async function removePlayer(p) {
-    if (!confirm(`ลบนักแข่ง ${p.name || p.game_id} พร้อมรูป?`)) return;
+    setDeleteTarget(p);
+  }
+
+  async function doDeletePlayer() {
+    const p = deleteTarget;
+    setDeleteTarget(null);
     try {
       await api(`/api/registry/players/${p.game_id}`, { method: "DELETE" });
       toast.ok("ลบแล้ว");
@@ -169,6 +175,7 @@ export default function TeamDetail() {
         <div className="relative bg-gradient-to-r from-card to-secondary/30 p-6">
           <div className="flex items-center gap-5">
             <button
+              type="button"
               onClick={() => { logoInput.current.value = ""; logoInput.current.click(); }}
               className="group relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-border bg-background shadow-lg transition-all hover:border-primary"
               title={team.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้"}
@@ -327,7 +334,7 @@ export default function TeamDetail() {
             <div className="grid gap-2 sm:grid-cols-2">
               {players.map((p) => (
                 <div key={p.game_id} className="group flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-secondary/40">
-                  <button onClick={() => pickPhoto(p.game_id)} className="relative size-14 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "เปลี่ยนรูป" : "อัปโหลดรูป"}>
+                  <button type="button" onClick={() => pickPhoto(p.game_id)} className="relative size-14 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "เปลี่ยนรูป" : "อัปโหลดรูป"}>
                     <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover" />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                       <Upload className="size-4 text-white" />
@@ -352,6 +359,20 @@ export default function TeamDetail() {
           <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto} />
         </CardContent>
       </Card>
+
+      {/* Delete player dialog */}
+      <Dialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="ลบนักแข่งคนนี้?"
+        description={`${deleteTarget?.name || deleteTarget?.game_id} จะถูกลบพร้อมรูป ไม่สามารถย้อนกลับได้`}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button variant="destructive" onClick={doDeletePlayer}>ลบ</Button>
+          </>
+        }
+      />
 
       {/* Edit team dialog */}
       <Dialog
