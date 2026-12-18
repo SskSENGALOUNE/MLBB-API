@@ -1548,14 +1548,26 @@ app.post("/api/round", liveOnly, (req, res) => {
 function aggregateRecords(tournamentId, roundName) {
   const rows = store.records.rows(tournamentId, roundName);
 
+  // battle → campid → team short, to name the opponent in a player's recent games
+  const campTeam = new Map();
+  for (const r of rows) {
+    if (!campTeam.has(r.battle_id)) campTeam.set(r.battle_id, {});
+    if (r.team_short) campTeam.get(r.battle_id)[r.campid] = r.team_short;
+  }
+
   // per player
   const byPlayer = new Map();
   for (const r of rows) {
     let p = byPlayer.get(r.game_id);
     if (!p) {
-      p = { game_id: r.game_id, name: r.player_name, team_short: r.team_short, games: 0, kills: 0, deaths: 0, assists: 0, damage: 0, tpSum: 0, tpCount: 0, mvp: 0, wins: 0, heroes: {}, lanes: {} };
+      p = { game_id: r.game_id, name: r.player_name, team_short: r.team_short, games: 0, kills: 0, deaths: 0, assists: 0, damage: 0, tpSum: 0, tpCount: 0, mvp: 0, wins: 0, heroes: {}, lanes: {}, recent: [] };
       byPlayer.set(r.game_id, p);
     }
+    p.recent.push({
+      battle_id: r.battle_id, created_at: r.created_at, hero_id: r.hero_id || 0,
+      kills: r.kills, deaths: r.deaths, assists: r.assists, damage: r.damage, win: !!r.win, mvp: !!r.mvp, lane: r.lane,
+      vs: campTeam.get(r.battle_id)?.[r.campid === 1 ? 2 : 1] || ""
+    });
     p.name = r.player_name || p.name;         // keep the most recent name/team
     p.team_short = r.team_short || p.team_short;
     p.games += 1;
@@ -1579,6 +1591,12 @@ function aggregateRecords(tournamentId, roundName) {
       mvp: p.mvp, wins: p.wins, winrate: Math.round((p.wins / p.games) * 100),
       top_hero: topHeroId ? { hero_id: Number(topHeroId), name: heroName(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null,
       hero_count: Object.keys(p.heroes).length,
+      // hero pool, most played first
+      hero_pool: Object.entries(p.heroes).sort((a, b) => b[1] - a[1])
+        .map(([id, games]) => ({ hero_id: Number(id), name: heroName(id), image: getHeroImage(Number(id), "pick"), games })),
+      // last 5 games, newest first
+      recent: p.recent.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 5)
+        .map(g => ({ ...g, hero_name: heroName(g.hero_id), hero_image: g.hero_id ? getHeroImage(g.hero_id, "pick") : "" })),
       photo: getPlayerImage(Number(p.game_id)) || getPlayerImage(p.game_id) || ""
     };
   }).sort((a, b) => b.games - a.games || b.kda - a.kda);

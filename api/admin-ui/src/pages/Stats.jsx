@@ -273,58 +273,121 @@ export default function Stats() {
       <PageHeader title="สถิตินักกีฬา" description="สถิติผู้เล่นจากเกมที่บันทึกไว้ (เปิดเก็บสถิติต่อทัวร์ได้ที่หน้า ทัวร์)" />
 
       {/* player detail */}
-      <Dialog open={!!detail} onClose={() => setDetail(null)} title="ข้อมูลนักแข่ง" className="max-w-md">
-        {detail && (
-          <div className="space-y-4">
-            <div className="flex gap-4">
-              <div className="w-32 shrink-0 overflow-hidden rounded-lg bg-secondary">
-                {detail.photo
-                  ? <img src={localUrl(detail.photo)} alt="" className="aspect-[3/4] w-full object-cover object-top" />
-                  : <div className="aspect-[3/4] w-full flex items-center justify-center text-muted-foreground text-xs">ไม่มีรูป</div>}
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="break-words text-xl font-bold leading-tight">{detail.name || detail.game_id}</div>
-                <div className="flex items-center gap-2">
-                  {teamLogos[detail.team_short]
-                    ? <img src={localUrl(teamLogos[detail.team_short])} alt="" className="size-8 rounded object-contain" />
-                    : <div className="size-8 rounded bg-secondary" />}
-                  <div className="min-w-0">
-                    <div className="font-semibold truncate">{detail.team_short || "—"}{regTeams.find((t) => t.short === detail.team_short)?.name && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{regTeams.find((t) => t.short === detail.team_short).name}</span>}</div>
-                    <div className="text-xs text-muted-foreground">{LANE_LABELS[detail.lane] || "—"}</div>
+      <Dialog open={!!detail} onClose={() => setDetail(null)} title="ข้อมูลนักแข่ง" className="max-w-3xl">
+        {detail && (() => {
+          const team = regTeams.find((t) => t.short === detail.team_short);
+          return (
+            <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
+              {/* header: photo + identity + key numbers */}
+              <div className="flex flex-col gap-5 sm:flex-row">
+                <div className="mx-auto w-40 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary sm:mx-0">
+                  {detail.photo
+                    ? <img src={localUrl(detail.photo)} alt="" className="aspect-[3/4] w-full object-cover object-top" />
+                    : <div className="flex aspect-[3/4] w-full items-center justify-center text-xs text-muted-foreground">ไม่มีรูป</div>}
+                </div>
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div>
+                    <div className="break-words text-2xl font-bold leading-tight">{detail.name || detail.game_id}</div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+                      {teamLogos[detail.team_short]
+                        ? <img src={localUrl(teamLogos[detail.team_short])} alt="" className="size-6 rounded object-contain" />
+                        : null}
+                      <span className="font-semibold">{detail.team_short || "—"}</span>
+                      {team?.name && <span className="text-muted-foreground">{team.name}</span>}
+                      {detail.lane && (
+                        <span className="flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs">
+                          <img src={`/images/lanes/${detail.lane}.png`} alt="" className="size-3.5" />{LANE_LABELS[detail.lane]}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">ID <span className="font-mono text-foreground">{detail.game_id}</span></div>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { label: "KDA", value: detail.kda.toFixed(2), accent: "text-primary" },
+                      { label: "% ชนะ", value: detail.winrate + "%", accent: detail.winrate >= 50 ? "text-emerald-400" : "" },
+                      { label: "เกม", value: detail.games },
+                      { label: "MVP", value: detail.mvp, accent: detail.mvp > 0 ? "text-yellow-400" : "" },
+                    ].map((s) => (
+                      <div key={s.label} className="rounded-lg border border-border bg-secondary/40 p-2 text-center">
+                        <div className={cn("text-xl font-bold tabular-nums", s.accent)}>{s.value}</div>
+                        <div className="text-[11px] text-muted-foreground">{s.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 rounded-lg border border-border px-3 py-2 text-sm sm:grid-cols-6">
+                    {[
+                      { label: "Kill", value: detail.kills },
+                      { label: "Death", value: detail.deaths, accent: "text-red-400" },
+                      { label: "Assist", value: detail.assists },
+                      { label: "DMG เฉลี่ย", value: detail.damage_avg >= 1000 ? `${(detail.damage_avg / 1000).toFixed(1)}k` : detail.damage_avg },
+                      { label: "TP%", value: detail.tp_avg != null ? detail.tp_avg : "-" },
+                      { label: "Hero", value: detail.hero_count ?? "-" },
+                    ].map((s) => (
+                      <div key={s.label}>
+                        <div className={cn("font-semibold tabular-nums", s.accent)}>{s.value}</div>
+                        <div className="text-[10px] text-muted-foreground">{s.label}</div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-                <div className="text-xs text-muted-foreground">ID: <span className="font-mono text-foreground">{detail.game_id}</span></div>
-                {detail.top_hero && (
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>Hero ที่ใช้บ่อย:</span>
-                    <img src={localUrl(detail.top_hero.image)} alt="" className="size-7 rounded object-cover" />
-                    <span className="font-medium text-foreground">{detail.top_hero.name}</span>
-                    <span>({detail.top_hero.games} เกม)</span>
-                  </div>
-                )}
               </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { label: "เกม", value: detail.games },
-                { label: "KDA", value: detail.kda.toFixed(2), accent: "text-primary" },
-                { label: "% ชนะ", value: detail.winrate + "%" },
-                { label: "Kill", value: detail.kills },
-                { label: "Assist", value: detail.assists },
-                { label: "MVP", value: detail.mvp },
-                { label: "DMG เฉลี่ย", value: detail.damage_avg.toLocaleString() },
-                { label: "TP%", value: detail.tp_avg != null ? detail.tp_avg : "-" },
-                { label: "Death", value: detail.deaths },
-                { label: "จำนวน Hero", value: detail.hero_count ?? "-" },
-              ].map((s) => (
-                <div key={s.label} className="rounded-lg border border-border bg-secondary/40 p-2.5 text-center">
-                  <div className={cn("text-lg font-bold tabular-nums", s.accent)}>{s.value}</div>
-                  <div className="text-[11px] text-muted-foreground">{s.label}</div>
+
+              {/* last 5 games */}
+              {detail.recent?.length > 0 && (
+                <div>
+                  <div className="mb-2 text-sm font-semibold">Hero ย้อนหลัง {detail.recent.length} เกม</div>
+                  <div className="space-y-1.5">
+                    {detail.recent.map((g) => {
+                      const kda = g.deaths ? (g.kills + g.assists) / g.deaths : g.kills + g.assists;
+                      return (
+                        <div key={g.battle_id} className={cn("flex items-center gap-3 rounded-lg border-l-4 bg-secondary/40 p-2", g.win ? "border-l-emerald-500" : "border-l-red-500/70")}>
+                          {g.hero_image
+                            ? <img src={localUrl(g.hero_image)} alt="" className="size-11 shrink-0 rounded-lg object-cover" />
+                            : <div className="size-11 shrink-0 rounded-lg bg-secondary" />}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                              {g.hero_name || "-"}
+                              {g.mvp && <span className="rounded bg-primary px-1 text-[9px] font-bold text-primary-foreground">MVP</span>}
+                            </div>
+                            <div className="truncate text-[11px] text-muted-foreground">
+                              {g.vs ? `vs ${g.vs}` : "—"} · {laosDay(g.created_at)} {fmtLaosTime(g.created_at)}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <div className="text-sm font-semibold tabular-nums">
+                              {g.kills}<span className="text-muted-foreground">/</span><span className="text-red-400">{g.deaths}</span><span className="text-muted-foreground">/</span>{g.assists}
+                            </div>
+                            <div className="text-[10px] tabular-nums text-muted-foreground">KDA {kda.toFixed(1)} · DMG {g.damage >= 1000 ? `${(g.damage / 1000).toFixed(1)}k` : g.damage}</div>
+                          </div>
+                          <span className={cn("w-12 shrink-0 rounded-md py-1 text-center text-xs font-bold", g.win ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/10 text-red-400")}>{g.win ? "ชนะ" : "แพ้"}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              ))}
+              )}
+
+              {/* hero pool */}
+              {detail.hero_pool?.length > 0 && (
+                <div>
+                  <div className="mb-2 text-sm font-semibold">Hero ที่เคยใช้ ({detail.hero_pool.length})</div>
+                  <div className="flex flex-wrap gap-2">
+                    {detail.hero_pool.map((h) => (
+                      <div key={h.hero_id} className="flex items-center gap-2 rounded-lg border border-border bg-secondary/30 py-1 pl-1 pr-3">
+                        <img src={localUrl(h.image)} alt="" className="size-8 rounded-md object-cover" />
+                        <div className="leading-tight">
+                          <div className="text-xs font-medium">{h.name}</div>
+                          <div className="text-[10px] text-muted-foreground">{h.games} เกม</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Dialog>
 
       <Dialog
