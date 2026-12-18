@@ -1645,7 +1645,7 @@ function aggregateRecords(tournamentId, roundName) {
   for (const r of rows) {
     let g = byGame.get(r.battle_id);
     if (!g) {
-      g = { battle_id: r.battle_id, round_name: r.round_name, match_no: r.match_no, game_no: r.game_no, created_at: r.created_at, teams: {} };
+      g = { battle_id: r.battle_id, round_name: r.round_name, match_no: r.match_no, game_no: r.game_no, created_at: r.created_at, game_time: r.game_time || 0, teams: {} };
       byGame.set(r.battle_id, g);
     }
     const key = r.campid;

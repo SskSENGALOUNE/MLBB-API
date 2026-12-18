@@ -114,7 +114,7 @@ db.exec(`
     campid        INTEGER,
     hero_id       INTEGER NOT NULL DEFAULT 0,
     ban_order     INTEGER NOT NULL DEFAULT 0,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (tournament_id, battle_id, campid, ban_order)
   );
   CREATE INDEX IF NOT EXISTS ban_records_tour ON ban_records (tournament_id);
@@ -337,11 +337,10 @@ const records = {
 
   // Save every player row for one finished game; duplicates are ignored (dedupe). Returns rows inserted.
   saveGame(tournamentId, battleId, meta, rows) {
-    const created_at = new Date(Date.now() + 7 * 3600000).toISOString().replace("T", " ").slice(0, 19);
     const stmt = db.prepare(`
       INSERT OR IGNORE INTO player_records
-        (tournament_id, battle_id, round_name, match_no, game_no, game_time, created_at, ${RECORD_FIELDS.join(", ")})
-      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, @game_time, @created_at, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
+        (tournament_id, battle_id, round_name, match_no, game_no, game_time, ${RECORD_FIELDS.join(", ")})
+      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, @game_time, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
     const clean = r => ({
       campid: Number(r.campid) || 0,
       team_short: r.team_short || "",
@@ -370,7 +369,6 @@ const records = {
           match_no: meta?.match_no || "",
           game_no: meta?.game_no || "",
           game_time: Number(meta?.game_time) || 0,
-          created_at,
           ...clean(r)
         });
         inserted += info.changes;
@@ -400,8 +398,8 @@ const records = {
   // Save the banned heroes of one game (deduped by tournament+battle+campid+ban_order)
   saveBans(tournamentId, battleId, roundName, bans) {
     const stmt = db.prepare(`
-      INSERT OR IGNORE INTO ban_records (tournament_id, battle_id, round_name, campid, hero_id, ban_order)
-      VALUES (@tournament_id, @battle_id, @round_name, @campid, @hero_id, @ban_order)`);
+      INSERT OR IGNORE INTO ban_records (tournament_id, battle_id, round_name, campid, hero_id, ban_order, created_at)
+      VALUES (@tournament_id, @battle_id, @round_name, @campid, @hero_id, @ban_order, datetime('now'))`);
     const tx = db.transaction(() => {
       for (const b of bans) {
         if (!b.hero_id) continue;

@@ -6,6 +6,13 @@ import { localUrl, cn } from "@/lib/utils";
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
 const fmtTime = (s) => s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "-";
+// created_at is stored as UTC ("YYYY-MM-DD HH:MM:SS"); show it in Laos time
+const fmtLaos = (utc) => {
+  if (!utc) return "-";
+  const d = new Date(utc.replace(" ", "T") + "Z");
+  if (isNaN(d)) return utc;
+  return d.toLocaleString("en-GB", { timeZone: "Asia/Vientiane", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+};
 
 function SortTh({ label, k, sort, onSort, className }) {
   const active = sort.key === k;
@@ -588,8 +595,10 @@ export default function Stats() {
                       {a && b && <span className="text-muted-foreground">({a.kills}–{b.kills})</span>}
                       {g.unregistered && <Badge variant="secondary" className="border border-amber-500/40 text-amber-400">⚠ ทีมนี้ยังไม่ลงทะเบียน</Badge>}
                     </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {[g.round_name, g.match_no && `Match ${g.match_no}`, g.game_no && `Game ${g.game_no}`].filter(Boolean).join(" · ") || "—"} · {g.created_at}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                      <span>{[g.round_name, g.match_no && `Match ${g.match_no}`, g.game_no && `Game ${g.game_no}`].filter(Boolean).join(" · ") || "—"}</span>
+                      <span>· 🕒 {fmtLaos(g.created_at)} (เวลาลาว)</span>
+                      {g.game_time > 0 && <span>· ⏱ เล่นไป {fmtTime(g.game_time)} นาที</span>}
                     </div>
                   </div>
                   <Badge variant={a?.win ? "success" : "secondary"}><Trophy className="mr-1 size-3" />{a?.win ? a.short : b?.short}</Badge>
