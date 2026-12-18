@@ -318,10 +318,11 @@ const records = {
 
   // Save every player row for one finished game; duplicates are ignored (dedupe). Returns rows inserted.
   saveGame(tournamentId, battleId, meta, rows) {
+    const created_at = new Date(Date.now() + 7 * 3600000).toISOString().replace("T", " ").slice(0, 19);
     const stmt = db.prepare(`
       INSERT OR IGNORE INTO player_records
-        (tournament_id, battle_id, round_name, match_no, game_no, ${RECORD_FIELDS.join(", ")})
-      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
+        (tournament_id, battle_id, round_name, match_no, game_no, created_at, ${RECORD_FIELDS.join(", ")})
+      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, @created_at, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
     const clean = r => ({
       campid: Number(r.campid) || 0,
       team_short: r.team_short || "",
@@ -349,6 +350,7 @@ const records = {
           round_name: meta?.round_name || "",
           match_no: meta?.match_no || "",
           game_no: meta?.game_no || "",
+          created_at,
           ...clean(r)
         });
         inserted += info.changes;

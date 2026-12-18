@@ -34,6 +34,13 @@ export default function Live() {
   const [scores, setScores] = useState({});
   const selInit = useRef(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [logoPreview, setLogoPreview] = useState(null);
+  useEffect(() => {
+    if (!logoPreview) return;
+    const h = (e) => { if (e.key === "Escape") setLogoPreview(null); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [logoPreview]);
 
   const teamObj = (short) => {
     const t = regTeams.find((x) => x.short === short);
@@ -224,6 +231,11 @@ export default function Live() {
                         <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>{t.short} · {t.name}</option>
                       ))}
                     </Select>
+                    {(() => { const logo = regTeams.find(x => x.short === short)?.logo; return logo ? (
+                      <div className="mt-2 flex justify-center cursor-pointer" title="คลิกดู logo" onClick={() => setLogoPreview(localUrl(logo))}>
+                        <img src={localUrl(logo)} alt="" className="h-14 max-w-full object-contain rounded hover:opacity-80 transition-opacity" />
+                      </div>
+                    ) : null; })()}
                     {short ? (
                       <div className="mt-3 flex items-center justify-center gap-4">
                         <Button variant="outline" size="icon" className="size-14" title="ลดคะแนน" onClick={() => setScore(short, n - 1)}><Minus className="size-7" /></Button>
@@ -251,6 +263,18 @@ export default function Live() {
 
       {/* roster (collapsible) */}
       <RosterCard status={status} toast={toast} onChange={loadStatus} />
+
+      {/* logo lightbox */}
+      {logoPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setLogoPreview(null)}>
+          <div className="relative max-h-[90vh] max-w-[90vw] p-8" onClick={(e) => e.stopPropagation()}>
+            <img src={logoPreview} alt="" className="max-h-[80vh] max-w-[80vw] object-contain drop-shadow-2xl" />
+            <button onClick={() => setLogoPreview(null)} className="absolute top-2 right-2 rounded-full bg-white/10 p-1.5 hover:bg-white/20 transition-colors">
+              <span className="text-white text-sm font-bold">✕</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

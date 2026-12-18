@@ -62,7 +62,7 @@ export default function Stats() {
   const [tournaments, setTournaments] = useState([]);
   const [tid, setTid] = useState("");
   const [round, setRound] = useState("");
-  const [data, setData] = useState({ players: [], games: [], rounds: [] });
+  const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [] });
   const [loading, setLoading] = useState(true);
   const [teamLogos, setTeamLogos] = useState({}); // short → logo url
 
@@ -139,19 +139,26 @@ export default function Stats() {
 
   const activeTour = tournaments.find((t) => String(t.id) === String(tid));
 
-  // lane filter + sortable table
+  // lane filter + search + sortable table + pagination
   const [lane, setLane] = useState("");
+  const [search, setSearch] = useState("");
   const [sort, setSort] = useState({ key: "games", dir: "desc" });
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
   function toggleSort(key) {
     setSort((s) => (s.key === key ? { key, dir: s.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }));
+    setPage(1);
   }
   const view = data.players
     .filter((p) => !lane || p.lane === lane)
+    .filter((p) => !search || p.name?.toLowerCase().includes(search.toLowerCase()) || String(p.game_id).includes(search))
     .slice()
     .sort((a, b) => {
       const av = a[sort.key] ?? 0, bv = b[sort.key] ?? 0;
       return sort.dir === "desc" ? bv - av : av - bv;
     });
+  const totalPages = Math.max(1, Math.ceil(view.length / PAGE_SIZE));
+  const paged = view.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -183,23 +190,27 @@ export default function Stats() {
       {/* filters */}
       <div className="flex flex-wrap gap-3">
         <div className="min-w-48 flex-1">
-          <Select value={tid} onChange={(e) => { setTid(e.target.value); setRound(""); }}>
+          <Select value={tid} onChange={(e) => { setTid(e.target.value); setRound(""); setPage(1); }}>
             {tournaments.map((t) => (
               <option key={t.id} value={t.id}>{t.name || "(ไม่มีชื่อ)"}{t.record ? "" : " · ปิดเก็บสถิติ"}</option>
             ))}
           </Select>
         </div>
         <div className="min-w-40 flex-1">
-          <Select value={round} onChange={(e) => setRound(e.target.value)}>
+          <Select value={round} onChange={(e) => { setRound(e.target.value); setPage(1); }}>
             <option value="">ทุกรอบ</option>
             {data.rounds.map((r) => <option key={r} value={r}>{r}</option>)}
           </Select>
         </div>
         <div className="min-w-32 flex-1">
-          <Select value={lane} onChange={(e) => setLane(e.target.value)}>
+          <Select value={lane} onChange={(e) => { setLane(e.target.value); setPage(1); }}>
             <option value="">ทุกเลน</option>
             {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l]}</option>)}
           </Select>
+        </div>
+        <div className="min-w-48 flex-1">
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="ค้นหาชื่อ หรือ ID..."
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </div>
       </div>
 
@@ -224,6 +235,27 @@ export default function Stats() {
       {/* ranking cards */}
       {!loading && data.players.length > 0 && (
         <RankingCards players={data.players} teamLogos={teamLogos} />
+      )}
+
+      {/* top picks */}
+      {!loading && data.topPicks?.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Top Pick Heroes</CardTitle></CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {data.topPicks.map((h, i) => (
+                <div key={h.hero_id} className="flex flex-col items-center gap-1 w-16">
+                  <div className="relative">
+                    <img src={localUrl(h.image)} alt="" className="size-14 rounded-lg object-cover border border-border" />
+                    <span className="absolute -top-1.5 -left-1.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold w-5 h-5 flex items-center justify-center">{i + 1}</span>
+                  </div>
+                  <div className="text-xs font-semibold text-center tabular-nums">{h.picks}P</div>
+                  <div className="text-[10px] text-muted-foreground">{h.win_rate}%</div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* backfill: record a past game that was missed */}
@@ -271,8 +303,10 @@ export default function Stats() {
               <p>ยังไม่มีสถิติ — จบเกมในทัวร์ที่เปิดเก็บสถิติแล้วจะขึ้นที่นี่</p>
             </div>
           ) : (
+            <>
+            <div className="mb-3 text-xs text-muted-foreground">แสดง {paged.length} จาก {view.length} คน</div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
+              <table className="w-full min-w-[800px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">ผู้เล่น</th>
@@ -288,17 +322,20 @@ export default function Stats() {
                   </tr>
                 </thead>
                 <tbody>
-                  {view.map((p, i) => (
+                  {paged.map((p, i) => (
                     <tr key={p.game_id} className="border-b border-border/60 last:border-0">
-                      <td className="py-2.5 pr-3">
+                      <td className="py-2 pr-3">
                         <div className="flex items-center gap-2">
-                          <span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{i + 1}</span>
+                          <span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{(page - 1) * PAGE_SIZE + i + 1}</span>
+                          {p.photo
+                            ? <img src={localUrl(p.photo)} alt="" className="size-10 w-7 shrink-0 rounded object-cover object-top" />
+                            : <div className="size-10 w-7 shrink-0 rounded bg-secondary" />}
                           {teamLogos[p.team_short]
                             ? <img src={localUrl(teamLogos[p.team_short])} alt="" className="size-6 shrink-0 rounded object-contain" />
                             : <div className="size-6 shrink-0 rounded bg-secondary" />}
                           <div>
                             <div className="font-medium">{p.name || p.game_id}</div>
-                            <div className="text-xs text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")}</div>
+                            <div className="text-xs text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")} · <span className="font-mono">{p.game_id}</span></div>
                           </div>
                         </div>
                       </td>
@@ -318,6 +355,14 @@ export default function Stats() {
                 </tbody>
               </table>
             </div>
+            {totalPages > 1 && (
+              <div className="mt-4 flex items-center justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>← ก่อนหน้า</Button>
+                <span className="text-sm text-muted-foreground">หน้า {page} / {totalPages}</span>
+                <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>ถัดไป →</Button>
+              </div>
+            )}
+            </>
           )}
         </CardContent>
       </Card>

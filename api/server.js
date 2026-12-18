@@ -1560,9 +1560,23 @@ function aggregateRecords(tournamentId, roundName) {
       damage: p.damage, damage_avg: Math.round(p.damage / p.games),
       tp_avg: p.tpCount ? Math.round(p.tpSum / p.tpCount) : null,
       mvp: p.mvp, wins: p.wins, winrate: Math.round((p.wins / p.games) * 100),
-      top_hero: topHeroId ? { hero_id: Number(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null
+      top_hero: topHeroId ? { hero_id: Number(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null,
+      photo: getPlayerImage(Number(p.game_id)) || getPlayerImage(p.game_id) || ""
     };
   }).sort((a, b) => b.games - a.games || b.kda - a.kda);
+
+  // top picks
+  const pickCounts = {};
+  for (const r of rows) {
+    if (!r.hero_id) continue;
+    if (!pickCounts[r.hero_id]) pickCounts[r.hero_id] = { hero_id: r.hero_id, picks: 0, wins: 0 };
+    pickCounts[r.hero_id].picks++;
+    if (r.win) pickCounts[r.hero_id].wins++;
+  }
+  const topPicks = Object.values(pickCounts)
+    .sort((a, b) => b.picks - a.picks)
+    .slice(0, 10)
+    .map(h => ({ ...h, win_rate: Math.round((h.wins / h.picks) * 100), image: getHeroImage(h.hero_id, "pick") }));
 
   // per game
   const byGame = new Map();
@@ -1583,7 +1597,7 @@ function aggregateRecords(tournamentId, roundName) {
     return { ...g, teams, unregistered: teams.some(t => !t.registered) };
   }).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
-  return { players, games, rounds: store.records.roundNames(tournamentId) };
+  return { players, games, rounds: store.records.roundNames(tournamentId), topPicks };
 }
 
 // Player stats for a tournament (default: the active one), optionally filtered to one round
