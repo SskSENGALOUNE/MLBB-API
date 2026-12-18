@@ -183,12 +183,22 @@ export default function Live() {
             <div className="text-xs text-muted-foreground">{activeTour.record ? "● เกมที่จบจะบันทึกสถิติเข้าทัวร์นี้" : "ทัวร์นี้ปิดเก็บสถิติอยู่"}</div>
           </div>
           {canEdit && tours.length > 1 && (
-            <select value={activeTour.id} onChange={(e) => switchTour(e.target.value)}
-              className="h-9 rounded-md border border-border bg-muted px-2 text-sm">
-              {tours.map((t) => (
-                <option key={t.id} value={t.id}>{t.name || "(ไม่มีชื่อ)"}{TOUR_CAT[t.category] ? ` · ${TOUR_CAT[t.category]}` : ""}</option>
-              ))}
-            </select>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              <span className="self-center text-xs text-muted-foreground">เลือกทัวร์:</span>
+              {tours.map((t) => {
+                const on = String(t.id) === String(activeTour.id);
+                return (
+                  <button key={t.id} type="button" onClick={() => switchTour(t.id)} title={t.name}
+                    className={cn("flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
+                      on ? (t.category === "women" ? "border-pink-500 bg-pink-500 text-white" : t.category === "men" ? "border-sky-500 bg-sky-500 text-white" : "border-primary bg-primary text-primary-foreground")
+                        : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                    {on && <span>✓</span>}
+                    <span>{TOUR_CAT[t.category] ? `ทัวร์${TOUR_CAT[t.category]}` : "ไม่ระบุ"}</span>
+                    <span className="max-w-40 truncate text-[11px] font-normal opacity-80">{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
@@ -267,9 +277,13 @@ export default function Live() {
                     <h3 className={cn("mb-2 text-sm font-semibold", side === 1 ? "text-blue-400" : "text-red-400")}>{SIDE_LABELS[side]} (camp {side})</h3>
                     <Select value={short} onChange={(e) => changeSide(side, e.target.value)}>
                       <option value="">— อัตโนมัติ (ตามผู้เล่น) —</option>
-                      {regTeams.map((t) => (
-                        <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>{t.short} · {t.name}</option>
-                      ))}
+                      {regTeams
+                        .filter((t) => !activeTour?.category || !t.category || t.category === activeTour.category || t.short === short)
+                        .map((t) => (
+                          <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>
+                            {t.short} · {t.name}{TOUR_CAT[t.category] ? ` (${TOUR_CAT[t.category]})` : ""}
+                          </option>
+                        ))}
                     </Select>
                     {(() => { const logo = regTeams.find(x => x.short === short)?.logo; return logo ? (
                       <div className="mt-2 flex justify-center cursor-pointer" title="คลิกดู logo" onClick={() => setLogoPreview(localUrl(logo))}>
@@ -410,7 +424,7 @@ function RoundSection({ toast, scores, resetScores }) {
       if (!init.current) {
         const cid = current?.id ? String(current.id) : "";
         setRoundId(cid);
-        setMatch(current?.match || "");
+        setMatch(String(current?.match || "").replace(/\D/g, ""));
         setGame(current?.game || "");
         const r = rr.find((r) => String(r.id) === cid);
         prevBo.current = r ? r.bo : 0;
@@ -470,8 +484,18 @@ function RoundSection({ toast, scores, resetScores }) {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input value={match} maxLength={10} inputMode="numeric" placeholder="Match เช่น 1" onChange={(e) => setMatch(e.target.value)} onBlur={() => saveRound(roundId, match, game)} />
-        <Input value={autoGame} disabled className="opacity-70" placeholder="Game (อัตโนมัติ)" />
+        <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+          <span className="flex h-full items-center border-r border-input bg-secondary px-3 text-sm font-semibold">Match</span>
+          <input value={match} maxLength={3} inputMode="numeric" placeholder="1"
+            onChange={(e) => setMatch(e.target.value.replace(/\D/g, ""))}
+            onBlur={() => saveRound(roundId, match, game)}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+            className="h-full w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />
+        </div>
+        <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background opacity-70" title="Game นับอัตโนมัติจากคะแนน">
+          <span className="flex h-full items-center border-r border-input bg-secondary px-3 text-sm font-semibold">Game</span>
+          <span className="px-3 text-sm">{autoGame} <span className="text-xs text-muted-foreground">(อัตโนมัติ)</span></span>
+        </div>
       </div>
     </div>
   );

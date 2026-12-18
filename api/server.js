@@ -1089,7 +1089,7 @@ app.get("/api/registry/teams", (req, res) => {
     // Starters ordered exp → jungle → mid → roam → gold; players with no lane are subs
     const starters = LANES.map(lane => roster.find(p => p.lane === lane)).filter(Boolean);
     const subs = roster.filter(p => !p.lane).map(({ lane, ...rest }) => rest);
-    return { id: t.id, name: t.name, short: t.short, players: t.players, logo: getTeamLogo(t), starters, subs };
+    return { id: t.id, name: t.name, short: t.short, category: t.category || "", players: t.players, logo: getTeamLogo(t), starters, subs };
   });
   res.json({ teams });
 });
@@ -1098,9 +1098,11 @@ app.post("/api/registry/teams", (req, res) => {
   const id = req.body?.id ? Number(req.body.id) : null;
   const name = cleanText(req.body?.name);
   const short = cleanText(req.body?.short, 12).toUpperCase();
-  const category = req.body?.category || "";
   if (!name || !short) return res.status(400).json({ error: "ต้องใส่ทั้งชื่อทีมและชื่อย่อ" });
-  if (id && !store.teams.get(id)) return res.status(404).json({ error: "ไม่พบทีม" });
+  const existing = id ? store.teams.get(id) : null;
+  if (id && !existing) return res.status(404).json({ error: "ไม่พบทีม" });
+  // category (men/women/mixed): keep the stored one when the request leaves it out
+  const category = req.body?.category !== undefined ? req.body.category : (existing?.category || "");
   const clash = store.teams.byShort(short);
   if (clash && clash.id !== id) return res.status(409).json({ error: `ชื่อย่อ ${short} ใช้กับทีม ${clash.name} แล้ว` });
   res.json(store.teams.save({ id, name, short, category }));
