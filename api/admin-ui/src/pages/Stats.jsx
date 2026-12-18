@@ -5,6 +5,7 @@ import { localUrl, cn } from "@/lib/utils";
 
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+const CATEGORY = { men: "ชาย", women: "หญิง", mixed: "รวม" };
 const fmtTime = (s) => s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "-";
 // created_at is stored as UTC ("YYYY-MM-DD HH:MM:SS"); show it in Laos time
 const fmtLaos = (utc) => {
@@ -272,7 +273,7 @@ export default function Stats() {
       <PageHeader title="สถิตินักกีฬา" description="สถิติผู้เล่นจากเกมที่บันทึกไว้ (เปิดเก็บสถิติต่อทัวร์ได้ที่หน้า ทัวร์)" />
 
       {/* player detail */}
-      <Dialog open={!!detail} onClose={() => setDetail(null)} title={detail?.name || detail?.game_id} className="max-w-md">
+      <Dialog open={!!detail} onClose={() => setDetail(null)} title="ข้อมูลนักแข่ง" className="max-w-md">
         {detail && (
           <div className="space-y-4">
             <div className="flex gap-4">
@@ -282,12 +283,13 @@ export default function Stats() {
                   : <div className="aspect-[3/4] w-full flex items-center justify-center text-muted-foreground text-xs">ไม่มีรูป</div>}
               </div>
               <div className="min-w-0 flex-1 space-y-2">
+                <div className="break-words text-xl font-bold leading-tight">{detail.name || detail.game_id}</div>
                 <div className="flex items-center gap-2">
                   {teamLogos[detail.team_short]
                     ? <img src={localUrl(teamLogos[detail.team_short])} alt="" className="size-8 rounded object-contain" />
                     : <div className="size-8 rounded bg-secondary" />}
                   <div className="min-w-0">
-                    <div className="font-semibold truncate">{detail.team_short || "—"}</div>
+                    <div className="font-semibold truncate">{detail.team_short || "—"}{regTeams.find((t) => t.short === detail.team_short)?.name && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{regTeams.find((t) => t.short === detail.team_short).name}</span>}</div>
                     <div className="text-xs text-muted-foreground">{LANE_LABELS[detail.lane] || "—"}</div>
                   </div>
                 </div>
@@ -353,7 +355,7 @@ export default function Stats() {
         <div className="min-w-48 flex-1">
           <Select value={tid} onChange={(e) => { setTid(e.target.value); setRound(""); setPage(1); }}>
             {tournaments.map((t) => (
-              <option key={t.id} value={t.id}>{t.name || "(ไม่มีชื่อ)"}{t.record ? "" : " · ปิดเก็บสถิติ"}</option>
+              <option key={t.id} value={t.id}>{t.name || "(ไม่มีชื่อ)"}{CATEGORY[t.category] ? ` · ${CATEGORY[t.category]}` : ""}{t.active ? " · กำลังใช้" : ""}{t.record ? "" : " · ปิดเก็บสถิติ"}</option>
             ))}
           </Select>
         </div>

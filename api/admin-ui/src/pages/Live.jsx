@@ -24,6 +24,8 @@ function formatTime(sec) {
   return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
 }
 
+const TOUR_CAT = { men: "ชาย", women: "หญิง", mixed: "รวม" };
+
 export default function Live() {
   const canEdit = useCanEdit();
   const toast = useToast();
@@ -149,9 +151,47 @@ export default function Live() {
   const live = status?.live || {};
   const health = computeHealth(status, live);
 
+  // Which tournament finished games are recorded into: shown big so a women's match never lands in the men's event
+  const [tours, setTours] = useState([]);
+  useEffect(() => { api("/api/tournaments").then((d) => setTours(d.tournaments || [])).catch(() => {}); }, []);
+  const activeTour = status?.activeTournament;
+  async function switchTour(id) {
+    if (!id || String(id) === String(activeTour?.id)) return;
+    try {
+      await api(`/api/tournaments/${id}/active`, { method: "POST" });
+      const t = tours.find((x) => String(x.id) === String(id));
+      toast.ok(`เปลี่ยนเป็น ${t?.name || "ทัวร์"}${TOUR_CAT[t?.category] ? ` (${TOUR_CAT[t.category]})` : ""} แล้ว`);
+      loadStatus();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader title="Live" description="ควบคุมข้อมูลสดที่ขึ้นจอ vMix" />
+
+      {activeTour?.id && (
+        <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3",
+          activeTour.category === "women" ? "border-pink-500/50 bg-pink-500/10" : activeTour.category === "men" ? "border-sky-500/50 bg-sky-500/10" : "border-border bg-card")}>
+          <span className={cn("rounded-md px-2.5 py-1 text-sm font-bold",
+            activeTour.category === "women" ? "bg-pink-500 text-white" : activeTour.category === "men" ? "bg-sky-500 text-white" : "bg-secondary text-muted-foreground")}>
+            {TOUR_CAT[activeTour.category] || "ไม่ระบุประเภท"}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">{activeTour.name || "(ไม่มีชื่อ)"}</div>
+            <div className="text-xs text-muted-foreground">{activeTour.record ? "● เกมที่จบจะบันทึกสถิติเข้าทัวร์นี้" : "ทัวร์นี้ปิดเก็บสถิติอยู่"}</div>
+          </div>
+          {canEdit && tours.length > 1 && (
+            <select value={activeTour.id} onChange={(e) => switchTour(e.target.value)}
+              className="h-9 rounded-md border border-border bg-muted px-2 text-sm">
+              {tours.map((t) => (
+                <option key={t.id} value={t.id}>{t.name || "(ไม่มีชื่อ)"}{TOUR_CAT[t.category] ? ` · ${TOUR_CAT[t.category]}` : ""}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
 
       <Dialog
         open={confirmReset}
