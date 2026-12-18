@@ -506,10 +506,14 @@ function RosterCard({ status, toast, onChange }) {
                         {/* Info */}
                         <div className="px-2 py-1.5 space-y-1.5">
                           <div className="truncate text-xs font-semibold text-center text-foreground">{p.name || `ID ${p.roleid}`}</div>
-                          <Select value={p.lane || ""} className="h-7 w-full text-xs" onChange={(e) => saveLane(p.roleid, e.target.value)}>
-                            <option value="">— เลน —</option>
-                            {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
-                          </Select>
+                          <div className="relative">
+                            <select value={p.lane || ""} onChange={(e) => saveLane(p.roleid, e.target.value)}
+                              className="w-full h-7 appearance-none rounded-md border border-border bg-muted px-2 pr-6 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer">
+                              <option value="">— เลน —</option>
+                              {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
+                            </select>
+                            <svg className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 size-3 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                          </div>
                         </div>
                       </div>
                     );})}
