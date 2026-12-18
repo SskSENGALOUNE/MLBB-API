@@ -13,6 +13,28 @@ const fmtLaos = (utc) => {
   if (isNaN(d)) return utc;
   return d.toLocaleString("en-GB", { timeZone: "Asia/Vientiane", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 };
+const utcDate = (utc) => new Date(String(utc || "").replace(" ", "T") + "Z");
+const fmtLaosTime = (utc) => {
+  const d = utcDate(utc);
+  return isNaN(d) ? "-" : d.toLocaleTimeString("en-GB", { timeZone: "Asia/Vientiane", hour: "2-digit", minute: "2-digit", hour12: false });
+};
+const laosDay = (utc) => {
+  const d = utcDate(utc);
+  return isNaN(d) ? "-" : d.toLocaleDateString("en-GB", { timeZone: "Asia/Vientiane", day: "2-digit", month: "2-digit", year: "numeric" });
+};
+// Games come newest first, so groups come out newest day first
+const groupByLaosDay = (games) => {
+  const groups = [];
+  for (const g of games) {
+    const day = laosDay(g.created_at);
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) last.games.push(g);
+    else groups.push({ day, games: [g] });
+  }
+  return groups;
+};
+// A finished game shorter than this is almost always a remake
+const SHORT_GAME_SEC = 180;
 
 function SortTh({ label, k, sort, onSort, className }) {
   const active = sort.key === k;
@@ -84,6 +106,7 @@ export default function Stats() {
   const [loading, setLoading] = useState(true);
   const [teamLogos, setTeamLogos] = useState({}); // short → logo url
   const [detail, setDetail] = useState(null); // player row shown in the detail dialog
+  const [gameDetail, setGameDetail] = useState(null); // recorded game shown in the game dialog
 
   // tournament list + team logos
   useEffect(() => {
@@ -578,37 +601,121 @@ export default function Stats() {
         </CardContent>
       </Card>
 
-      {/* games list */}
+      {/* games list, grouped by Laos date */}
       {data.games.length > 0 && (
         <Card>
           <CardHeader><CardTitle>เกมที่บันทึก ({data.games.length})</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {data.games.map((g) => {
-              const [a, b] = g.teams;
-              return (
-                <div key={g.battle_id} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 font-medium">
-                      <span className={cn(a?.win && "text-emerald-400", a && !a.registered && "text-amber-400")}>{a?.short || "?"}</span>
-                      <span className="text-muted-foreground">vs</span>
-                      <span className={cn(b?.win && "text-emerald-400", b && !b.registered && "text-amber-400")}>{b?.short || "?"}</span>
-                      {a && b && <span className="text-muted-foreground">({a.kills}–{b.kills})</span>}
-                      {g.unregistered && <Badge variant="secondary" className="border border-amber-500/40 text-amber-400">⚠ ทีมนี้ยังไม่ลงทะเบียน</Badge>}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                      <span>{[g.round_name, g.match_no && `Match ${g.match_no}`, g.game_no && `Game ${g.game_no}`].filter(Boolean).join(" · ") || "—"}</span>
-                      <span>· 🕒 {fmtLaos(g.created_at)} (เวลาลาว)</span>
-                      {g.game_time > 0 && <span>· ⏱ เล่นไป {fmtTime(g.game_time)} นาที</span>}
-                    </div>
-                  </div>
-                  <Badge variant={a?.win ? "success" : "secondary"}><Trophy className="mr-1 size-3" />{a?.win ? a.short : b?.short}</Badge>
-                  {canEdit && <Button variant="outline" size="icon" className="text-destructive hover:border-destructive/50" onClick={() => setDeleteTarget(g.battle_id)} title="ลบเกมนี้"><Trash2 /></Button>}
+          <CardContent className="space-y-5">
+            {groupByLaosDay(data.games).map(({ day, games }) => (
+              <div key={day} className="space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                  <span>📅 {day}</span>
+                  <span className="rounded bg-secondary px-1.5 py-0.5">{games.length} เกม</span>
+                  <span className="h-px flex-1 bg-border" />
                 </div>
-              );
-            })}
+                {games.map((g) => {
+                  const [a, b] = g.teams;
+                  const short = g.game_time > 0 && g.game_time < SHORT_GAME_SEC;
+                  return (
+                    <div key={g.battle_id} onClick={() => setGameDetail(g)}
+                      className={cn("flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm transition-colors hover:bg-secondary/50", short ? "border-amber-500/50" : "border-border")}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 font-medium">
+                          <span className={cn(a?.win && "text-emerald-400", a && !a.registered && "text-amber-400")}>{a?.short || "?"}</span>
+                          <span className="text-muted-foreground">vs</span>
+                          <span className={cn(b?.win && "text-emerald-400", b && !b.registered && "text-amber-400")}>{b?.short || "?"}</span>
+                          {a && b && <span className="text-muted-foreground">({a.kills}–{b.kills})</span>}
+                          {g.unregistered && <Badge variant="secondary" className="border border-amber-500/40 text-amber-400">⚠ ทีมนี้ยังไม่ลงทะเบียน</Badge>}
+                          {short && <Badge variant="secondary" className="border border-amber-500/40 text-amber-400">⚠ เกมสั้นผิดปกติ — อาจเป็น remake</Badge>}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                          <span>{[g.round_name, g.match_no && `Match ${g.match_no}`, g.game_no && `Game ${g.game_no}`].filter(Boolean).join(" · ") || "—"}</span>
+                          <span>· 🕒 {fmtLaosTime(g.created_at)}</span>
+                          {g.game_time > 0 && <span>· ⏱ เล่นไป {fmtTime(g.game_time)} นาที</span>}
+                        </div>
+                      </div>
+                      {g.mvp && (
+                        <div className="hidden shrink-0 items-center gap-2 sm:flex" title="MVP">
+                          {g.mvp.photo
+                            ? <img src={localUrl(g.mvp.photo)} alt="" className="h-9 w-7 rounded object-cover object-top" />
+                            : <div className="h-9 w-7 rounded bg-secondary" />}
+                          <div className="text-xs leading-tight">
+                            <div className="font-semibold text-primary">⭐ MVP</div>
+                            <div className="max-w-24 truncate">{g.mvp.name}</div>
+                          </div>
+                        </div>
+                      )}
+                      <Badge variant={a?.win ? "success" : "secondary"}><Trophy className="mr-1 size-3" />{a?.win ? a.short : b?.short}</Badge>
+                      {canEdit && <Button variant="outline" size="icon" className="text-destructive hover:border-destructive/50" onClick={(e) => { e.stopPropagation(); setDeleteTarget(g.battle_id); }} title="ลบเกมนี้"><Trash2 /></Button>}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}
+
+      {/* game detail */}
+      <Dialog open={!!gameDetail} onClose={() => setGameDetail(null)} className="max-w-4xl"
+        title={gameDetail ? `${gameDetail.teams[0]?.short || "?"} vs ${gameDetail.teams[1]?.short || "?"}` : ""}
+        description={gameDetail ? [
+          [gameDetail.round_name, gameDetail.match_no && `Match ${gameDetail.match_no}`, gameDetail.game_no && `Game ${gameDetail.game_no}`].filter(Boolean).join(" · "),
+          `🕒 ${fmtLaos(gameDetail.created_at)}`,
+          gameDetail.game_time > 0 && `⏱ ${fmtTime(gameDetail.game_time)} นาที`
+        ].filter(Boolean).join("  ·  ") : ""}>
+        {gameDetail && (
+          <div className="grid max-h-[70vh] gap-4 overflow-y-auto md:grid-cols-2">
+            {gameDetail.teams.map((t) => (
+              <div key={t.campid} className={cn("rounded-lg border p-3", t.win ? "border-emerald-500/50 bg-emerald-500/5" : "border-border")}>
+                <div className="mb-3 flex items-center gap-2">
+                  {teamLogos[t.short]
+                    ? <img src={localUrl(teamLogos[t.short])} alt="" className="size-9 rounded object-contain" />
+                    : <div className="size-9 rounded bg-secondary" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{t.short || "?"}</div>
+                    <div className="truncate text-xs text-muted-foreground">{t.name}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className={cn("text-xs font-bold", t.win ? "text-emerald-400" : "text-muted-foreground")}>{t.win ? "ชนะ" : "แพ้"}</div>
+                    <div className="text-lg font-bold tabular-nums">{t.kills} <span className="text-xs font-normal text-muted-foreground">kill</span></div>
+                  </div>
+                </div>
+                {t.bans?.length > 0 && (
+                  <div className="mb-3">
+                    <div className="mb-1 text-[11px] text-muted-foreground">แบน</div>
+                    <div className="flex gap-1.5">
+                      {t.bans.map((bn) => (
+                        <img key={bn.order} src={localUrl(bn.image)} alt="" title={`Ban #${bn.order}`} className="size-9 rounded object-cover grayscale opacity-70" />
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  {t.players.map((p) => (
+                    <div key={p.game_id} className="flex items-center gap-2 rounded-md bg-secondary/40 p-1.5">
+                      {p.hero_image
+                        ? <img src={localUrl(p.hero_image)} alt="" className="size-9 shrink-0 rounded object-cover" />
+                        : <div className="size-9 shrink-0 rounded bg-secondary" />}
+                      {p.lane ? <img src={`/images/lanes/${p.lane}.png`} alt="" className="size-4 shrink-0" /> : <span className="size-4 shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 truncate text-sm font-medium">
+                          {p.name || p.game_id}
+                          {p.mvp && <span className="rounded bg-primary px-1 text-[9px] font-bold text-primary-foreground">MVP</span>}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">DMG {p.damage.toLocaleString()}</div>
+                      </div>
+                      <div className="shrink-0 text-sm font-semibold tabular-nums">
+                        {p.kills}<span className="text-muted-foreground">/</span><span className="text-red-400">{p.deaths}</span><span className="text-muted-foreground">/</span>{p.assists}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

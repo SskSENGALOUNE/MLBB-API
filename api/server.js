@@ -1651,11 +1651,28 @@ function aggregateRecords(tournamentId, roundName) {
     const key = r.campid;
     // A team is "registered" if its short still matches a team in the registry; otherwise the
     // name came straight from the in-game room and should be flagged.
-    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0, registered: !!(r.team_short && store.teams.byShort(r.team_short)) };
+    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0, registered: !!(r.team_short && store.teams.byShort(r.team_short)), players: [], bans: [] };
     g.teams[key].kills += r.kills;
+    g.teams[key].players.push({
+      game_id: r.game_id, name: r.player_name, lane: r.lane,
+      kills: r.kills, deaths: r.deaths, assists: r.assists, damage: r.damage, mvp: !!r.mvp,
+      hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "",
+      photo: getPlayerImage(Number(r.game_id)) || ""
+    });
+    if (r.mvp) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
+  }
+  // Banned heroes per game and side, in draft order
+  for (const b of store.records.banRows(tournamentId, roundName)) {
+    const t = byGame.get(b.battle_id)?.teams[b.campid];
+    if (t) t.bans.push({ hero_id: b.hero_id, order: b.ban_order, image: getHeroImage(b.hero_id, "pick") });
   }
   const games = [...byGame.values()].map(g => {
     const teams = Object.values(g.teams).sort((a, b) => a.campid - b.campid);
+    for (const t of teams) {
+      t.bans.sort((a, b) => a.order - b.order);
+      const laneIdx = l => (LANES.indexOf(l) + 1) || 99; // unknown lane last
+      t.players.sort((a, b) => laneIdx(a.lane) - laneIdx(b.lane));
+    }
     return { ...g, teams, unregistered: teams.some(t => !t.registered) };
   }).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
