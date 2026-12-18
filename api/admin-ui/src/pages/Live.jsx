@@ -484,7 +484,7 @@ function RosterCard({ status, toast, onChange }) {
                       <div key={p.roleid} className="flex flex-col rounded-xl border border-border bg-card overflow-hidden shadow-sm">
                         {/* Photo — click to preview, upload button in corner */}
                           <div className="relative group cursor-pointer" onClick={() => p.photo && setPreview(localUrl(p.photo))}>
-                          <div className="h-28 overflow-hidden bg-secondary">
+                          <div className="aspect-[3/4] overflow-hidden bg-secondary">
                             <img src={photoSrc} alt="" className="size-full object-cover object-top transition-transform duration-300 group-hover:scale-105" />
                           </div>
 
