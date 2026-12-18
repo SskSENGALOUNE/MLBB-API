@@ -210,9 +210,11 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0) 
         if (heroId) bans.push({ campid: camp.campid, hero_id: heroId, ban_order: order[idx] ?? idx });
       });
     }
-    if (bans.length) store.records.saveBans(heldBy ?? tour.id, battleId, mi.round, bans);
-
-    if (heldBy != null) return { duplicate: true, inserted: 0, tournament_id: heldBy };
+    // Already recorded: only backfill bans it may be missing
+    if (heldBy != null) {
+      if (bans.length) store.records.saveBans(battleId, bans);
+      return { duplicate: true, inserted: 0, tournament_id: heldBy };
+    }
     const rows = [];
     for (const camp of camps) {
       const campPlayers = rawPlayers.filter(p => p.campid === camp.campid);
@@ -238,7 +240,8 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0) 
         });
       }
     }
-    const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game, game_time: gameTime }, rows);
+    const inserted = store.records.saveGame(tour.id, battleId, { round_id: settings.round?.id || null, round_name: mi.round, match_no: mi.match, game_no: mi.game, game_time: gameTime }, rows);
+    if (bans.length) store.records.saveBans(battleId, bans);
     if (inserted) console.log(`Recorded game ${battleId}: ${inserted} player rows (tournament ${tour.id})`);
     // Auto-update player names in registry if the in-game name has changed
     for (const p of rawPlayers) {
@@ -1687,7 +1690,7 @@ function aggregateRecords(tournamentId, roundName) {
     const key = r.campid;
     // A team is "registered" if its short still matches a team in the registry; otherwise the
     // name came straight from the in-game room and should be flagged.
-    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0, registered: !!(r.team_short && store.teams.byShort(r.team_short)), players: [], bans: [] };
+    if (!g.teams[key]) g.teams[key] = { campid: r.campid, short: r.team_short, name: r.team_name, win: r.win, kills: 0, registered: !!r.team_id, players: [], bans: [] };
     g.teams[key].kills += r.kills;
     g.teams[key].players.push({
       game_id: r.game_id, name: r.player_name, lane: r.lane,

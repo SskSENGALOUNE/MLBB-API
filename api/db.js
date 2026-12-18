@@ -75,49 +75,6 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  -- One row per player per finished game, saved when a tournament has recording on.
-  -- UNIQUE (tournament, battle, player) makes re-saving the same game a no-op (dedupe).
-  CREATE TABLE IF NOT EXISTS player_records (
-    id            INTEGER PRIMARY KEY,
-    tournament_id INTEGER,
-    battle_id     TEXT NOT NULL,
-    round_name    TEXT NOT NULL DEFAULT '',
-    match_no      TEXT NOT NULL DEFAULT '',
-    game_no       TEXT NOT NULL DEFAULT '',
-    campid        INTEGER,
-    team_short    TEXT NOT NULL DEFAULT '',
-    team_name     TEXT NOT NULL DEFAULT '',
-    game_id       TEXT NOT NULL DEFAULT '',
-    player_name   TEXT NOT NULL DEFAULT '',
-    hero_id       INTEGER NOT NULL DEFAULT 0,
-    lane          TEXT NOT NULL DEFAULT '',
-    kills         INTEGER NOT NULL DEFAULT 0,
-    deaths        INTEGER NOT NULL DEFAULT 0,
-    assists       INTEGER NOT NULL DEFAULT 0,
-    gold          INTEGER NOT NULL DEFAULT 0,
-    damage        INTEGER NOT NULL DEFAULT 0,
-    tp            REAL,
-    level         INTEGER NOT NULL DEFAULT 0,
-    mvp           INTEGER NOT NULL DEFAULT 0,
-    win           INTEGER NOT NULL DEFAULT 0,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (tournament_id, battle_id, game_id)
-  );
-  CREATE INDEX IF NOT EXISTS player_records_tour ON player_records (tournament_id);
-  CREATE INDEX IF NOT EXISTS player_records_player ON player_records (game_id);
-
-  CREATE TABLE IF NOT EXISTS ban_records (
-    id            INTEGER PRIMARY KEY,
-    tournament_id INTEGER,
-    battle_id     TEXT NOT NULL,
-    round_name    TEXT NOT NULL DEFAULT '',
-    campid        INTEGER,
-    hero_id       INTEGER NOT NULL DEFAULT 0,
-    ban_order     INTEGER NOT NULL DEFAULT 0,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (tournament_id, battle_id, campid, ban_order)
-  );
-  CREATE INDEX IF NOT EXISTS ban_records_tour ON ban_records (tournament_id);
 `);
 
 // ---- migrations for columns added after the first release ----
@@ -135,11 +92,134 @@ if (!teamColNames.includes("category")) {
   db.exec("ALTER TABLE teams ADD COLUMN category TEXT NOT NULL DEFAULT ''");
 }
 
-// game_time (seconds) per recorded game, stored on each player row of that game
-const recordColNames = db.prepare("PRAGMA table_info(player_records)").all().map(c => c.name);
-if (!recordColNames.includes("game_time")) {
-  db.exec("ALTER TABLE player_records ADD COLUMN game_time INTEGER NOT NULL DEFAULT 0");
+// ---------- recorded stats (schema v2) ----------
+// games        one row per finished game; battle_id is the game's own id, so a game can
+//              belong to one tournament only. Deleting a tournament deletes its games.
+// game_teams   the two sides of a game. team_id links the registry; team_short/team_name are
+//              the names at the time, used when the team isn't (or is no longer) registered.
+// player_records / ban_records hang off a game; deleting a game deletes them.
+// round_id links the round; round_name keeps the name at the time.
+const STATS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS games (
+    battle_id     TEXT PRIMARY KEY,
+    tournament_id INTEGER NOT NULL REFERENCES tournaments (id) ON DELETE CASCADE,
+    round_id      INTEGER REFERENCES rounds (id) ON DELETE SET NULL,
+    round_name    TEXT NOT NULL DEFAULT '',
+    match_no      TEXT NOT NULL DEFAULT '',
+    game_no       TEXT NOT NULL DEFAULT '',
+    game_time     INTEGER NOT NULL DEFAULT 0,
+    win_campid    INTEGER CHECK (win_campid IN (1, 2)),
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS games_tour ON games (tournament_id);
+
+  CREATE TABLE IF NOT EXISTS game_teams (
+    battle_id  TEXT NOT NULL REFERENCES games (battle_id) ON DELETE CASCADE,
+    campid     INTEGER NOT NULL CHECK (campid IN (1, 2)),
+    team_id    INTEGER REFERENCES teams (id) ON DELETE SET NULL,
+    team_short TEXT NOT NULL DEFAULT '',
+    team_name  TEXT NOT NULL DEFAULT '',
+    win        INTEGER NOT NULL DEFAULT 0 CHECK (win IN (0, 1)),
+    PRIMARY KEY (battle_id, campid)
+  );
+  CREATE INDEX IF NOT EXISTS game_teams_team ON game_teams (team_id);
+
+  CREATE TABLE IF NOT EXISTS player_records (
+    id          INTEGER PRIMARY KEY,
+    battle_id   TEXT NOT NULL,
+    campid      INTEGER NOT NULL,
+    game_id     TEXT NOT NULL DEFAULT '',
+    player_name TEXT NOT NULL DEFAULT '',
+    hero_id     INTEGER NOT NULL DEFAULT 0,
+    lane        TEXT NOT NULL DEFAULT '',
+    kills       INTEGER NOT NULL DEFAULT 0,
+    deaths      INTEGER NOT NULL DEFAULT 0,
+    assists     INTEGER NOT NULL DEFAULT 0,
+    gold        INTEGER NOT NULL DEFAULT 0,
+    damage      INTEGER NOT NULL DEFAULT 0,
+    tp          REAL,
+    level       INTEGER NOT NULL DEFAULT 0,
+    mvp         INTEGER NOT NULL DEFAULT 0 CHECK (mvp IN (0, 1)),
+    FOREIGN KEY (battle_id, campid) REFERENCES game_teams (battle_id, campid) ON DELETE CASCADE,
+    UNIQUE (battle_id, game_id)
+  );
+  CREATE INDEX IF NOT EXISTS player_records_side ON player_records (battle_id, campid);
+  CREATE INDEX IF NOT EXISTS player_records_player ON player_records (game_id);
+
+  CREATE TABLE IF NOT EXISTS ban_records (
+    battle_id TEXT NOT NULL REFERENCES games (battle_id) ON DELETE CASCADE,
+    campid    INTEGER NOT NULL CHECK (campid IN (1, 2)),
+    hero_id   INTEGER NOT NULL,
+    ban_order INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (battle_id, campid, ban_order)
+  );
+`;
+
+// v1 kept everything per player row (tournament_id, team_short, round_name ... repeated 10x per game)
+const v1RecordCols = db.prepare("PRAGMA table_info(player_records)").all().map(c => c.name);
+if (v1RecordCols.includes("tournament_id")) {
+  db.transaction(() => {
+    if (!v1RecordCols.includes("game_time")) db.exec("ALTER TABLE player_records ADD COLUMN game_time INTEGER NOT NULL DEFAULT 0");
+    const hasBans = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ban_records'").get();
+    // old indexes keep their names after a rename and would block the new ones
+    db.exec(`DROP INDEX IF EXISTS player_records_tour; DROP INDEX IF EXISTS player_records_player; DROP INDEX IF EXISTS ban_records_tour;
+      ALTER TABLE player_records RENAME TO player_records_v1;`);
+    if (hasBans) db.exec("ALTER TABLE ban_records RENAME TO ban_records_v1");
+    db.exec(STATS_SCHEMA);
+
+    // only games whose tournament still exists; a game kept once (its first tournament)
+    db.exec(`
+      INSERT INTO games (battle_id, tournament_id, round_id, round_name, match_no, game_no, game_time, win_campid, created_at)
+      SELECT r.battle_id, r.tournament_id,
+             (SELECT id FROM rounds WHERE name = r.round_name AND r.round_name <> '' ORDER BY id LIMIT 1),
+             r.round_name, r.match_no, r.game_no, MAX(r.game_time),
+             (SELECT campid FROM player_records_v1 w WHERE w.battle_id = r.battle_id AND w.win = 1 AND w.campid IN (1, 2) LIMIT 1),
+             MIN(r.created_at)
+      FROM player_records_v1 r
+      WHERE r.tournament_id IN (SELECT id FROM tournaments)
+        AND r.id = (SELECT MIN(id) FROM player_records_v1 f WHERE f.battle_id = r.battle_id AND f.tournament_id IN (SELECT id FROM tournaments))
+      GROUP BY r.battle_id;
+
+      INSERT INTO game_teams (battle_id, campid, team_id, team_short, team_name, win)
+      SELECT r.battle_id, r.campid,
+             (SELECT id FROM teams t WHERE t.short = r.team_short AND r.team_short <> ''),
+             MAX(r.team_short), MAX(r.team_name), MAX(r.win)
+      FROM player_records_v1 r JOIN games g ON g.battle_id = r.battle_id AND g.tournament_id = r.tournament_id
+      WHERE r.campid IN (1, 2)
+      GROUP BY r.battle_id, r.campid;
+
+      INSERT OR IGNORE INTO player_records (id, battle_id, campid, game_id, player_name, hero_id, lane,
+        kills, deaths, assists, gold, damage, tp, level, mvp)
+      SELECT r.id, r.battle_id, r.campid, r.game_id, r.player_name, r.hero_id, r.lane,
+        r.kills, r.deaths, r.assists, r.gold, r.damage, r.tp, r.level, CASE WHEN r.mvp THEN 1 ELSE 0 END
+      FROM player_records_v1 r JOIN games g ON g.battle_id = r.battle_id AND g.tournament_id = r.tournament_id
+      WHERE r.campid IN (1, 2);
+    `);
+    if (hasBans) db.exec(`
+      INSERT OR IGNORE INTO ban_records (battle_id, campid, hero_id, ban_order)
+      SELECT b.battle_id, b.campid, b.hero_id, b.ban_order
+      FROM ban_records_v1 b JOIN games g ON g.battle_id = b.battle_id AND g.tournament_id = b.tournament_id
+      WHERE b.campid IN (1, 2) AND b.hero_id > 0;
+    `);
+
+    // every kept player row must have come across, or nothing changes
+    const want = db.prepare(`SELECT COUNT(*) n FROM player_records_v1 r JOIN games g
+      ON g.battle_id = r.battle_id AND g.tournament_id = r.tournament_id WHERE r.campid IN (1, 2)`).get().n;
+    const got = db.prepare("SELECT COUNT(*) n FROM player_records").get().n;
+    if (want !== got) throw new Error(`stats migration: expected ${want} player rows, got ${got}`);
+    const bad = db.prepare("PRAGMA foreign_key_check").all();
+    if (bad.length) throw new Error(`stats migration: ${bad.length} foreign key problems`);
+
+    db.exec("DROP TABLE player_records_v1");
+    if (hasBans) db.exec("DROP TABLE ban_records_v1");
+    console.log(`DB: stats moved to schema v2 (${db.prepare("SELECT COUNT(*) n FROM games").get().n} games, ${got} player rows)`);
+  })();
+} else {
+  db.exec(STATS_SCHEMA);
 }
+
+// At most one active tournament (enforced by the database, like users_one_live)
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS tournaments_one_active ON tournaments (active) WHERE active = 1");
 
 // ---------- meta ----------
 function getMeta(key) {
@@ -274,9 +354,9 @@ const tournamentCols = "id, name, bo, match, game, title, accent, active, record
 const tournaments = {
   // games = recorded games (distinct battles) in this tournament's stats
   list: () => db.prepare(`SELECT ${tournamentCols},
-      (SELECT COUNT(DISTINCT battle_id) FROM player_records r WHERE r.tournament_id = tournaments.id) AS games
+      (SELECT COUNT(*) FROM games g WHERE g.tournament_id = tournaments.id) AS games
     FROM tournaments ORDER BY active DESC, name COLLATE NOCASE, id`).all(),
-  games: id => db.prepare("SELECT COUNT(DISTINCT battle_id) n FROM player_records WHERE tournament_id = ?").get(id).n,
+  games: id => db.prepare("SELECT COUNT(*) n FROM games WHERE tournament_id = ?").get(id).n,
   get: id => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE id = ?`).get(id),
   getActive: () => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE active = 1 LIMIT 1`).get() || null,
   count: () => db.prepare("SELECT COUNT(*) n FROM tournaments").get().n,
@@ -305,8 +385,8 @@ const tournaments = {
   remove(id) {
     const row = tournaments.get(id);
     const changes = db.transaction(() => {
-      db.prepare("DELETE FROM player_records WHERE tournament_id = ?").run(id);
-      db.prepare("DELETE FROM ban_records WHERE tournament_id = ?").run(id);
+      // games cascade to their sides, player rows and bans
+      db.prepare("DELETE FROM games WHERE tournament_id = ?").run(id);
       return db.prepare("DELETE FROM tournaments WHERE id = ?").run(id).changes;
     })();
     // If the active one was removed, promote the next tournament so there's always an active one
@@ -334,115 +414,133 @@ const rounds = {
 };
 
 // ---------- player records / stats ----------
-const RECORD_FIELDS = [
-  "campid", "team_short", "team_name", "game_id", "player_name", "hero_id", "lane",
-  "kills", "deaths", "assists", "gold", "damage", "tp", "level", "mvp", "win"
-];
+// One row per player, as the stats code reads it: game + side + player joined back together.
+// team_short/team_name follow the registry when the side is linked to a team, else the names
+// saved at the time; round_name follows the round the same way.
+const RECORD_ROW = `
+  SELECT p.id, g.tournament_id, g.battle_id, COALESCE(rd.name, g.round_name) AS round_name,
+         g.match_no, g.game_no, g.game_time, g.created_at,
+         p.campid, gt.team_id, COALESCE(t.short, gt.team_short) AS team_short, COALESCE(t.name, gt.team_name) AS team_name,
+         p.game_id, p.player_name, p.hero_id, p.lane, p.kills, p.deaths, p.assists, p.gold, p.damage,
+         p.tp, p.level, p.mvp, gt.win
+  FROM player_records p
+  JOIN game_teams gt ON gt.battle_id = p.battle_id AND gt.campid = p.campid
+  JOIN games g ON g.battle_id = p.battle_id
+  LEFT JOIN teams t ON t.id = gt.team_id
+  LEFT JOIN rounds rd ON rd.id = g.round_id`;
+const ROUND_NAME = "COALESCE((SELECT name FROM rounds WHERE id = g.round_id), g.round_name)";
+
 const records = {
-  // Which tournament already holds this game (a game belongs to one tournament only), or null
+  // Which tournament holds this game (a game belongs to one tournament only), or null
   recordedIn: battleId => {
-    const r = db.prepare("SELECT tournament_id FROM player_records WHERE battle_id = ? LIMIT 1").get(String(battleId));
+    const r = db.prepare("SELECT tournament_id FROM games WHERE battle_id = ?").get(String(battleId));
     return r ? r.tournament_id : null;
   },
 
-  // Has this exact game already been saved for this tournament?
+  // Has this exact game been saved for this tournament?
   hasGame: (tournamentId, battleId) =>
-    !!db.prepare("SELECT 1 FROM player_records WHERE tournament_id = ? AND battle_id = ? LIMIT 1")
-      .get(tournamentId, String(battleId)),
+    !!db.prepare("SELECT 1 FROM games WHERE tournament_id = ? AND battle_id = ?").get(tournamentId, String(battleId)),
 
-  // Save every player row for one finished game; duplicates are ignored (dedupe). Returns rows inserted.
+  // Save one finished game: the game, its two sides and every player row. A game already saved
+  // (in any tournament) is left alone. meta: round_id, round_name, match_no, game_no, game_time.
+  // rows: campid, team_short, team_name, game_id, player_name, hero_id, lane, kills ... mvp, win.
+  // Returns player rows inserted.
   saveGame(tournamentId, battleId, meta, rows) {
-    const stmt = db.prepare(`
-      INSERT OR IGNORE INTO player_records
-        (tournament_id, battle_id, round_name, match_no, game_no, game_time, ${RECORD_FIELDS.join(", ")})
-      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, @game_time, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
-    const clean = r => ({
-      campid: Number(r.campid) || 0,
-      team_short: r.team_short || "",
-      team_name: r.team_name || "",
-      game_id: String(r.game_id || ""),
-      player_name: r.player_name || "",
-      hero_id: Number(r.hero_id) || 0,
-      lane: r.lane || "",
-      kills: Number(r.kills) || 0,
-      deaths: Number(r.deaths) || 0,
-      assists: Number(r.assists) || 0,
-      gold: Number(r.gold) || 0,
-      damage: Number(r.damage) || 0,
-      tp: r.tp == null ? null : Number(r.tp),
-      level: Number(r.level) || 0,
-      mvp: r.mvp ? 1 : 0,
-      win: r.win ? 1 : 0
-    });
+    const bid = String(battleId);
     let inserted = 0;
-    const tx = db.transaction(() => {
-      for (const r of rows) {
-        const info = stmt.run({
-          tournament_id: tournamentId,
-          battle_id: String(battleId),
-          round_name: meta?.round_name || "",
-          match_no: meta?.match_no || "",
-          game_no: meta?.game_no || "",
-          game_time: Number(meta?.game_time) || 0,
-          ...clean(r)
-        });
-        inserted += info.changes;
+    db.transaction(() => {
+      if (db.prepare("SELECT 1 FROM games WHERE battle_id = ?").get(bid)) return;
+      const winRow = rows.find(r => r.win && [1, 2].includes(Number(r.campid)));
+      const roundId = meta?.round_id && db.prepare("SELECT id FROM rounds WHERE id = ?").get(meta.round_id) ? meta.round_id : null;
+      db.prepare(`INSERT INTO games (battle_id, tournament_id, round_id, round_name, match_no, game_no, game_time, win_campid)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(bid, tournamentId, roundId, meta?.round_name || "", meta?.match_no || "",
+        meta?.game_no || "", Number(meta?.game_time) || 0, winRow ? Number(winRow.campid) : null);
+
+      const side = db.prepare(`INSERT INTO game_teams (battle_id, campid, team_id, team_short, team_name, win) VALUES (?, ?, ?, ?, ?, ?)`);
+      for (const campid of [1, 2]) {
+        const r = rows.find(x => Number(x.campid) === campid);
+        if (!r) continue;
+        const team = r.team_short ? db.prepare("SELECT id FROM teams WHERE short = ?").get(r.team_short) : null;
+        side.run(bid, campid, team?.id ?? null, r.team_short || "", r.team_name || "", r.win ? 1 : 0);
       }
-    });
-    tx();
+
+      const stmt = db.prepare(`INSERT OR IGNORE INTO player_records
+        (battle_id, campid, game_id, player_name, hero_id, lane, kills, deaths, assists, gold, damage, tp, level, mvp)
+        VALUES (@battle_id, @campid, @game_id, @player_name, @hero_id, @lane, @kills, @deaths, @assists, @gold, @damage, @tp, @level, @mvp)`);
+      for (const r of rows) {
+        if (![1, 2].includes(Number(r.campid))) continue;
+        inserted += stmt.run({
+          battle_id: bid, campid: Number(r.campid), game_id: String(r.game_id || ""), player_name: r.player_name || "",
+          hero_id: Number(r.hero_id) || 0, lane: r.lane || "",
+          kills: Number(r.kills) || 0, deaths: Number(r.deaths) || 0, assists: Number(r.assists) || 0,
+          gold: Number(r.gold) || 0, damage: Number(r.damage) || 0, tp: r.tp == null ? null : Number(r.tp),
+          level: Number(r.level) || 0, mvp: r.mvp ? 1 : 0
+        }).changes;
+      }
+    })();
     return inserted;
   },
 
-  // Raw rows for a tournament (optionally one round), newest first
+  // Player rows for a tournament (optionally one round), oldest first
   rows(tournamentId, roundName) {
-    const where = ["tournament_id = @tid"];
+    const where = ["g.tournament_id = @tid"];
     const params = { tid: tournamentId };
-    if (roundName) { where.push("round_name = @rn"); params.rn = roundName; }
-    return db.prepare(`SELECT * FROM player_records WHERE ${where.join(" AND ")} ORDER BY id`).all(params);
+    if (roundName) { where.push("COALESCE(rd.name, g.round_name) = @rn"); params.rn = roundName; }
+    return db.prepare(`${RECORD_ROW} WHERE ${where.join(" AND ")} ORDER BY p.id`).all(params);
   },
 
   // Distinct round names seen for a tournament
   roundNames: tournamentId =>
-    db.prepare("SELECT DISTINCT round_name FROM player_records WHERE tournament_id = ? AND round_name <> '' ORDER BY round_name")
+    db.prepare(`SELECT DISTINCT ${ROUND_NAME} AS round_name FROM games g WHERE g.tournament_id = ? AND ${ROUND_NAME} <> '' ORDER BY 1`)
       .all(tournamentId).map(r => r.round_name),
 
-  // Tournament ids that have any saved records
-  tournamentIds: () =>
-    db.prepare("SELECT DISTINCT tournament_id FROM player_records").all().map(r => r.tournament_id),
+  // Tournament ids that have any saved games
+  tournamentIds: () => db.prepare("SELECT DISTINCT tournament_id FROM games").all().map(r => r.tournament_id),
 
-  // Save the banned heroes of one game (deduped by tournament+battle+campid+ban_order)
-  saveBans(tournamentId, battleId, roundName, bans) {
-    const stmt = db.prepare(`
-      INSERT OR IGNORE INTO ban_records (tournament_id, battle_id, round_name, campid, hero_id, ban_order, created_at)
-      VALUES (@tournament_id, @battle_id, @round_name, @campid, @hero_id, @ban_order, datetime('now'))`);
-    const tx = db.transaction(() => {
+  // Save the banned heroes of a game that is already saved (deduped by battle + side + ban order)
+  saveBans(battleId, bans) {
+    const bid = String(battleId);
+    if (!db.prepare("SELECT 1 FROM games WHERE battle_id = ?").get(bid)) return 0;
+    const stmt = db.prepare("INSERT OR IGNORE INTO ban_records (battle_id, campid, hero_id, ban_order) VALUES (?, ?, ?, ?)");
+    let n = 0;
+    db.transaction(() => {
       for (const b of bans) {
-        if (!b.hero_id) continue;
-        stmt.run({
-          tournament_id: tournamentId, battle_id: String(battleId), round_name: roundName || "",
-          campid: Number(b.campid) || 0, hero_id: Number(b.hero_id) || 0, ban_order: Number(b.ban_order) || 0
-        });
+        if (!b.hero_id || ![1, 2].includes(Number(b.campid))) continue;
+        n += stmt.run(bid, Number(b.campid), Number(b.hero_id), Number(b.ban_order) || 0).changes;
       }
-    });
-    tx();
+    })();
+    return n;
   },
 
-  // Raw ban rows for a tournament (optionally one round)
+  // Ban rows for a tournament (optionally one round)
   banRows(tournamentId, roundName) {
-    const where = ["tournament_id = @tid"];
+    const where = ["g.tournament_id = @tid"];
     const params = { tid: tournamentId };
-    if (roundName) { where.push("round_name = @rn"); params.rn = roundName; }
-    return db.prepare(`SELECT * FROM ban_records WHERE ${where.join(" AND ")} ORDER BY id`).all(params);
+    if (roundName) { where.push(`${ROUND_NAME} = @rn`); params.rn = roundName; }
+    return db.prepare(`SELECT b.battle_id, b.campid, b.hero_id, b.ban_order, g.tournament_id, ${ROUND_NAME} AS round_name
+      FROM ban_records b JOIN games g ON g.battle_id = b.battle_id
+      WHERE ${where.join(" AND ")} ORDER BY b.battle_id, b.ban_order`).all(params);
   },
 
-  // Correct which team played one side of a recorded game (admin fix after the fact)
-  setGameTeam: (tournamentId, battleId, campid, short, name) =>
-    db.prepare("UPDATE player_records SET team_short = ?, team_name = ? WHERE tournament_id = ? AND battle_id = ? AND campid = ?")
-      .run(short, name, tournamentId, String(battleId), Number(campid)).changes,
+  // Correct which registered team played one side of a recorded game (admin fix after the fact)
+  setGameTeam(tournamentId, battleId, campid, short, name) {
+    const team = db.prepare("SELECT id FROM teams WHERE short = ?").get(short);
+    return db.prepare(`UPDATE game_teams SET team_id = ?, team_short = ?, team_name = ?
+      WHERE campid = ? AND battle_id = (SELECT battle_id FROM games WHERE tournament_id = ? AND battle_id = ?)`)
+      .run(team?.id ?? null, short, name, Number(campid), tournamentId, String(battleId)).changes
+      ? db.prepare("SELECT COUNT(*) n FROM player_records WHERE battle_id = ? AND campid = ?").get(String(battleId), Number(campid)).n
+      : 0;
+  },
 
+  // Delete one game; its sides, player rows and bans go with it. Returns player rows removed.
   removeGame(tournamentId, battleId) {
-    db.prepare("DELETE FROM ban_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId));
-    return db.prepare("DELETE FROM player_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId)).changes;
+    const bid = String(battleId);
+    return db.transaction(() => {
+      const n = db.prepare(`SELECT COUNT(*) n FROM player_records p JOIN games g ON g.battle_id = p.battle_id
+        WHERE g.tournament_id = ? AND g.battle_id = ?`).get(tournamentId, bid).n;
+      db.prepare("DELETE FROM games WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, bid);
+      return n;
+    })();
   }
 };
 
