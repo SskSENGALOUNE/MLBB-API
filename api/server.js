@@ -7,6 +7,8 @@ const { Jimp, HorizontalAlign, VerticalAlign } = require("jimp");
 
 
 const equipNames = require("./equipNames");
+const heroNames = require("./heroNames");
+const heroName = id => heroNames[Number(id)] || (id ? `Hero ${id}` : "");
 const app = express();
 
 // Settings and secrets come from api/.env (not committed; copy .env.example to start).
@@ -1573,7 +1575,7 @@ function aggregateRecords(tournamentId, roundName) {
       damage: p.damage, damage_avg: Math.round(p.damage / p.games),
       tp_avg: p.tpCount ? Math.round(p.tpSum / p.tpCount) : null,
       mvp: p.mvp, wins: p.wins, winrate: Math.round((p.wins / p.games) * 100),
-      top_hero: topHeroId ? { hero_id: Number(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null,
+      top_hero: topHeroId ? { hero_id: Number(topHeroId), name: heroName(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null,
       hero_count: Object.keys(p.heroes).length,
       photo: getPlayerImage(Number(p.game_id)) || getPlayerImage(p.game_id) || ""
     };
@@ -1627,7 +1629,7 @@ function aggregateRecords(tournamentId, roundName) {
   const topPicks = Object.values(pickCounts)
     .sort((a, b) => b.picks - a.picks)
     .slice(0, 10)
-    .map(h => ({ ...h, win_rate: Math.round((h.wins / h.picks) * 100), image: getHeroImage(h.hero_id, "pick") }));
+    .map(h => ({ ...h, name: heroName(h.hero_id), win_rate: Math.round((h.wins / h.picks) * 100), pick_rate: totals.games ? Math.round((h.picks / totals.games) * 100) : 0, image: getHeroImage(h.hero_id, "pick") }));
 
   // top bans
   const banCounts = {};
@@ -1636,7 +1638,7 @@ function aggregateRecords(tournamentId, roundName) {
     banCounts[b.hero_id] = (banCounts[b.hero_id] || 0) + 1;
   }
   const topBans = Object.entries(banCounts)
-    .map(([hero_id, bans]) => ({ hero_id: Number(hero_id), bans, image: getHeroImage(Number(hero_id), "pick") }))
+    .map(([hero_id, bans]) => ({ hero_id: Number(hero_id), name: heroName(hero_id), bans, ban_rate: totals.games ? Math.round((bans / totals.games) * 100) : 0, image: getHeroImage(Number(hero_id), "pick") }))
     .sort((a, b) => b.bans - a.bans)
     .slice(0, 10);
 
@@ -1656,15 +1658,16 @@ function aggregateRecords(tournamentId, roundName) {
     g.teams[key].players.push({
       game_id: r.game_id, name: r.player_name, lane: r.lane,
       kills: r.kills, deaths: r.deaths, assists: r.assists, damage: r.damage, mvp: !!r.mvp,
+      hero_id: r.hero_id || 0, hero_name: heroName(r.hero_id),
       hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "",
       photo: getPlayerImage(Number(r.game_id)) || ""
     });
-    if (r.mvp) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
+    if (r.mvp) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_name: heroName(r.hero_id), hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
   }
   // Banned heroes per game and side, in draft order
   for (const b of store.records.banRows(tournamentId, roundName)) {
     const t = byGame.get(b.battle_id)?.teams[b.campid];
-    if (t) t.bans.push({ hero_id: b.hero_id, order: b.ban_order, image: getHeroImage(b.hero_id, "pick") });
+    if (t) t.bans.push({ hero_id: b.hero_id, name: heroName(b.hero_id), order: b.ban_order, image: getHeroImage(b.hero_id, "pick") });
   }
   const games = [...byGame.values()].map(g => {
     const teams = Object.values(g.teams).sort((a, b) => a.campid - b.campid);
