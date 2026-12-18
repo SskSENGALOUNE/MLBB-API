@@ -1254,6 +1254,8 @@ app.get("/jungle-intro", (req, res) => res.sendFile(path.join(__dirname, "public
 
 app.get("/ingame-hud", (req, res) => res.sendFile(path.join(__dirname, "public", "ingame-hud.html")));
 
+app.get("/newyear-invite", (req, res) => res.sendFile(path.join(__dirname, "public", "newyear-invite.html")));
+
 app.get("/api/status", (req, res) => {
   const players = (liveStatus.players || []).map(p => {
     const reg = store.players.get(p.roleid);
