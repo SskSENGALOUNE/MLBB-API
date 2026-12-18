@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { UserPlus, KeyRound, Trash2, ShieldAlert } from "lucide-react";
+import { UserPlus, KeyRound, Trash2, ShieldAlert, Copy, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
 import { useMe, useCanEdit } from "@/lib/useMe";
 import { useToast } from "@/components/ui/toast";
@@ -9,6 +9,74 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+
+const VMIX_LINKS = [
+  {
+    title: "JSON",
+    badge: "default",
+    hint: "ข้อมูลดิบ — ใส่ใน vMix Data Sources",
+    items: [
+      ["ระหว่างเกม", "/vmix-data"],
+      ["หลังจบเกม", "/postdata"],
+      ["ทีมชนะ + MVP", "/win_mvp"],
+      ["Draft (เรียงตามช่อง)", "/draftv2"],
+    ],
+  },
+  {
+    title: "Overlay",
+    badge: "secondary",
+    hint: "หน้าเว็บ — ใส่ใน vMix เป็น Web Browser input",
+    items: [
+      ["Draft overlay", "/draft-overlay"],
+      ["Draft overlay v2", "/draft-overlay-v2"],
+      ["End-match", "/endmatch-overlay"],
+      ["Player of the Game", "/mvp-overlay"],
+      ["In-game HUD", "/ingame-hud"],
+      ["Jungle intro", "/jungle-intro"],
+      ["In-game events", "/event-overlay"],
+    ],
+  },
+  {
+    title: "Demo",
+    badge: "outline",
+    hint: "overlay พร้อมข้อมูลปลอม — ใช้ดูดีไซน์โดยไม่ต้องมีเกม",
+    items: [
+      ["Draft overlay", "/draft-overlay?demo=1"],
+      ["Draft overlay v2", "/draft-overlay-v2?demo=1"],
+      ["End-match", "/endmatch-overlay?demo=1"],
+      ["In-game HUD", "/ingame-hud?demo=1"],
+      ["Jungle intro", "/jungle-intro?demo=1"],
+    ],
+  },
+];
+
+function LinkRow({ label, url, toast }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.ok("คัดลอกลิงก์แล้ว");
+    } catch {
+      toast.error("คัดลอกไม่ได้");
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 pl-1">
+      <span className="w-40 text-muted-foreground">{label}</span>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 rounded bg-secondary px-2 py-0.5 font-mono text-xs text-primary hover:underline"
+      >
+        {url}
+        <ExternalLink className="size-3" />
+      </a>
+      <button type="button" onClick={copy} title="คัดลอก" className="text-muted-foreground hover:text-foreground">
+        <Copy className="size-3.5" />
+      </button>
+    </div>
+  );
+}
 
 export default function Settings() {
   const { me, auth, ready } = useMe();
@@ -94,17 +162,16 @@ export default function Settings() {
       {/* vMix Links */}
       <Card>
         <CardHeader><CardTitle>ลิงก์สำหรับ vMix</CardTitle></CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {[
-            ["ระหว่างเกม", "/vmix-data"],
-            ["หลังจบเกม", "/postdata"],
-            ["Draft overlay", "/draft-overlay"],
-            ["End-match", "/endmatch-overlay"],
-            ["Player of the Game", "/mvp-overlay"],
-          ].map(([label, path]) => (
-            <div key={path} className="flex flex-wrap items-center gap-2">
-              <span className="w-40 text-muted-foreground">{label}:</span>
-              <code className="rounded bg-secondary px-2 py-0.5 text-xs">{origin + path}</code>
+        <CardContent className="space-y-5 text-sm">
+          {VMIX_LINKS.map((group) => (
+            <div key={group.title} className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Badge variant={group.badge}>{group.title}</Badge>
+                <span className="text-xs text-muted-foreground">{group.hint}</span>
+              </div>
+              {group.items.map(([label, path]) => (
+                <LinkRow key={path} label={label} url={origin + path} toast={toast} />
+              ))}
             </div>
           ))}
         </CardContent>
