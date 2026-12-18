@@ -546,7 +546,7 @@
 
           const [mm, ss] = (data.game_time || "00:00").split(":").map(Number);
           const elapsed = mm * 60 + ss;
-          if (elapsed >= 5 && elapsed <= 15 && data.state === "playing" && !shown)
+          if (elapsed >= 5 && elapsed <= 15 && (data.state === "play" || data.state === "playing") && !shown)
             render(data);
         } catch (e) {}
         setTimeout(poll, POLL);
