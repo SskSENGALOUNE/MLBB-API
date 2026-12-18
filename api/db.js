@@ -330,6 +330,12 @@ const RECORD_FIELDS = [
   "kills", "deaths", "assists", "gold", "damage", "tp", "level", "mvp", "win"
 ];
 const records = {
+  // Which tournament already holds this game (a game belongs to one tournament only), or null
+  recordedIn: battleId => {
+    const r = db.prepare("SELECT tournament_id FROM player_records WHERE battle_id = ? LIMIT 1").get(String(battleId));
+    return r ? r.tournament_id : null;
+  },
+
   // Has this exact game already been saved for this tournament?
   hasGame: (tournamentId, battleId) =>
     !!db.prepare("SELECT 1 FROM player_records WHERE tournament_id = ? AND battle_id = ? LIMIT 1")

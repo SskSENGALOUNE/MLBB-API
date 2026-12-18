@@ -196,6 +196,10 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0) 
 
     const mi = matchInfo();
 
+    // A game is stored in one tournament only. If it is already recorded anywhere (e.g. it was
+    // moved to another tournament), only backfill its bans there and never record it again.
+    const heldBy = store.records.recordedIn(battleId);
+
     // Banned heroes of this game: each camp carries its 5 bans and their global order.
     // Saved even for a game already recorded, so older games can be backfilled with bans.
     const bans = [];
@@ -206,9 +210,9 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0) 
         if (heroId) bans.push({ campid: camp.campid, hero_id: heroId, ban_order: order[idx] ?? idx });
       });
     }
-    if (bans.length) store.records.saveBans(tour.id, battleId, mi.round, bans);
+    if (bans.length) store.records.saveBans(heldBy ?? tour.id, battleId, mi.round, bans);
 
-    if (store.records.hasGame(tour.id, battleId)) return { duplicate: true, inserted: 0 };
+    if (heldBy != null) return { duplicate: true, inserted: 0, tournament_id: heldBy };
     const rows = [];
     for (const camp of camps) {
       const campPlayers = rawPlayers.filter(p => p.campid === camp.campid);
@@ -1746,7 +1750,7 @@ app.get("/api/records/battles", liveOnly, async (req, res) => {
     const battles = (Array.isArray(data.result) ? data.result : []).slice(0, 15).map(b => ({
       battle_id: b.battleid,
       time: b.reporttime,
-      recorded: tour?.id ? store.records.hasGame(tour.id, b.battleid) : false
+      recorded: store.records.recordedIn(b.battleid) != null
     }));
     res.json({ tournament_id: tour?.id || null, tournament_name: tour?.name || "", record: !!tour?.record, battles });
   } catch (error) {
