@@ -504,7 +504,7 @@ async function fetchAndCacheBattleData() {
           const pickImage = (player.heroid) ? getHeroImage(player.heroid, 'pick') : '';
           const banImage = (player.ban_heroid) ? getHeroImage(player.ban_heroid, 'ban') : '';
           const playerImage = getPlayerImage(player.roleid);
-          const lane = playerLane(player.roleid);
+          const lane = playerLane(player.roleid) || player.lane || seatLaneFor(player.roleid) || "";
 
           if (player.pick_order !== undefined) {
             pickList.push({
