@@ -62,7 +62,7 @@ export default function Stats() {
   const [tournaments, setTournaments] = useState([]);
   const [tid, setTid] = useState("");
   const [round, setRound] = useState("");
-  const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [] });
+  const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [], topBans: [] });
   const [loading, setLoading] = useState(true);
   const [teamLogos, setTeamLogos] = useState({}); // short → logo url
   const [detail, setDetail] = useState(null); // player row shown in the detail dialog
@@ -304,6 +304,27 @@ export default function Stats() {
                   </div>
                   <div className="text-xs font-semibold text-center tabular-nums">{h.picks}P</div>
                   <div className="text-[10px] text-muted-foreground">{h.win_rate}%</div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* top bans */}
+      {!loading && data.topBans?.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Top Ban Heroes</CardTitle></CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {data.topBans.map((h, i) => (
+                <div key={h.hero_id} className="flex flex-col items-center gap-1 w-16">
+                  <div className="relative">
+                    <img src={localUrl(h.image)} alt="" className="size-14 rounded-lg object-cover border border-border grayscale" />
+                    <span className="absolute -top-1.5 -left-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center">{i + 1}</span>
+                    <span className="absolute inset-0 flex items-center justify-center text-red-500 text-2xl font-bold">⊘</span>
+                  </div>
+                  <div className="text-xs font-semibold text-center tabular-nums">{h.bans}B</div>
                 </div>
               ))}
             </div>

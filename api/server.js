@@ -221,6 +221,15 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
     }
     const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game }, rows);
     if (inserted) console.log(`Recorded game ${battleId}: ${inserted} player rows (tournament ${tour.id})`);
+
+    // Banned heroes of this game (each player slot carries one ban in draft order)
+    const bans = [];
+    for (const camp of camps) {
+      for (const p of camp.player_list || []) {
+        if (p.ban_heroid) bans.push({ campid: camp.campid, hero_id: p.ban_heroid, ban_order: p.ban_order ?? 0 });
+      }
+    }
+    if (bans.length) store.records.saveBans(tour.id, battleId, mi.round, bans);
     // Auto-update player names in registry if the in-game name has changed
     for (const p of rawPlayers) {
       if (!p.roleid || !p.name || p.judger) continue;
@@ -1578,6 +1587,17 @@ function aggregateRecords(tournamentId, roundName) {
     .slice(0, 10)
     .map(h => ({ ...h, win_rate: Math.round((h.wins / h.picks) * 100), image: getHeroImage(h.hero_id, "pick") }));
 
+  // top bans
+  const banCounts = {};
+  for (const b of store.records.banRows(tournamentId, roundName)) {
+    if (!b.hero_id) continue;
+    banCounts[b.hero_id] = (banCounts[b.hero_id] || 0) + 1;
+  }
+  const topBans = Object.entries(banCounts)
+    .map(([hero_id, bans]) => ({ hero_id: Number(hero_id), bans, image: getHeroImage(Number(hero_id), "pick") }))
+    .sort((a, b) => b.bans - a.bans)
+    .slice(0, 10);
+
   // per game
   const byGame = new Map();
   for (const r of rows) {
@@ -1597,7 +1617,7 @@ function aggregateRecords(tournamentId, roundName) {
     return { ...g, teams, unregistered: teams.some(t => !t.registered) };
   }).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
-  return { players, games, rounds: store.records.roundNames(tournamentId), topPicks };
+  return { players, games, rounds: store.records.roundNames(tournamentId), topPicks, topBans };
 }
 
 // Player stats for a tournament (default: the active one), optionally filtered to one round

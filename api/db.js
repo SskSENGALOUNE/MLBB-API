@@ -105,6 +105,19 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS player_records_tour ON player_records (tournament_id);
   CREATE INDEX IF NOT EXISTS player_records_player ON player_records (game_id);
+
+  CREATE TABLE IF NOT EXISTS ban_records (
+    id            INTEGER PRIMARY KEY,
+    tournament_id INTEGER,
+    battle_id     TEXT NOT NULL,
+    round_name    TEXT NOT NULL DEFAULT '',
+    campid        INTEGER,
+    hero_id       INTEGER NOT NULL DEFAULT 0,
+    ban_order     INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+    UNIQUE (tournament_id, battle_id, campid, ban_order)
+  );
+  CREATE INDEX IF NOT EXISTS ban_records_tour ON ban_records (tournament_id);
 `);
 
 // ---- migrations for columns added after the first release ----
@@ -377,8 +390,35 @@ const records = {
   tournamentIds: () =>
     db.prepare("SELECT DISTINCT tournament_id FROM player_records").all().map(r => r.tournament_id),
 
-  removeGame: (tournamentId, battleId) =>
-    db.prepare("DELETE FROM player_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId)).changes
+  // Save the banned heroes of one game (deduped by tournament+battle+campid+ban_order)
+  saveBans(tournamentId, battleId, roundName, bans) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO ban_records (tournament_id, battle_id, round_name, campid, hero_id, ban_order)
+      VALUES (@tournament_id, @battle_id, @round_name, @campid, @hero_id, @ban_order)`);
+    const tx = db.transaction(() => {
+      for (const b of bans) {
+        if (!b.hero_id) continue;
+        stmt.run({
+          tournament_id: tournamentId, battle_id: String(battleId), round_name: roundName || "",
+          campid: Number(b.campid) || 0, hero_id: Number(b.hero_id) || 0, ban_order: Number(b.ban_order) || 0
+        });
+      }
+    });
+    tx();
+  },
+
+  // Raw ban rows for a tournament (optionally one round)
+  banRows(tournamentId, roundName) {
+    const where = ["tournament_id = @tid"];
+    const params = { tid: tournamentId };
+    if (roundName) { where.push("round_name = @rn"); params.rn = roundName; }
+    return db.prepare(`SELECT * FROM ban_records WHERE ${where.join(" AND ")} ORDER BY id`).all(params);
+  },
+
+  removeGame(tournamentId, battleId) {
+    db.prepare("DELETE FROM ban_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId));
+    return db.prepare("DELETE FROM player_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId)).changes;
+  }
 };
 
 // One-time import of lanes saved in settings.json before the database existed
