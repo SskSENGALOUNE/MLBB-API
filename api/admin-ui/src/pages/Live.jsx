@@ -14,7 +14,8 @@ import { Dialog } from "@/components/ui/dialog";
 
 const STATE_LABELS = { end: "จบเกม" };
 const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
-const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+const LANE_LABELS = { exp: "EXP", jungle: "JGL", mid: "Mid", roam: "Roam", gold: "Gold" };
+const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
 const SIDE_LABELS = { 1: "ฝั่งน้ำเงิน", 2: "ฝั่งแดง" };
 const SOURCE = { manual: "ตั้งเอง", registered: "จากนักแข่งที่ลงทะเบียน", api: "ชื่อทีมในเกม" };
 
@@ -415,6 +416,7 @@ function RoundSection({ toast, scores, resetScores }) {
 // ---- Roster (in-room players, collapsible) ----
 function RosterCard({ status, toast, onChange }) {
   const [expanded, setExpanded] = useState(false);
+  const [preview, setPreview] = useState(null);
   const photoInput = useRef(null);
   const uploadFor = useRef(null);
   const players = status?.players || [];
@@ -463,40 +465,71 @@ function RosterCard({ status, toast, onChange }) {
           {players.length === 0 ? (
             <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</p>
           ) : (
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="space-y-5">
               {[1, 2].map((campid) => (
                 <div key={campid}>
-                  <h3 className={cn("mb-2 text-sm font-semibold", campid === 1 ? "text-blue-400" : "text-red-400")}>
+                  <h3 className={cn("mb-3 text-sm font-semibold", campid === 1 ? "text-blue-400" : "text-red-400")}>
                     {SIDE_LABELS[campid]}
                     {teams?.[campid]?.name ? " · " + teams[campid].name : ""}
                   </h3>
-                  <div className="space-y-2">
-                    {players.filter((p) => p.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0)).map((p) => (
-                      <div key={p.roleid} className="flex items-center gap-3 rounded-md border border-border p-2.5">
-                        <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-medium">{p.name}</div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <span>ID {p.roleid}</span>
-                            <Badge variant={p.registered ? "success" : "secondary"}>{p.registered ? p.team || "ลงทะเบียนแล้ว" : "ยังไม่ลงทะเบียน"}</Badge>
+                  <div className="grid grid-cols-5 gap-2">
+                    {players.filter((p) => p.campid === campid).sort((a, b) => {
+                        const ai = LANE_ORDER.indexOf(a.lane); const bi = LANE_ORDER.indexOf(b.lane);
+                        if (ai === -1 && bi === -1) return (a.pos || 0) - (b.pos || 0);
+                        if (ai === -1) return 1; if (bi === -1) return -1;
+                        return ai - bi;
+                      }).map((p) => {
+                      const photoSrc = p.photo ? localUrl(p.photo) : "/images/players/_default.png";
+                      return (
+                      <div key={p.roleid} className="flex flex-col rounded-xl border border-border bg-card overflow-hidden shadow-sm">
+                        {/* Photo — click to preview, upload button in corner */}
+                          <div className="relative group cursor-pointer" onClick={() => p.photo && setPreview(localUrl(p.photo))}>
+                          <div className="h-28 overflow-hidden bg-secondary">
+                            <img src={photoSrc} alt="" className="size-full object-cover object-top transition-transform duration-300 group-hover:scale-105" />
                           </div>
-                          <div className="mt-2 flex items-center gap-2">
-                            <Select value={p.lane || ""} className="h-8 text-xs" onChange={(e) => saveLane(p.roleid, e.target.value)}>
-                              <option value="">— เลน —</option>
-                              {lanes.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
-                            </Select>
-                            <Button variant="outline" size="icon" className="size-8" onClick={() => pickPhoto(p.roleid)} title="อัปโหลดรูป"><Upload /></Button>
-                            {p.photo && <Button variant="outline" size="icon" className="size-8" onClick={() => removePhoto(p.roleid)} title="ลบรูป"><Trash2 /></Button>}
+
+                          {/* Hover overlay */}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-1.5">
+                            <div className="flex justify-end">
+                              <button type="button" onClick={(e) => { e.stopPropagation(); pickPhoto(p.roleid); }}
+                                className="rounded bg-black/60 p-1 hover:bg-black/80 transition-colors" title="อัปโหลดรูป">
+                                <Upload className="size-3 text-white" />
+                              </button>
+                            </div>
+                            {p.photo && <div className="text-center text-[10px] text-white/80 font-medium">คลิกดูรูป</div>}
                           </div>
+                          {/* Lane icon */}
+                          {p.lane && <img src={`/images/lanes/${p.lane}.png`} alt={p.lane} className="absolute top-1.5 left-1.5 size-5 drop-shadow-lg" />}
+                          {/* Registered badge */}
+                          {p.registered && <span className="absolute bottom-1.5 right-1.5 rounded bg-emerald-600/90 px-1 py-0.5 text-[8px] font-bold text-white leading-none">{p.team || "✓"}</span>}
+                        </div>
+                        {/* Info */}
+                        <div className="px-2 py-1.5 space-y-1.5">
+                          <div className="truncate text-xs font-semibold text-center text-foreground">{p.name || `ID ${p.roleid}`}</div>
+                          <Select value={p.lane || ""} className="h-7 w-full text-xs" onChange={(e) => saveLane(p.roleid, e.target.value)}>
+                            <option value="">— เลน —</option>
+                            {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
+                          </Select>
                         </div>
                       </div>
-                    ))}
+                    );})}
                   </div>
                 </div>
               ))}
             </div>
           )}
           <input ref={photoInput} type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto} />
+          {/* Lightbox */}
+          {preview && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setPreview(null)}>
+              <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
+                <img src={preview} alt="" className="max-h-[85vh] max-w-[85vw] rounded-xl object-contain shadow-2xl" />
+                <button onClick={() => setPreview(null)} className="absolute -top-3 -right-3 rounded-full bg-white/10 p-1.5 hover:bg-white/20 transition-colors">
+                  <span className="text-white text-sm font-bold">✕</span>
+                </button>
+              </div>
+            </div>
+          )}
         </CardContent>
       )}
     </Card>
