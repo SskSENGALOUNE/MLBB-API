@@ -417,6 +417,12 @@ function RoundSection({ toast, scores, resetScores }) {
 function RosterCard({ status, toast, onChange }) {
   const [expanded, setExpanded] = useState(false);
   const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!preview) return;
+    const handler = (e) => { if (e.key === "Escape") setPreview(null); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [preview]);
   const photoInput = useRef(null);
   const uploadFor = useRef(null);
   const players = status?.players || [];
