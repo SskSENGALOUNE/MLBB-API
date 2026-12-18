@@ -272,7 +272,11 @@ const players = {
 // ---------- tournaments ----------
 const tournamentCols = "id, name, bo, match, game, title, accent, active, record, category";
 const tournaments = {
-  list: () => db.prepare(`SELECT ${tournamentCols} FROM tournaments ORDER BY active DESC, name COLLATE NOCASE, id`).all(),
+  // games = recorded games (distinct battles) in this tournament's stats
+  list: () => db.prepare(`SELECT ${tournamentCols},
+      (SELECT COUNT(DISTINCT battle_id) FROM player_records r WHERE r.tournament_id = tournaments.id) AS games
+    FROM tournaments ORDER BY active DESC, name COLLATE NOCASE, id`).all(),
+  games: id => db.prepare("SELECT COUNT(DISTINCT battle_id) n FROM player_records WHERE tournament_id = ?").get(id).n,
   get: id => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE id = ?`).get(id),
   getActive: () => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE active = 1 LIMIT 1`).get() || null,
   count: () => db.prepare("SELECT COUNT(*) n FROM tournaments").get().n,
@@ -297,9 +301,14 @@ const tournaments = {
     tx();
     return tournaments.get(id);
   },
+  // Removes the tournament together with its recorded stats (they'd be unreachable otherwise)
   remove(id) {
     const row = tournaments.get(id);
-    const changes = db.prepare("DELETE FROM tournaments WHERE id = ?").run(id).changes;
+    const changes = db.transaction(() => {
+      db.prepare("DELETE FROM player_records WHERE tournament_id = ?").run(id);
+      db.prepare("DELETE FROM ban_records WHERE tournament_id = ?").run(id);
+      return db.prepare("DELETE FROM tournaments WHERE id = ?").run(id).changes;
+    })();
     // If the active one was removed, promote the next tournament so there's always an active one
     if (changes && row?.active) {
       const next = db.prepare("SELECT id FROM tournaments ORDER BY id LIMIT 1").get();

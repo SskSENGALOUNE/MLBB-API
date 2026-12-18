@@ -25,6 +25,15 @@ function formatTime(sec) {
 }
 
 const TOUR_CAT = { men: "ชาย", women: "หญิง", mixed: "รวม" };
+// Match number: digits only, 1–99 (no leading zero, empty allowed)
+const cleanMatch = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 2);
+// a tournament with no category counts as mixed
+const tourDivision = (t) => (TOUR_CAT[t?.category] && t.category) || "mixed";
+const DIV_ON = {
+  men: "border-sky-500 bg-sky-500 text-white",
+  women: "border-pink-500 bg-pink-500 text-white",
+  mixed: "border-primary bg-primary text-primary-foreground",
+};
 
 export default function Live() {
   const canEdit = useCanEdit();
@@ -155,6 +164,19 @@ export default function Live() {
   const [tours, setTours] = useState([]);
   useEffect(() => { api("/api/tournaments").then((d) => setTours(d.tournaments || [])).catch(() => {}); }, []);
   const activeTour = status?.activeTournament;
+  // Division picked by the operator; until then follow the active tournament's
+  const [pickedDiv, setPickedDiv] = useState(null);
+  const division = pickedDiv || (activeTour ? tourDivision(activeTour) : null);
+  const divTours = tours.filter((t) => tourDivision(t) === division);
+  const tourInDivision = !!activeTour && tourDivision(activeTour) === division;
+  function pickDivision(cat) {
+    setPickedDiv(cat);
+    const list = tours.filter((t) => tourDivision(t) === cat);
+    // only one tournament in that division: select it right away
+    if (list.length === 1) switchTour(list[0].id);
+  }
+  // team fits the division: mixed takes everyone, otherwise same category (or none set)
+  const teamFits = (t) => division === "mixed" || !division || !t.category || t.category === division;
   async function switchTour(id) {
     if (!id || String(id) === String(activeTour?.id)) return;
     try {
@@ -233,27 +255,54 @@ export default function Live() {
         <Card>
           <CardHeader><CardTitle>รอบ &amp; คู่แข่ง</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            {/* tournament: decides where finished games are recorded (men / women) */}
+            {/* step 1: division (men / women / mixed), step 2: a tournament of that division.
+                The active tournament decides where finished games are recorded. */}
             {tours.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-xs font-medium text-muted-foreground">
-                  ทัวร์ {activeTour?.record ? <span className="text-emerald-400">● เกมที่จบจะบันทึกสถิติเข้าทัวร์ที่เลือก</span> : <span>(ทัวร์นี้ปิดเก็บสถิติอยู่)</span>}
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <div className="text-xs font-medium text-muted-foreground">1. ประเภท</div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(TOUR_CAT).map(([cat, label]) => {
+                      const on = division === cat;
+                      const n = tours.filter((t) => tourDivision(t) === cat).length;
+                      return (
+                        <button key={cat} type="button" onClick={() => pickDivision(cat)}
+                          className={cn("rounded-lg border px-5 py-2 text-base font-bold transition-colors",
+                            on ? DIV_ON[cat] : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                          {on && "✓ "}{label}
+                          <span className="ml-1.5 text-xs font-normal opacity-70">({n})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {tours.map((t) => {
-                    const on = String(t.id) === String(activeTour?.id);
-                    return (
-                      <button key={t.id} type="button" onClick={() => switchTour(t.id)} title={t.name}
-                        className={cn("flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
-                          on ? (t.category === "women" ? "border-pink-500 bg-pink-500 text-white" : t.category === "men" ? "border-sky-500 bg-sky-500 text-white" : "border-primary bg-primary text-primary-foreground")
-                            : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-                        {on && <span>✓</span>}
-                        <span>{TOUR_CAT[t.category] ? `ทัวร์${TOUR_CAT[t.category]}` : "ไม่ระบุ"}</span>
-                        <span className="max-w-48 truncate text-[11px] font-normal opacity-80">{t.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {division && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      2. ทัวร์{TOUR_CAT[division]}{" "}
+                      {tourInDivision
+                        ? activeTour?.record ? <span className="text-emerald-400">● เกมที่จบจะบันทึกสถิติเข้าทัวร์ที่เลือก</span> : <span>(ทัวร์นี้ปิดเก็บสถิติอยู่)</span>
+                        : <span className="text-amber-400">⚠ ยังไม่ได้เลือกทัวร์{TOUR_CAT[division]} — ตอนนี้ยังบันทึกเข้า {activeTour?.name || "-"}</span>}
+                    </div>
+                    {divTours.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">ยังไม่มีทัวร์{TOUR_CAT[division]} — สร้างได้ที่หน้าทัวร์นาเมนต์</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {divTours.map((t) => {
+                          const on = String(t.id) === String(activeTour?.id);
+                          return (
+                            <button key={t.id} type="button" onClick={() => switchTour(t.id)} title={t.name}
+                              className={cn("flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
+                                on ? DIV_ON[division] : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                              {on && <span>✓</span>}
+                              <span className="max-w-72 truncate">{t.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             <div className="text-xs font-medium text-muted-foreground">รอบ</div>
@@ -270,13 +319,16 @@ export default function Live() {
                     <Select value={short} onChange={(e) => changeSide(side, e.target.value)}>
                       <option value="">— อัตโนมัติ (ตามผู้เล่น) —</option>
                       {regTeams
-                        .filter((t) => !activeTour?.category || !t.category || t.category === activeTour.category || t.short === short)
+                        .filter((t) => teamFits(t) || t.short === short)
                         .map((t) => (
                           <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>
-                            {t.short} · {t.name}{TOUR_CAT[t.category] ? ` (${TOUR_CAT[t.category]})` : ""}
+                            {!teamFits(t) ? "⚠ " : ""}{t.short} · {t.name}{TOUR_CAT[t.category] ? ` (${TOUR_CAT[t.category]})` : ""}
                           </option>
                         ))}
                     </Select>
+                    {(() => { const t = regTeams.find((x) => x.short === short); return t && !teamFits(t) ? (
+                      <p className="mt-1.5 text-xs text-amber-400">⚠ ทีมนี้เป็นทีม{TOUR_CAT[t.category]} แต่เลือกประเภท{TOUR_CAT[division]}อยู่</p>
+                    ) : null; })()}
                     {(() => { const logo = regTeams.find(x => x.short === short)?.logo; return logo ? (
                       <div className="mt-2 flex justify-center cursor-pointer" title="คลิกดู logo" onClick={() => setLogoPreview(localUrl(logo))}>
                         <img src={localUrl(logo)} alt="" className="h-14 max-w-full object-contain rounded hover:opacity-80 transition-opacity" />
@@ -416,7 +468,7 @@ function RoundSection({ toast, scores, resetScores }) {
       if (!init.current) {
         const cid = current?.id ? String(current.id) : "";
         setRoundId(cid);
-        setMatch(String(current?.match || "").replace(/\D/g, ""));
+        setMatch(cleanMatch(current?.match));
         setGame(current?.game || "");
         const r = rr.find((r) => String(r.id) === cid);
         prevBo.current = r ? r.bo : 0;
@@ -478,8 +530,8 @@ function RoundSection({ toast, scores, resetScores }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
           <span className="flex h-full items-center border-r border-input bg-secondary px-3 text-sm font-semibold">Match</span>
-          <input value={match} maxLength={3} inputMode="numeric" placeholder="1"
-            onChange={(e) => setMatch(e.target.value.replace(/\D/g, ""))}
+          <input value={match} maxLength={2} inputMode="numeric" placeholder="1–99" title="Match 1–99"
+            onChange={(e) => setMatch(cleanMatch(e.target.value))}
             onBlur={() => saveRound(roundId, match, game)}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
             className="h-full w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />

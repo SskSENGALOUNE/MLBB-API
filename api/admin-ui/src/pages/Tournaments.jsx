@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Upload, ImageOff, BarChart3 } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { useCanEdit } from "@/lib/useMe";
-import { localUrl } from "@/lib/utils";
+import { localUrl, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,8 +14,15 @@ import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 
-const EMPTY = { id: null, name: "", accent: "#f2b155", record: false, category: "" };
+const EMPTY = { id: null, name: "", accent: "#f2b155", record: true, category: "", logo: null };
 const CATEGORY = { men: "ชาย", women: "หญิง", mixed: "รวม" };
+// same colours as the division buttons on the Live page
+const CAT_STYLE = {
+  men: { on: "border-sky-500 bg-sky-500 text-white", text: "text-sky-400", border: "border-sky-500/50" },
+  women: { on: "border-pink-500 bg-pink-500 text-white", text: "text-pink-400", border: "border-pink-500/50" },
+  mixed: { on: "border-primary bg-primary text-primary-foreground", text: "text-primary", border: "border-primary/50" },
+};
+const GROUPS = [["men", "ทัวร์ชาย"], ["women", "ทัวร์หญิง"], ["mixed", "ทัวร์รวม"], ["", "ยังไม่ระบุประเภท"]];
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "");
 
 const BO_LABEL = { 0: "—", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
@@ -29,7 +36,9 @@ export default function Tournaments() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY);
   const [open, setOpen] = useState(false);
-  const logoForId = useRef(null);
+  // logo picked in the dialog: { dataUrl } to upload on save, or { remove: true }
+  const [logoEdit, setLogoEdit] = useState(null);
+  const [toDelete, setToDelete] = useState(null);
   const fileInput = useRef(null);
 
   async function load() {
@@ -47,11 +56,20 @@ export default function Tournaments() {
     load();
   }, []);
 
+  function openForm(t) {
+    setForm(t ? { id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record, category: t.category || "", logo: t.logo || null } : EMPTY);
+    setLogoEdit(null);
+    setOpen(true);
+  }
+
   async function save() {
     if (!form.name.trim()) return toast.error("ต้องใส่ชื่อทัวร์นาเมนต์");
+    if (!form.category) return toast.error("ต้องเลือกประเภท ชาย / หญิง / รวม");
     try {
       const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record, category: form.category } });
-      toast.ok(`${form.id ? "แก้ไข" : "เพิ่ม"}ทัวร์ ${t.name} แล้ว`);
+      if (logoEdit?.dataUrl) await api(`/api/tournaments/${t.id}/logo`, { method: "POST", body: { image: logoEdit.dataUrl } });
+      else if (logoEdit?.remove && form.logo) await api(`/api/tournaments/${t.id}/logo`, { method: "DELETE" });
+      toast.ok(`${form.id ? "แก้ไข" : "เพิ่ม"}ทัวร์ ${t.name} แล้ว${logoEdit ? " (จอที่เปิดอยู่ต้องรีโหลดเพื่อเห็นโลโก้ใหม่)" : ""}`);
       setOpen(false);
       load();
     } catch (err) {
@@ -59,56 +77,35 @@ export default function Tournaments() {
     }
   }
 
-  async function setActive(id) {
+  async function remove() {
+    const t = toDelete;
     try {
-      await api(`/api/tournaments/${id}/active`, { method: "POST" });
-      load();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  }
-  async function remove(t) {
-    if (!confirm(`ลบทัวร์ ${t.name}?`)) return;
-    try {
-      await api(`/api/tournaments/${t.id}`, { method: "DELETE" });
+      await api(`/api/tournaments/${t.id}${t.games > 0 ? "?force=1" : ""}`, { method: "DELETE" });
       toast.ok(`ลบ ${t.name} แล้ว`);
-      load();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  }
-  async function removeLogo(t) {
-    try {
-      await api(`/api/tournaments/${t.id}/logo`, { method: "DELETE" });
-      load();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  }
-  function pickLogo(id) {
-    logoForId.current = id;
-    fileInput.current.value = "";
-    fileInput.current.click();
-  }
-  async function onFile(e) {
-    const file = e.target.files[0];
-    if (!file || !logoForId.current) return;
-    if (file.size > 10 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 10 MB");
-    try {
-      await api(`/api/tournaments/${logoForId.current}/logo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok("อัปโหลดโลโก้แล้ว (จอที่เปิดอยู่ต้องรีโหลด)");
+      setToDelete(null);
       load();
     } catch (err) {
       toast.error(err.message);
     }
   }
 
+  async function onFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 10 MB");
+    setLogoEdit({ dataUrl: await readFileAsDataUrl(file) });
+  }
+  const dialogLogo = logoEdit?.dataUrl || (logoEdit?.remove ? null : form.logo ? localUrl(form.logo) : null);
+
+  const groups = GROUPS.map(([cat, label]) => [cat, label, tournaments.filter((t) => (CATEGORY[t.category] ? t.category : "") === cat)])
+    .filter(([, , list]) => list.length > 0);
+
   return (
     <div>
       <PageHeader
         title="จัดการทัวร์นาเมนต์"
-        description="ทัวร์ = ชื่องาน + โลโก้ + สีธีม · เลือกทัวร์ที่ใช้งานเพื่อให้ค่าไปขึ้นทุกจอ"
-        actions={canEdit && <Button onClick={() => { setForm(EMPTY); setOpen(true); }}><Plus /> เพิ่มทัวร์</Button>}
+        description="ทัวร์ = ชื่องาน + ประเภท + โลโก้ + สีธีม · เลือกทัวร์ที่ใช้งานได้ที่หน้า Live"
+        actions={canEdit && <Button onClick={() => openForm(null)}><Plus /> เพิ่มทัวร์</Button>}
       />
 
       {loading ? (
@@ -116,46 +113,67 @@ export default function Tournaments() {
       ) : tournaments.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีทัวร์นาเมนต์</CardContent></Card>
       ) : (
-        <div className="space-y-2">
-          {tournaments.map((t) => {
-            const active = t.id === activeId;
-            return (
-              <Card key={t.id} className={active ? "border-primary/60" : ""}>
-                <CardContent className="flex items-center gap-4 py-4">
-                  {canEdit && (
-                    <input type="radio" name="activeT" checked={active} onChange={() => setActive(t.id)} className="size-4 accent-[hsl(var(--primary))]" title="ตั้งเป็นทัวร์ที่ใช้งาน" />
-                  )}
-                  <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary">
-                    {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 font-medium">
-                      {t.name || "(ไม่มีชื่อ)"}
-                      {active && <Badge variant="success">ใช้งานอยู่</Badge>}
-                      {t.category ? <Badge variant="outline" className="border-primary/50 text-primary">{CATEGORY[t.category]}</Badge> : null}
-                      {t.record ? <Badge variant="secondary"><BarChart3 className="mr-1 size-3" /> เก็บสถิติ</Badge> : null}
-                    </div>
-                    <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                      <span className="inline-block size-3 rounded-sm" style={{ background: isHex(t.accent) ? t.accent : "#f2b155" }} />
-                      {t.accent || "#f2b155"}
-                    </div>
-                  </div>
-                  {canEdit && (
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="icon" onClick={() => pickLogo(t.id)} title={t.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้"}><Upload /></Button>
-                      {t.logo && <Button variant="outline" size="icon" onClick={() => removeLogo(t)} title="ลบโลโก้"><ImageOff /></Button>}
-                      <Button variant="outline" size="icon" onClick={() => { setForm({ id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record, category: t.category || "" }); setOpen(true); }}><Pencil /></Button>
-                      <Button variant="outline" size="icon" onClick={() => remove(t)}><Trash2 /></Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="space-y-6">
+          {groups.map(([cat, label, list]) => (
+            <section key={cat || "none"} className="space-y-2">
+              <h2 className={cn("text-sm font-semibold", cat ? CAT_STYLE[cat].text : "text-amber-400")}>
+                {label} <span className="font-normal text-muted-foreground">({list.length})</span>
+                {!cat && <span className="ml-2 text-xs font-normal">— กดแก้ไขเพื่อเลือก ชาย / หญิง / รวม</span>}
+              </h2>
+              {list.map((t) => {
+                const active = t.id === activeId;
+                return (
+                  <Card key={t.id} className={cn(active && (cat ? CAT_STYLE[cat].border : "border-primary/60"))}>
+                    <CardContent className="flex items-center gap-4 py-4">
+                      <button type="button" disabled={!canEdit} onClick={() => openForm(t)} title={canEdit ? "แก้ไข / เปลี่ยนโลโก้" : undefined}
+                        className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary enabled:hover:opacity-80">
+                        {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 font-medium">
+                          <span className="inline-block size-3 shrink-0 rounded-full" title="สีธีม" style={{ background: isHex(t.accent) ? t.accent : "#f2b155" }} />
+                          {t.name || "(ไม่มีชื่อ)"}
+                          {active && <Badge variant="success">ใช้งานอยู่</Badge>}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          {t.record ? (
+                            <span className="flex items-center gap-1 text-emerald-400"><BarChart3 className="size-3" /> เก็บสถิติ · {t.games || 0} เกม</span>
+                          ) : (
+                            <span>ไม่เก็บสถิติ{t.games > 0 ? ` · มีอยู่ ${t.games} เกม` : ""}</span>
+                          )}
+                        </div>
+                      </div>
+                      {canEdit && (
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="icon" title="แก้ไข" onClick={() => openForm(t)}><Pencil /></Button>
+                          <Button variant="outline" size="icon" disabled={active} title={active ? "ใช้งานอยู่ — เปลี่ยนทัวร์ที่หน้า Live ก่อนลบ" : "ลบ"} onClick={() => setToDelete(t)}><Trash2 /></Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </section>
+          ))}
         </div>
       )}
 
       <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onFile} />
+
+      <Dialog
+        open={!!toDelete}
+        onClose={() => setToDelete(null)}
+        title={`ลบทัวร์ ${toDelete?.name || ""}?`}
+        description={toDelete?.games > 0
+          ? `สถิติที่เก็บไว้ ${toDelete.games} เกมของทัวร์นี้จะถูกลบด้วย ไม่สามารถย้อนกลับได้`
+          : "ทัวร์นี้ยังไม่มีสถิติ ลบแล้วไม่สามารถย้อนกลับได้"}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setToDelete(null)}>ยกเลิก</Button>
+            <Button variant="destructive" onClick={remove}>{toDelete?.games > 0 ? `ลบพร้อมสถิติ ${toDelete.games} เกม` : "ลบ"}</Button>
+          </>
+        }
+      />
 
       <Dialog
         open={open}
@@ -174,13 +192,31 @@ export default function Tournaments() {
             <Input value={form.name} maxLength={60} placeholder="เช่น MPL LS SEASON 14" onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label>ประเภท (สาย)</Label>
-            <Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-              <option value="">ไม่ระบุ</option>
-              <option value="men">ชาย (Men)</option>
-              <option value="women">หญิง (Women)</option>
-              <option value="mixed">รวม (Mixed)</option>
-            </Select>
+            <Label>ประเภท</Label>
+            <div className="flex gap-2">
+              {Object.entries(CATEGORY).map(([cat, label]) => (
+                <button key={cat} type="button" onClick={() => setForm({ ...form, category: cat })}
+                  className={cn("flex-1 rounded-md border px-3 py-2 text-sm font-semibold transition-colors",
+                    form.category === cat ? CAT_STYLE[cat].on : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>โลโก้</Label>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={() => { fileInput.current.value = ""; fileInput.current.click(); }} title="เลือกไฟล์"
+                className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-input bg-secondary hover:opacity-80">
+                {dialogLogo ? <img src={dialogLogo} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
+              </button>
+              <Button type="button" variant="outline" size="sm" onClick={() => { fileInput.current.value = ""; fileInput.current.click(); }}>
+                <Upload className="size-4" /> {dialogLogo ? "เปลี่ยน" : "อัปโหลด"}
+              </Button>
+              {dialogLogo && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setLogoEdit(form.logo ? { remove: true } : null)}>ลบโลโก้</Button>
+              )}
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label>สีธีม</Label>

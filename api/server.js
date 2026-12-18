@@ -1479,6 +1479,7 @@ app.post("/api/tournaments", liveOnly, (req, res) => {
   if (id && !store.tournaments.get(id)) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
   const fields = cleanTournament(req.body);
   if (!id && !fields.name) return res.status(400).json({ error: "ต้องใส่ชื่อทัวร์นาเมนต์" });
+  if (!fields.category) return res.status(400).json({ error: "ต้องเลือกประเภท ชาย / หญิง / รวม" });
   const t = store.tournaments.save({ id, ...fields });
   res.json(withLogo(t));
 });
@@ -1492,6 +1493,13 @@ app.post("/api/tournaments/:id/active", liveOnly, (req, res) => {
 
 app.delete("/api/tournaments/:id", liveOnly, (req, res) => {
   const id = Number(req.params.id);
+  const t = store.tournaments.get(id);
+  if (!t) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  // Never drop the active one: games would silently start recording into another tournament
+  if (t.active) return res.status(409).json({ error: "ทัวร์นี้ใช้งานอยู่ — เปลี่ยนทัวร์ที่หน้า Live ก่อนลบ" });
+  // Recorded stats go with it, so the client must confirm with ?force=1
+  const games = store.tournaments.games(id);
+  if (games > 0 && req.query.force !== "1") return res.status(409).json({ error: `ทัวร์นี้มีสถิติ ${games} เกม`, games });
   const changes = store.tournaments.remove(id);
   if (!changes) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
   fs.rmSync(tournamentLogoPath(id), { force: true });
@@ -1528,9 +1536,11 @@ app.delete("/api/rounds/:id", liveOnly, (req, res) => {
 app.post("/api/round", liveOnly, (req, res) => {
   const id = req.body?.round_id ? Number(req.body.round_id) : null;
   if (id && !store.rounds.get(id)) return res.status(404).json({ error: "ไม่พบรอบ" });
+  const match = String(req.body?.match ?? "").trim();
+  if (match && !/^[1-9]\d?$/.test(match)) return res.status(400).json({ error: "Match ต้องเป็นตัวเลข 1–99" });
   settings.round = {
     id,
-    match: String(req.body?.match ?? "").trim().slice(0, 10),
+    match,
     game: String(req.body?.game ?? "").trim().slice(0, 10)
   };
   // Re-cap existing scores when round changes
