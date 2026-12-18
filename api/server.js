@@ -187,7 +187,7 @@ function matchInfo() {
 
 // Save every player's line from one finished game, when the active tournament has recording on.
 // Safe to call repeatedly: the same game (battle id) is only stored once. Never throws.
-function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
+function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0) {
   try {
     const tour = activeTournament();
     if (!tour?.id || !tour.record) return { skipped: "off" };
@@ -232,7 +232,7 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
         });
       }
     }
-    const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game }, rows);
+    const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game, game_time: gameTime }, rows);
     if (inserted) console.log(`Recorded game ${battleId}: ${inserted} player rows (tournament ${tour.id})`);
     // Auto-update player names in registry if the in-game name has changed
     for (const p of rawPlayers) {
@@ -760,7 +760,7 @@ app.get("/postdata", async (req, res) => {
     // A specific battle asked for by ?battleid= is a one-off; keep the cache for the live game
     if (!requested) lastPostData = result;
     // Auto-record the live game once it has a winner (deduped by battle id). Never blocks the response.
-    if (!requested && winCamp) recordFinishedGame(battleId, players, winCamp, camps);
+    if (!requested && winCamp) recordFinishedGame(battleId, players, winCamp, camps, gameTime);
     res.json(result);
   } catch (error) {
     console.error("Error in /postdata:", error.message);
@@ -1574,9 +1574,47 @@ function aggregateRecords(tournamentId, roundName) {
       tp_avg: p.tpCount ? Math.round(p.tpSum / p.tpCount) : null,
       mvp: p.mvp, wins: p.wins, winrate: Math.round((p.wins / p.games) * 100),
       top_hero: topHeroId ? { hero_id: Number(topHeroId), image: getHeroImage(Number(topHeroId), "pick"), games: p.heroes[topHeroId] } : null,
+      hero_count: Object.keys(p.heroes).length,
       photo: getPlayerImage(Number(p.game_id)) || getPlayerImage(p.game_id) || ""
     };
   }).sort((a, b) => b.games - a.games || b.kda - a.kda);
+
+  // team ranking: wins / win rate / total kills per registered short
+  const byTeam = new Map();
+  for (const r of rows) {
+    if (!r.team_short) continue;
+    let t = byTeam.get(r.team_short);
+    if (!t) { t = { short: r.team_short, name: r.team_name, gameSet: new Set(), winSet: new Set(), kills: 0 }; byTeam.set(r.team_short, t); }
+    t.name = r.team_name || t.name;
+    t.gameSet.add(r.battle_id);
+    if (r.win) t.winSet.add(r.battle_id);
+    t.kills += r.kills;
+  }
+  const teams = [...byTeam.values()].map(t => ({
+    short: t.short, name: t.name, games: t.gameSet.size, wins: t.winSet.size,
+    losses: t.gameSet.size - t.winSet.size,
+    winrate: t.gameSet.size ? Math.round((t.winSet.size / t.gameSet.size) * 100) : 0,
+    kills: t.kills
+  })).sort((a, b) => b.winrate - a.winrate || b.wins - a.wins || b.kills - a.kills);
+
+  // tournament totals
+  const gameTimes = new Map(); // battle_id → game_time (seconds)
+  let totalKills = 0, totalMvp = 0;
+  for (const r of rows) {
+    totalKills += r.kills; totalMvp += r.mvp;
+    if (!gameTimes.has(r.battle_id)) gameTimes.set(r.battle_id, r.game_time || 0);
+  }
+  const durations = [...gameTimes.values()].filter(s => s > 0);
+  const totals = {
+    games: gameTimes.size,
+    players: byPlayer.size,
+    kills: totalKills,
+    mvp: totalMvp,
+    kills_per_game: gameTimes.size ? Math.round((totalKills / gameTimes.size) * 10) / 10 : 0,
+    avg_time: durations.length ? Math.round(durations.reduce((s, v) => s + v, 0) / durations.length) : 0,
+    longest: durations.length ? Math.max(...durations) : 0,
+    shortest: durations.length ? Math.min(...durations) : 0
+  };
 
   // top picks
   const pickCounts = {};
@@ -1621,7 +1659,7 @@ function aggregateRecords(tournamentId, roundName) {
     return { ...g, teams, unregistered: teams.some(t => !t.registered) };
   }).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
-  return { players, games, rounds: store.records.roundNames(tournamentId), topPicks, topBans };
+  return { players, games, rounds: store.records.roundNames(tournamentId), topPicks, topBans, teams, totals };
 }
 
 // Player stats for a tournament (default: the active one), optionally filtered to one round
@@ -1649,7 +1687,7 @@ app.post("/api/records/capture", liveOnly, async (req, res) => {
     if (!winCamp) return res.status(400).json({ error: "เกมนี้ยังไม่จบ (ยังไม่มีผู้ชนะ)" });
     const camps = (d.data.camp_list || []).filter(c => c.campid === 1 || c.campid === 2).sort((a, b) => a.campid - b.campid);
     const players = (d.data.hero_list || []).filter(p => !p.judger);
-    const result = recordFinishedGame(battleId, players, winCamp, camps);
+    const result = recordFinishedGame(battleId, players, winCamp, camps, d?.data?.game_time || 0);
     if (result.error) return res.status(500).json({ error: result.error });
     res.json({ battle_id: battleId, inserted: result.inserted || 0, duplicate: !!result.duplicate });
   } catch (error) {

@@ -135,6 +135,12 @@ if (!teamColNames.includes("category")) {
   db.exec("ALTER TABLE teams ADD COLUMN category TEXT NOT NULL DEFAULT ''");
 }
 
+// game_time (seconds) per recorded game, stored on each player row of that game
+const recordColNames = db.prepare("PRAGMA table_info(player_records)").all().map(c => c.name);
+if (!recordColNames.includes("game_time")) {
+  db.exec("ALTER TABLE player_records ADD COLUMN game_time INTEGER NOT NULL DEFAULT 0");
+}
+
 // ---------- meta ----------
 function getMeta(key) {
   return db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value ?? null;
@@ -334,8 +340,8 @@ const records = {
     const created_at = new Date(Date.now() + 7 * 3600000).toISOString().replace("T", " ").slice(0, 19);
     const stmt = db.prepare(`
       INSERT OR IGNORE INTO player_records
-        (tournament_id, battle_id, round_name, match_no, game_no, created_at, ${RECORD_FIELDS.join(", ")})
-      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, @created_at, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
+        (tournament_id, battle_id, round_name, match_no, game_no, game_time, created_at, ${RECORD_FIELDS.join(", ")})
+      VALUES (@tournament_id, @battle_id, @round_name, @match_no, @game_no, @game_time, @created_at, ${RECORD_FIELDS.map(f => "@" + f).join(", ")})`);
     const clean = r => ({
       campid: Number(r.campid) || 0,
       team_short: r.team_short || "",
@@ -363,6 +369,7 @@ const records = {
           round_name: meta?.round_name || "",
           match_no: meta?.match_no || "",
           game_no: meta?.game_no || "",
+          game_time: Number(meta?.game_time) || 0,
           created_at,
           ...clean(r)
         });

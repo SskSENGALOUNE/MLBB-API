@@ -5,6 +5,7 @@ import { localUrl, cn } from "@/lib/utils";
 
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+const fmtTime = (s) => s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "-";
 
 function SortTh({ label, k, sort, onSort, className }) {
   const active = sort.key === k;
@@ -72,7 +73,7 @@ export default function Stats() {
   const [tournaments, setTournaments] = useState([]);
   const [tid, setTid] = useState("");
   const [round, setRound] = useState("");
-  const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [], topBans: [] });
+  const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [], topBans: [], teams: [], totals: null });
   const [loading, setLoading] = useState(true);
   const [teamLogos, setTeamLogos] = useState({}); // short → logo url
   const [detail, setDetail] = useState(null); // player row shown in the detail dialog
@@ -171,6 +172,13 @@ export default function Stats() {
   const totalPages = Math.max(1, Math.ceil(view.length / PAGE_SIZE));
   const paged = view.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  // best player per lane (by KDA), and most versatile (distinct heroes)
+  const laneLeaders = LANE_ORDER.map((l) => {
+    const best = data.players.filter((p) => p.lane === l).sort((a, b) => b.kda - a.kda)[0];
+    return { lane: l, player: best };
+  }).filter((x) => x.player);
+  const versatile = [...data.players].sort((a, b) => (b.hero_count ?? 0) - (a.hero_count ?? 0) || b.games - a.games).slice(0, 5);
+
   return (
     <div className="space-y-6">
       <PageHeader title="สถิตินักกีฬา" description="สถิติผู้เล่นจากเกมที่บันทึกไว้ (เปิดเก็บสถิติต่อทัวร์ได้ที่หน้า ทัวร์)" />
@@ -216,6 +224,7 @@ export default function Stats() {
                 { label: "DMG เฉลี่ย", value: detail.damage_avg.toLocaleString() },
                 { label: "TP%", value: detail.tp_avg != null ? detail.tp_avg : "-" },
                 { label: "Death", value: detail.deaths },
+                { label: "จำนวน Hero", value: detail.hero_count ?? "-" },
               ].map((s) => (
                 <div key={s.label} className="rounded-lg border border-border bg-secondary/40 p-2.5 text-center">
                   <div className={cn("text-lg font-bold tabular-nums", s.accent)}>{s.value}</div>
@@ -295,9 +304,120 @@ export default function Stats() {
         </Card>
       )}
 
+      {/* tournament totals */}
+      {!loading && data.totals && data.totals.games > 0 && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+          {[
+            { label: "เกมทั้งหมด", value: data.totals.games },
+            { label: "ผู้เล่น", value: data.totals.players },
+            { label: "Kill รวม", value: data.totals.kills.toLocaleString() },
+            { label: "Kill/เกม", value: data.totals.kills_per_game },
+            { label: "เวลาเฉลี่ย", value: fmtTime(data.totals.avg_time) },
+            { label: "เกมยาวสุด", value: fmtTime(data.totals.longest) },
+            { label: "เกมสั้นสุด", value: fmtTime(data.totals.shortest) },
+          ].map((s) => (
+            <div key={s.label} className="rounded-xl border border-border bg-card p-3 text-center">
+              <div className="text-xl font-bold tabular-nums">{s.value}</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* ranking cards */}
       {!loading && data.players.length > 0 && (
         <RankingCards players={data.players} teamLogos={teamLogos} onSelect={setDetail} />
+      )}
+
+      {/* team ranking */}
+      {!loading && data.teams?.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>อันดับทีม</CardTitle></CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                    <th className="py-2 pr-3 font-medium">ทีม</th>
+                    <th className="px-3 py-2 text-center font-medium">เกม</th>
+                    <th className="px-3 py-2 text-center font-medium">ชนะ</th>
+                    <th className="px-3 py-2 text-center font-medium">แพ้</th>
+                    <th className="px-3 py-2 text-center font-medium">% ชนะ</th>
+                    <th className="px-3 py-2 text-center font-medium">Kill รวม</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.teams.map((t, i) => (
+                    <tr key={t.short} className="border-b border-border/60 last:border-0">
+                      <td className="py-2 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{i + 1}</span>
+                          {teamLogos[t.short]
+                            ? <img src={localUrl(teamLogos[t.short])} alt="" className="size-7 shrink-0 rounded object-contain" />
+                            : <div className="size-7 shrink-0 rounded bg-secondary" />}
+                          <div className="min-w-0">
+                            <div className="font-medium">{t.short}</div>
+                            <div className="text-xs text-muted-foreground truncate">{t.name}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 text-center tabular-nums">{t.games}</td>
+                      <td className="px-3 text-center tabular-nums text-emerald-400 font-semibold">{t.wins}</td>
+                      <td className="px-3 text-center tabular-nums text-muted-foreground">{t.losses}</td>
+                      <td className="px-3 text-center tabular-nums font-semibold">{t.winrate}%</td>
+                      <td className="px-3 text-center tabular-nums">{t.kills.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* best per lane + most versatile */}
+      {!loading && laneLeaders.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>เก่งสุดต่อเลน (KDA)</CardTitle></CardHeader>
+            <CardContent className="space-y-1">
+              {laneLeaders.map(({ lane, player }) => (
+                <button key={lane} type="button" onClick={() => setDetail(player)}
+                  className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-secondary/60 transition-colors">
+                  <img src={`/images/lanes/${lane}.png`} alt={lane} className="size-6 shrink-0" />
+                  <span className="w-10 shrink-0 text-xs text-muted-foreground">{LANE_LABELS[lane]}</span>
+                  {player.photo
+                    ? <img src={localUrl(player.photo)} alt="" className="h-9 w-7 shrink-0 rounded object-cover object-top" />
+                    : <div className="h-9 w-7 shrink-0 rounded bg-secondary" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium truncate">{player.name || player.game_id}</div>
+                    <div className="text-[10px] text-muted-foreground">{player.team_short}</div>
+                  </div>
+                  <span className="shrink-0 text-base font-bold tabular-nums text-primary">{player.kda.toFixed(2)}</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Hero หลากหลายสุด</CardTitle></CardHeader>
+            <CardContent className="space-y-1">
+              {versatile.map((p, i) => (
+                <button key={p.game_id} type="button" onClick={() => setDetail(p)}
+                  className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-secondary/60 transition-colors">
+                  <span className={cn("shrink-0 rounded-full w-5 h-5 flex items-center justify-center text-[11px] font-bold", RANK_BADGE[i])}>{i + 1}</span>
+                  {p.photo
+                    ? <img src={localUrl(p.photo)} alt="" className="h-9 w-7 shrink-0 rounded object-cover object-top" />
+                    : <div className="h-9 w-7 shrink-0 rounded bg-secondary" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium truncate">{p.name || p.game_id}</div>
+                    <div className="text-[10px] text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">{p.hero_count} <span className="text-[10px] text-muted-foreground">hero · {p.games} เกม</span></span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
       )}
 
       {/* top picks */}
