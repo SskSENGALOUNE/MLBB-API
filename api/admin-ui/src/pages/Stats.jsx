@@ -47,6 +47,7 @@ function SortTh({ label, k, sort, onSort, className }) {
 }
 import { useCanEdit } from "@/lib/useMe";
 import { Dialog } from "@/components/ui/dialog";
+import { CopyId } from "@/components/CopyId";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -300,7 +301,7 @@ export default function Stats() {
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 text-xs text-muted-foreground">ID <span className="font-mono text-foreground">{detail.game_id}</span></div>
+                    <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">ID <CopyId id={detail.game_id} className="text-foreground" /></div>
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {[
@@ -627,7 +628,7 @@ export default function Stats() {
                             : <div className="size-6 shrink-0 rounded bg-secondary" />}
                           <div>
                             <div className="font-medium">{p.name || p.game_id}</div>
-                            <div className="text-xs text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")} · <span className="font-mono">{p.game_id}</span></div>
+                            <div className="text-xs text-muted-foreground">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")} · <CopyId id={p.game_id} /></div>
                           </div>
                         </div>
                       </td>

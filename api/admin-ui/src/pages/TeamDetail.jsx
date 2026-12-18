@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
+import { CopyId } from "@/components/CopyId";
 
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_COLORS = { exp: "bg-orange-500/15 text-orange-400 border-orange-500/30", jungle: "bg-green-500/15 text-green-400 border-green-500/30", mid: "bg-blue-500/15 text-blue-400 border-blue-500/30", roam: "bg-purple-500/15 text-purple-400 border-purple-500/30", gold: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" };
@@ -58,10 +59,15 @@ export default function TeamDetail() {
     try {
       const newId = pf.game_id.trim();
       const oldId = pf._origId;
-      if (pf.editing && oldId && oldId !== newId) {
-        await api(`/api/registry/players/${oldId}`, { method: "DELETE" });
-      }
-      const p = await api("/api/registry/players", { method: "POST", body: { game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane, old_game_id: (oldId && oldId !== newId) ? oldId : undefined } });
+      const idChanged = pf.editing && oldId && oldId !== newId;
+      // Save under the new ID first: the server refuses an ID already registered (any team),
+      // and the old entry is removed only after that succeeded, so nothing is lost on a refusal.
+      const p = await api("/api/registry/players", { method: "POST", body: {
+        game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane,
+        mode: pf.editing && !idChanged ? "update" : "create",
+        old_game_id: pf.editing ? oldId : undefined
+      } });
+      if (idChanged) await api(`/api/registry/players/${oldId}`, { method: "DELETE" });
       if (pf.photoFile) {
         const dataUrl = await readFileAsDataUrl(pf.photoFile);
         await api(`/api/players/${p.game_id}/photo`, { method: "POST", body: { image: dataUrl } });
@@ -275,7 +281,7 @@ export default function TeamDetail() {
                           <img src={player.photo ? localUrl(player.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover object-top" />
                         </div>
                         <span className="max-w-full truncate text-sm font-medium leading-tight">{player.name || "(ไม่มีชื่อ)"}</span>
-                        {player.game_id && <span className="text-xs font-mono font-semibold text-foreground/80 tracking-tight">{player.game_id}</span>}
+                        {player.game_id && <CopyId id={player.game_id} inButton className="text-xs font-semibold text-foreground/80" />}
                       </>
                     ) : (
                       <>
@@ -407,7 +413,7 @@ export default function TeamDetail() {
                       {p.lane && <span className={`inline-flex rounded-full border px-2 py-px text-[10px] font-semibold ${LANE_COLORS[p.lane]}`}>{LANE_LABELS[p.lane]}</span>}
                       {p.in_room && <Badge variant="success" className="text-[10px]">LIVE</Badge>}
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">ID {p.game_id}</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">ID <CopyId id={p.game_id} /></p>
                   </div>
                   <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                     <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, _origId: p.game_id, name: p.name || "", lane: p.lane || "", editing: true, photoFile: null }); setAddOpen(true); }} title="แก้ไข"><Pencil className="size-3.5" /></Button>

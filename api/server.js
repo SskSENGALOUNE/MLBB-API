@@ -1153,6 +1153,12 @@ app.delete("/api/registry/teams/:id", (req, res) => {
 });
 
 // Register or update a player by Game ID; only the fields sent are changed
+// "Game ID 123 ลงทะเบียนแล้ว: Name (ทีม HV)" — for refusing a second registration of the same ID
+function duplicatePlayerMessage(p) {
+  const team = p.team_id ? store.teams.get(p.team_id) : null;
+  return `Game ID ${p.game_id} ลงทะเบียนแล้ว: ${p.name || "(ไม่มีชื่อ)"}${team ? ` (ทีม ${team.short})` : " (ยังไม่มีทีม)"}`;
+}
+
 app.post("/api/registry/players", (req, res) => {
   let gameId = String(req.body?.game_id ?? "").trim();
   if (!gameId) {
@@ -1170,8 +1176,18 @@ app.post("/api/registry/players", (req, res) => {
     fields.team_id = req.body.team_id ? Number(req.body.team_id) : null;
     if (fields.team_id && !store.teams.get(fields.team_id)) return res.status(400).json({ error: "ไม่พบทีมที่เลือก" });
   }
-  // If game_id changed, move photo from old path to new path so it isn't lost
   const oldGameId = req.body?.old_game_id ? String(req.body.old_game_id).trim() : null;
+  // A Game ID is registered once, whatever the team. Refuse it when it already belongs to another
+  // team, or (mode "create": adding a new player, or changing a player's ID) when it exists at all.
+  const existing = store.players.get(gameId);
+  if (existing && oldGameId !== gameId) {
+    const targetTeam = fields.team_id !== undefined ? fields.team_id : existing.team_id;
+    const otherTeam = existing.team_id && existing.team_id !== targetTeam;
+    if (otherTeam || req.body?.mode === "create") {
+      return res.status(409).json({ error: duplicatePlayerMessage(existing), game_id: gameId });
+    }
+  }
+  // If game_id changed, move photo from old path to new path so it isn't lost
   if (oldGameId && oldGameId !== gameId) {
     const oldPhoto = playerPhotoPath(oldGameId);
     const newPhoto = playerPhotoPath(gameId);
@@ -1238,6 +1254,9 @@ app.post("/api/registry/teams/:id/import", (req, res) => {
     const name = cleanText(String(row.name ?? ""));
     if (!game_id) continue;
     if (!isRoleId(game_id) || game_id.length > 20) { errors.push(`Game ID "${game_id}" ไม่ถูกต้อง`); continue; }
+    // never move a player away from another team by importing a file
+    const existing = store.players.get(game_id);
+    if (existing && existing.team_id && existing.team_id !== id) { errors.push(duplicatePlayerMessage(existing)); continue; }
     store.players.upsert(game_id, { name, team_id: id });
     imported.push({ game_id, name });
   }

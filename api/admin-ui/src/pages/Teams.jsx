@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, ChevronRight, ImageOff, Upload } from "lucide-react";
+import { Plus, ChevronRight, ImageOff, Upload, Search, X } from "lucide-react";
+import { CopyId } from "@/components/CopyId";
 import { api } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
@@ -13,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const CATS = [
   { key: "men", label: "ชาย", on: "border-sky-500 bg-sky-500 text-white", soft: "border-sky-500/40 bg-sky-500/10 text-sky-400" },
   { key: "women", label: "หญิง", on: "border-pink-500 bg-pink-500 text-white", soft: "border-pink-500/40 bg-pink-500/10 text-pink-400" },
@@ -41,6 +43,12 @@ export default function Teams() {
   const [saving, setSaving] = useState(false);
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState("all"); // all | men | women | none
+  const [q, setQ] = useState(""); // search: player name / Game ID, or team name / short
+  const query = q.trim().toLowerCase();
+  const teamById = Object.fromEntries(registry.teams.map((t) => [t.id, t]));
+  const foundPlayers = query
+    ? registry.players.filter((p) => (p.name || "").toLowerCase().includes(query) || String(p.game_id).includes(query)).slice(0, 50)
+    : [];
   const fileRef = useRef();
 
   async function load() {
@@ -156,6 +164,57 @@ export default function Teams() {
         </form>
       </Dialog>
 
+      {/* search players (name or Game ID) across every team */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input id="team-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
+          placeholder="ค้นหานักแข่ง (ชื่อ หรือ Game ID) หรือชื่อทีม…"
+          onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }}
+          className="flex h-11 w-full rounded-lg border border-input bg-background pl-9 pr-9 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        {q && (
+          <button type="button" onClick={() => setQ("")} title="ล้าง" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {query && (
+        <div>
+          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">นักแข่งที่พบ ({foundPlayers.length}{foundPlayers.length === 50 ? "+" : ""})</h2>
+          {foundPlayers.length === 0 ? (
+            <Card><CardContent className="py-6 text-center text-sm text-muted-foreground">ไม่พบนักแข่งที่ชื่อหรือ Game ID ตรงกับ "{q.trim()}"</CardContent></Card>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {foundPlayers.map((p) => {
+                const t = teamById[p.team_id];
+                return (
+                  <div key={p.game_id} role="button" tabIndex={0}
+                    onClick={() => t && navigate(`/teams/${t.id}`)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && t) navigate(`/teams/${t.id}`); }}
+                    className={cn("flex items-center gap-3 rounded-xl border border-border bg-card p-2.5 text-left transition-colors", t && "cursor-pointer hover:border-primary/60")}>
+                    <img src={localUrl(p.photo || "/images/players/_default.png")} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover object-top" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{p.name || "(ไม่มีชื่อ)"}</div>
+                      <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                        <CopyId id={p.game_id} />
+                        {p.lane && <span>· {LANE_LABELS[p.lane] || p.lane}</span>}
+                      </div>
+                    </div>
+                    {t ? (
+                      <div className="flex shrink-0 items-center gap-1.5 text-xs">
+                        {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-6 rounded object-contain" /> : null}
+                        <span className="font-semibold">{t.short}</span>
+                        {catOf(t.category) && <span className={cn("rounded border px-1 text-[10px]", catOf(t.category).soft)}>{catOf(t.category).label}</span>}
+                      </div>
+                    ) : <span className="shrink-0 text-xs text-amber-400">ไม่มีทีม</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* summary: men / women / unset — click to filter */}
       {!loading && registry.teams.length > 0 && (() => {
         const count = (k) => registry.teams.filter((t) => (k === "none" ? !t.category : t.category === k)).length;
@@ -198,7 +257,11 @@ export default function Teams() {
           <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีทีม — เพิ่มด้านบน</CardContent></Card>
         ) : (
           <div className="space-y-2">
-            {registry.teams.filter((t) => filter === "all" || (filter === "none" ? !t.category : t.category === filter)).map((t) => {
+            {registry.teams
+              .filter((t) => filter === "all" || (filter === "none" ? !t.category : t.category === filter))
+              .filter((t) => !query || t.name.toLowerCase().includes(query) || t.short.toLowerCase().includes(query)
+                || registry.players.some((p) => p.team_id === t.id && ((p.name || "").toLowerCase().includes(query) || String(p.game_id).includes(query))))
+              .map((t) => {
               const teamPlayers = registry.players.filter((p) => p.team_id === t.id);
               const starters = LANE_ORDER.filter((lane) => teamPlayers.some((p) => p.lane === lane)).length;
               return (
