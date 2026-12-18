@@ -1732,6 +1732,19 @@ app.get("/api/records/battles", liveOnly, async (req, res) => {
   }
 });
 
+// Fix the team of one side of a saved game; short must be a registered team
+app.post("/api/records/games/:battleId/team", liveOnly, (req, res) => {
+  const tournamentId = Number(req.body?.tournament_id) || activeTournament().id;
+  const campid = Number(req.body?.campid);
+  if (!tournamentId) return res.status(400).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  if (campid !== 1 && campid !== 2) return res.status(400).json({ error: "ฝั่งไม่ถูกต้อง" });
+  const team = store.teams.byShort(String(req.body?.short || ""));
+  if (!team) return res.status(400).json({ error: "ไม่พบทีมนี้ในทีมที่ลงทะเบียน" });
+  const changed = store.records.setGameTeam(tournamentId, req.params.battleId, campid, team.short, team.name);
+  if (!changed) return res.status(404).json({ error: "ไม่พบเกมนี้ในสถิติ" });
+  res.json({ changed, short: team.short, name: team.name });
+});
+
 // Remove one saved game (fix a mistake / a wrong matchup)
 app.delete("/api/records/games/:battleId", liveOnly, (req, res) => {
   const tournamentId = Number(req.query.tournament_id) || activeTournament().id;

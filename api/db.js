@@ -420,6 +420,11 @@ const records = {
     return db.prepare(`SELECT * FROM ban_records WHERE ${where.join(" AND ")} ORDER BY id`).all(params);
   },
 
+  // Correct which team played one side of a recorded game (admin fix after the fact)
+  setGameTeam: (tournamentId, battleId, campid, short, name) =>
+    db.prepare("UPDATE player_records SET team_short = ?, team_name = ? WHERE tournament_id = ? AND battle_id = ? AND campid = ?")
+      .run(short, name, tournamentId, String(battleId), Number(campid)).changes,
+
   removeGame(tournamentId, battleId) {
     db.prepare("DELETE FROM ban_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId));
     return db.prepare("DELETE FROM player_records WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, String(battleId)).changes;

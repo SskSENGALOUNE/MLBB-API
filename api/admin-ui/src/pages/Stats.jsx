@@ -107,6 +107,7 @@ export default function Stats() {
   const [teamLogos, setTeamLogos] = useState({}); // short → logo url
   const [detail, setDetail] = useState(null); // player row shown in the detail dialog
   const [gameDetail, setGameDetail] = useState(null); // recorded game shown in the game dialog
+  const [regTeams, setRegTeams] = useState([]); // registered teams, for fixing a game's team
 
   // tournament list + team logos
   useEffect(() => {
@@ -121,6 +122,7 @@ export default function Stats() {
         const map = {};
         teams.forEach((t) => { if (t.short && t.logo) map[t.short] = t.logo; });
         setTeamLogos(map);
+        setRegTeams(teams.filter((t) => t.short));
       })
       .catch(() => {});
   }, []);
@@ -131,10 +133,24 @@ export default function Stats() {
     try {
       const d = await api(`/api/records?tournament_id=${tid}${round ? `&round=${encodeURIComponent(round)}` : ""}`);
       setData(d);
+      return d;
     } catch (err) {
       toast.error(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function changeGameTeam(battleId, campid, short) {
+    if (!short) return;
+    try {
+      const r = await api(`/api/records/games/${battleId}/team`, { method: "POST", body: { tournament_id: tid, campid, short } });
+      toast.ok(`เปลี่ยนฝั่ง ${campid} เป็น ${r.short} แล้ว — สถิติคำนวณใหม่แล้ว`);
+      const d = await load();
+      const fresh = d?.games.find((g) => g.battle_id === battleId);
+      if (fresh) setGameDetail(fresh);
+    } catch (err) {
+      toast.error(err.message);
     }
   }
   useEffect(() => {
@@ -681,6 +697,21 @@ export default function Stats() {
                     <div className="text-lg font-bold tabular-nums">{t.kills} <span className="text-xs font-normal text-muted-foreground">kill</span></div>
                   </div>
                 </div>
+                {canEdit && (
+                  <div className="mb-3">
+                    <div className="mb-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      แก้ทีมฝั่งนี้
+                      {!t.registered && <span className="text-amber-400">(ทีมนี้ยังไม่ลงทะเบียน — ควรเลือกทีมที่ถูก)</span>}
+                    </div>
+                    <Select value={t.registered ? t.short : ""} className="h-9 text-sm"
+                      onChange={(e) => changeGameTeam(gameDetail.battle_id, t.campid, e.target.value)}>
+                      <option value="" disabled>— เลือกทีม —</option>
+                      {regTeams.map((rt) => (
+                        <option key={rt.short} value={rt.short}>{rt.short} · {rt.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                )}
                 {t.bans?.length > 0 && (
                   <div className="mb-3">
                     <div className="mb-1 text-[11px] text-muted-foreground">แบน</div>
