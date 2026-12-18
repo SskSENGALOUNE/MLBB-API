@@ -171,38 +171,6 @@ export default function Live() {
     <div className="space-y-6">
       <PageHeader title="Live" description="ควบคุมข้อมูลสดที่ขึ้นจอ vMix" />
 
-      {activeTour?.id && (
-        <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3",
-          activeTour.category === "women" ? "border-pink-500/50 bg-pink-500/10" : activeTour.category === "men" ? "border-sky-500/50 bg-sky-500/10" : "border-border bg-card")}>
-          <span className={cn("rounded-md px-2.5 py-1 text-sm font-bold",
-            activeTour.category === "women" ? "bg-pink-500 text-white" : activeTour.category === "men" ? "bg-sky-500 text-white" : "bg-secondary text-muted-foreground")}>
-            {TOUR_CAT[activeTour.category] || "ไม่ระบุประเภท"}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold">{activeTour.name || "(ไม่มีชื่อ)"}</div>
-            <div className="text-xs text-muted-foreground">{activeTour.record ? "● เกมที่จบจะบันทึกสถิติเข้าทัวร์นี้" : "ทัวร์นี้ปิดเก็บสถิติอยู่"}</div>
-          </div>
-          {canEdit && tours.length > 1 && (
-            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              <span className="self-center text-xs text-muted-foreground">เลือกทัวร์:</span>
-              {tours.map((t) => {
-                const on = String(t.id) === String(activeTour.id);
-                return (
-                  <button key={t.id} type="button" onClick={() => switchTour(t.id)} title={t.name}
-                    className={cn("flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
-                      on ? (t.category === "women" ? "border-pink-500 bg-pink-500 text-white" : t.category === "men" ? "border-sky-500 bg-sky-500 text-white" : "border-primary bg-primary text-primary-foreground")
-                        : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-                    {on && <span>✓</span>}
-                    <span>{TOUR_CAT[t.category] ? `ทัวร์${TOUR_CAT[t.category]}` : "ไม่ระบุ"}</span>
-                    <span className="max-w-40 truncate text-[11px] font-normal opacity-80">{t.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
       <Dialog
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
@@ -265,6 +233,30 @@ export default function Live() {
         <Card>
           <CardHeader><CardTitle>รอบ &amp; คู่แข่ง</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {/* tournament: decides where finished games are recorded (men / women) */}
+            {tours.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-muted-foreground">
+                  ทัวร์ {activeTour?.record ? <span className="text-emerald-400">● เกมที่จบจะบันทึกสถิติเข้าทัวร์ที่เลือก</span> : <span>(ทัวร์นี้ปิดเก็บสถิติอยู่)</span>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {tours.map((t) => {
+                    const on = String(t.id) === String(activeTour?.id);
+                    return (
+                      <button key={t.id} type="button" onClick={() => switchTour(t.id)} title={t.name}
+                        className={cn("flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
+                          on ? (t.category === "women" ? "border-pink-500 bg-pink-500 text-white" : t.category === "men" ? "border-sky-500 bg-sky-500 text-white" : "border-primary bg-primary text-primary-foreground")
+                            : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                        {on && <span>✓</span>}
+                        <span>{TOUR_CAT[t.category] ? `ทัวร์${TOUR_CAT[t.category]}` : "ไม่ระบุ"}</span>
+                        <span className="max-w-48 truncate text-[11px] font-normal opacity-80">{t.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="text-xs font-medium text-muted-foreground">รอบ</div>
             <RoundSection toast={toast} scores={scores} resetScores={resetScoresQuiet} />
             <div className="grid gap-4 sm:grid-cols-2">
               {[1, 2].map((side) => {
