@@ -191,9 +191,22 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
   try {
     const tour = activeTournament();
     if (!tour?.id || !tour.record) return { skipped: "off" };
-    if (store.records.hasGame(tour.id, battleId)) return { duplicate: true, inserted: 0 };
 
     const mi = matchInfo();
+
+    // Banned heroes of this game: each camp carries its 5 bans and their global order.
+    // Saved even for a game already recorded, so older games can be backfilled with bans.
+    const bans = [];
+    for (const camp of camps) {
+      const list = camp.ban_hero_list || [];
+      const order = camp.ban_hero_order || [];
+      list.forEach((heroId, idx) => {
+        if (heroId) bans.push({ campid: camp.campid, hero_id: heroId, ban_order: order[idx] ?? idx });
+      });
+    }
+    if (bans.length) store.records.saveBans(tour.id, battleId, mi.round, bans);
+
+    if (store.records.hasGame(tour.id, battleId)) return { duplicate: true, inserted: 0 };
     const rows = [];
     for (const camp of camps) {
       const campPlayers = rawPlayers.filter(p => p.campid === camp.campid);
@@ -221,15 +234,6 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
     }
     const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game }, rows);
     if (inserted) console.log(`Recorded game ${battleId}: ${inserted} player rows (tournament ${tour.id})`);
-
-    // Banned heroes of this game (each player slot carries one ban in draft order)
-    const bans = [];
-    for (const camp of camps) {
-      for (const p of camp.player_list || []) {
-        if (p.ban_heroid) bans.push({ campid: camp.campid, hero_id: p.ban_heroid, ban_order: p.ban_order ?? 0 });
-      }
-    }
-    if (bans.length) store.records.saveBans(tour.id, battleId, mi.round, bans);
     // Auto-update player names in registry if the in-game name has changed
     for (const p of rawPlayers) {
       if (!p.roleid || !p.name || p.judger) continue;
