@@ -23,7 +23,9 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
-function RankingCards({ players, teamLogos }) {
+const RANK_BADGE = ["bg-yellow-500 text-black", "bg-gray-300 text-black", "bg-amber-700 text-white", "bg-secondary text-muted-foreground", "bg-secondary text-muted-foreground"];
+
+function RankingCards({ players, teamLogos, onSelect }) {
   const categories = [
     { label: "🏆 KDA สูงสุด", key: "kda", format: (v) => v.toFixed(2), color: "text-yellow-400" },
     { label: "⚔️ Kill สูงสุด", key: "kills", format: (v) => v, color: "text-red-400" },
@@ -31,24 +33,32 @@ function RankingCards({ players, teamLogos }) {
     { label: "⭐ MVP สูงสุด", key: "mvp", format: (v) => v, color: "text-primary" },
   ];
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       {categories.map(({ label, key, format, color }) => {
-        const top = [...players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0))[0];
-        if (!top) return null;
-        const logo = teamLogos[top.team_short];
+        const top5 = [...players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0)).slice(0, 5);
+        if (!top5.length) return null;
         return (
-          <div key={key} className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
-            <div className="text-xs text-muted-foreground font-medium">{label}</div>
-            <div className="flex items-center gap-3">
-              {logo
-                ? <img src={localUrl(logo)} alt="" className="size-10 rounded object-contain shrink-0" />
-                : <div className="size-10 rounded bg-secondary shrink-0" />}
-              <div className="min-w-0">
-                <div className="font-semibold truncate">{top.name || top.game_id}</div>
-                <div className="text-xs text-muted-foreground">{[top.team_short, LANE_LABELS[top.lane]].filter(Boolean).join(" · ")}</div>
-              </div>
+          <div key={key} className="rounded-xl border border-border bg-card p-3 flex flex-col gap-2">
+            <div className="text-xs text-muted-foreground font-medium px-1">{label}</div>
+            <div className="flex flex-col gap-1">
+              {top5.map((p, i) => (
+                <button key={p.game_id} type="button" onClick={() => onSelect?.(p)}
+                  className="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-secondary/60 transition-colors">
+                  <span className={cn("shrink-0 rounded-full w-5 h-5 flex items-center justify-center text-[11px] font-bold", RANK_BADGE[i])}>{i + 1}</span>
+                  {p.photo
+                    ? <img src={localUrl(p.photo)} alt="" className="h-9 w-7 shrink-0 rounded object-cover object-top" />
+                    : <div className="h-9 w-7 shrink-0 rounded bg-secondary" />}
+                  {teamLogos[p.team_short]
+                    ? <img src={localUrl(teamLogos[p.team_short])} alt="" className="size-5 shrink-0 rounded object-contain" />
+                    : <div className="size-5 shrink-0 rounded bg-secondary" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium truncate">{p.name || p.game_id}</div>
+                    <div className="text-[10px] text-muted-foreground truncate">{[p.team_short, LANE_LABELS[p.lane]].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <span className={cn("shrink-0 text-base font-bold tabular-nums", i === 0 ? color : "text-foreground")}>{format(p[key] ?? 0)}</span>
+                </button>
+              ))}
             </div>
-            <div className={`text-2xl font-bold tabular-nums ${color}`}>{format(top[key] ?? 0)}</div>
           </div>
         );
       })}
@@ -287,7 +297,7 @@ export default function Stats() {
 
       {/* ranking cards */}
       {!loading && data.players.length > 0 && (
-        <RankingCards players={data.players} teamLogos={teamLogos} />
+        <RankingCards players={data.players} teamLogos={teamLogos} onSelect={setDetail} />
       )}
 
       {/* top picks */}
