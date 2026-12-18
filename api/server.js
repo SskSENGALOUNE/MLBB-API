@@ -473,6 +473,7 @@ async function fetchAndCacheBattleData() {
 
   currentDataId = battleData.dataid;
   const state = battleData.data?.state;
+  maybeAutoRecord(battleId, state);
   liveStatus = {
     battleId,
     roomname: battleData.data?.roomname,
@@ -576,6 +577,34 @@ async function fetchAndCacheBattleData() {
     draft: { picks: pickList, bans: banList }
   };
   lastVmixDataAt = Date.now();
+}
+
+// Auto-record: when the poller sees a game go from in-progress to "end", the server records it
+// itself, so stats don't depend on vMix or the End-match overlay requesting /postdata.
+// Only games watched ending count, so a restart never records an old game into today's tournament.
+const autoRecord = { seen: new Map(), done: new Set(), busy: false, lastTry: 0 };
+function maybeAutoRecord(battleId, state) {
+  if (!battleId) return;
+  const id = String(battleId);
+  if (state !== "end") {
+    if (state) autoRecord.seen.set(id, state);
+    return;
+  }
+  if (!autoRecord.seen.has(id) || autoRecord.done.has(id) || autoRecord.busy) return;
+  const tour = activeTournament();
+  if (!tour?.id || !tour.record) return;
+  // The result can lag the "end" state for a few seconds: retry every 5 s until it has a winner
+  if (Date.now() - autoRecord.lastTry < 5000) return;
+  autoRecord.lastTry = Date.now();
+  autoRecord.busy = true;
+  captureGame(id)
+    .then(r => {
+      autoRecord.done.add(id);
+      autoRecord.seen.delete(id);
+      if (r.inserted) console.log(`Auto-recorded game ${id} into "${tour.name}" (${r.inserted} players)`);
+    })
+    .catch(err => { if (err.status !== 400) console.error(`Auto-record ${id}:`, err.message); })
+    .finally(() => { autoRecord.busy = false; });
 }
 
 // Background poller: keep lastVmixData fresh every 500 ms so every request is instant.
@@ -1746,29 +1775,35 @@ app.get("/api/records", (req, res) => {
   res.json({ tournament_id: tournamentId, round, ...aggregateRecords(tournamentId, round) });
 });
 
-// Manually record the current game now (for when vMix isn't polling /postdata)
+// Fetch one finished game's result from the MLBB API and record it in the active tournament.
+// Shared by the server's auto-recorder and /api/records/capture. Throws apiError on failure.
+async function captureGame(battleId) {
+  const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
+  const d = postRes.data;
+  if (d.code !== 0) throw apiError(`MLBB API error ${d.code}: ${d.message}`, 503);
+  const winCamp = d?.data?.win_camp;
+  if (!winCamp) throw apiError("เกมนี้ยังไม่จบ (ยังไม่มีผู้ชนะ)", 400);
+  const camps = (d.data.camp_list || []).filter(c => c.campid === 1 || c.campid === 2).sort((a, b) => a.campid - b.campid);
+  const players = (d.data.hero_list || []).filter(p => !p.judger);
+  const result = recordFinishedGame(battleId, players, winCamp, camps, d?.data?.game_time || 0);
+  if (result.error) throw apiError(result.error, 500);
+  return result;
+}
+
+// Record a past game by battle id (Stats page backfill), or the judge's latest game
 app.post("/api/records/capture", liveOnly, async (req, res) => {
   try {
     const tour = activeTournament();
     if (!tour?.id || !tour.record) return res.status(400).json({ error: "ทัวร์ที่ใช้งานอยู่ไม่ได้เปิดเก็บสถิติ" });
-    // A specific battle id = backfill a past game; otherwise the judge's latest game
     const asked = req.body?.battle_id ? String(req.body.battle_id) : "";
     if (asked && !/^\d{5,25}$/.test(asked)) return res.status(400).json({ error: "Battle ID ไม่ถูกต้อง" });
     const battleId = asked || await getLatestBattleId();
     if (!battleId) return res.status(400).json({ error: "ยังไม่มีเกม (หา Battle ID ไม่ได้)" });
-    const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
-    const d = postRes.data;
-    if (d.code !== 0) return res.status(503).json({ error: `MLBB API error ${d.code}: ${d.message}` });
-    const winCamp = d?.data?.win_camp;
-    if (!winCamp) return res.status(400).json({ error: "เกมนี้ยังไม่จบ (ยังไม่มีผู้ชนะ)" });
-    const camps = (d.data.camp_list || []).filter(c => c.campid === 1 || c.campid === 2).sort((a, b) => a.campid - b.campid);
-    const players = (d.data.hero_list || []).filter(p => !p.judger);
-    const result = recordFinishedGame(battleId, players, winCamp, camps, d?.data?.game_time || 0);
-    if (result.error) return res.status(500).json({ error: result.error });
+    const result = await captureGame(battleId);
     res.json({ battle_id: battleId, inserted: result.inserted || 0, duplicate: !!result.duplicate });
   } catch (error) {
     console.error("Error in /api/records/capture:", error.message);
-    res.status(500).json({ error: error.message || "บันทึกไม่สำเร็จ" });
+    res.status(error.status || 500).json({ error: error.message || "บันทึกไม่สำเร็จ" });
   }
 });
 

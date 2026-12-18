@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus, ArrowLeftRight, Upload, Trash2, BarChart3 } from "lucide-react";
+import { Minus, Plus, ArrowLeftRight, Upload } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useCanEdit } from "@/lib/useMe";
@@ -7,9 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 
 const STATE_LABELS = { init: "เตรียมห้อง", ban: "แบนฮีโร่", pick: "เลือกฮีโร่", adjust: "ปรับก่อนเริ่ม", loading: "กำลังโหลด", play: "กำลังเล่น", end: "จบเกม" };
@@ -17,7 +15,6 @@ const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
 const LANE_LABELS = { exp: "EXP", jungle: "JGL", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
 const SIDE_LABELS = { 1: "ฝั่งน้ำเงิน", 2: "ฝั่งแดง" };
-const SOURCE = { manual: "ตั้งเอง", registered: "จากนักแข่งที่ลงทะเบียน", api: "ชื่อทีมในเกม" };
 
 function formatTime(sec) {
   if (typeof sec !== "number") return "-";
@@ -242,9 +239,6 @@ export default function Live() {
         </CardContent>
       </Card>
 
-      {/* stats recording (only when the active tournament has it on) */}
-      {canEdit && status?.activeTournament?.record ? <CaptureCard toast={toast} /> : null}
-
       {/* teams + series score: used all game long, so it sits right under the status */}
       {canEdit && (
         <Card>
@@ -253,7 +247,6 @@ export default function Live() {
             <div className="grid gap-4 sm:grid-cols-2">
               {[1, 2].map((side) => {
                 const other = sel[side === 1 ? 2 : 1];
-                const liveSide = (live.sideTeams || []).find((x) => x.campid === side);
                 const short = sel[side];
                 const n = Number(scores[short]) || 0;
                 return (
@@ -402,52 +395,6 @@ function computeHealth(status, live) {
   return { color: "text-emerald-400", dot: "bg-emerald-400", text: `ข้อมูลมาปกติ · อัปเดตล่าสุด ${age} วินาทีที่แล้ว` };
 }
 
-// ---- Manual stats capture ----
-function CaptureCard({ toast }) {
-  const [busy, setBusy] = useState(false);
-  const [count, setCount] = useState(null);
-
-  async function loadCount() {
-    try {
-      const d = await api("/api/records");
-      setCount(d.games?.length ?? 0);
-    } catch {
-      /* ignore */
-    }
-  }
-  useEffect(() => {
-    loadCount();
-  }, []);
-
-  async function capture() {
-    setBusy(true);
-    try {
-      const r = await api("/api/records/capture", { method: "POST" });
-      if (r.duplicate) toast.info(`เกม ${r.battle_id} ถูกบันทึกไว้แล้ว`);
-      else toast.ok(`บันทึกผลเกม ${r.battle_id} แล้ว (${r.inserted} คน)`);
-      loadCount();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card className="border-primary/30">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-5">
-        <div className="flex items-start gap-3">
-          <BarChart3 className="mt-0.5 size-5 shrink-0 text-primary" />
-          <div>
-            <div className="text-sm font-medium">เก็บสถิติเปิดอยู่ · ทัวร์นี้เก็บแล้ว <span className="text-primary">{count ?? "…"}</span> เกม</div>
-            <div className="text-xs text-muted-foreground">จบเกมเก็บอัตโนมัติ · กดถ้า vMix ไม่ได้เปิด · ย้อนหลังที่หน้า สถิติ</div>
-          </div>
-        </div>
-        <Button variant="outline" onClick={capture} disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกผลเกมนี้ตอนนี้"}</Button>
-      </CardContent>
-    </Card>
-  );
-}
-
 // ---- Round & current game (rendered inside the matchup card) ----
 function RoundSection({ toast, scores, resetScores }) {
   const [rounds, setRounds] = useState([]);
@@ -576,13 +523,6 @@ function RosterCard({ status, toast, onChange }) {
     try {
       await api(`/api/players/${roleid}`, { method: "POST", body: { lane } });
       toast.ok(`บันทึกเลนของ Game ID ${roleid} แล้ว`);
-      onChange();
-    } catch (err) { toast.error(err.message); }
-  }
-  async function removePhoto(roleid) {
-    try {
-      await api(`/api/players/${roleid}/photo`, { method: "DELETE" });
-      toast.ok(`ลบรูปของ Game ID ${roleid} แล้ว`);
       onChange();
     } catch (err) { toast.error(err.message); }
   }
