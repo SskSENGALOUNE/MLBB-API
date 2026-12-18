@@ -65,6 +65,7 @@ export default function Stats() {
   const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [] });
   const [loading, setLoading] = useState(true);
   const [teamLogos, setTeamLogos] = useState({}); // short → logo url
+  const [detail, setDetail] = useState(null); // player row shown in the detail dialog
 
   // tournament list + team logos
   useEffect(() => {
@@ -163,6 +164,58 @@ export default function Stats() {
   return (
     <div className="space-y-6">
       <PageHeader title="สถิตินักกีฬา" description="สถิติผู้เล่นจากเกมที่บันทึกไว้ (เปิดเก็บสถิติต่อทัวร์ได้ที่หน้า ทัวร์)" />
+
+      {/* player detail */}
+      <Dialog open={!!detail} onClose={() => setDetail(null)} title={detail?.name || detail?.game_id} className="max-w-md">
+        {detail && (
+          <div className="space-y-4">
+            <div className="flex gap-4">
+              <div className="w-32 shrink-0 overflow-hidden rounded-lg bg-secondary">
+                {detail.photo
+                  ? <img src={localUrl(detail.photo)} alt="" className="aspect-[3/4] w-full object-cover object-top" />
+                  : <div className="aspect-[3/4] w-full flex items-center justify-center text-muted-foreground text-xs">ไม่มีรูป</div>}
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  {teamLogos[detail.team_short]
+                    ? <img src={localUrl(teamLogos[detail.team_short])} alt="" className="size-8 rounded object-contain" />
+                    : <div className="size-8 rounded bg-secondary" />}
+                  <div className="min-w-0">
+                    <div className="font-semibold truncate">{detail.team_short || "—"}</div>
+                    <div className="text-xs text-muted-foreground">{LANE_LABELS[detail.lane] || "—"}</div>
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground">ID: <span className="font-mono text-foreground">{detail.game_id}</span></div>
+                {detail.top_hero && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>Hero ที่ใช้บ่อย:</span>
+                    <img src={localUrl(detail.top_hero.image)} alt="" className="size-7 rounded object-cover" />
+                    <span>({detail.top_hero.games} เกม)</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: "เกม", value: detail.games },
+                { label: "KDA", value: detail.kda.toFixed(2), accent: "text-primary" },
+                { label: "% ชนะ", value: detail.winrate + "%" },
+                { label: "Kill", value: detail.kills },
+                { label: "Assist", value: detail.assists },
+                { label: "MVP", value: detail.mvp },
+                { label: "DMG เฉลี่ย", value: detail.damage_avg.toLocaleString() },
+                { label: "TP%", value: detail.tp_avg != null ? detail.tp_avg : "-" },
+                { label: "Death", value: detail.deaths },
+              ].map((s) => (
+                <div key={s.label} className="rounded-lg border border-border bg-secondary/40 p-2.5 text-center">
+                  <div className={cn("text-lg font-bold tabular-nums", s.accent)}>{s.value}</div>
+                  <div className="text-[11px] text-muted-foreground">{s.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       <Dialog
         open={!!deleteTarget}
@@ -323,7 +376,7 @@ export default function Stats() {
                 </thead>
                 <tbody>
                   {paged.map((p, i) => (
-                    <tr key={p.game_id} className="border-b border-border/60 last:border-0">
+                    <tr key={p.game_id} onClick={() => setDetail(p)} className="border-b border-border/60 last:border-0 cursor-pointer hover:bg-secondary/50 transition-colors">
                       <td className="py-2 pr-3">
                         <div className="flex items-center gap-2">
                           <span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{(page - 1) * PAGE_SIZE + i + 1}</span>
