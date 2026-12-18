@@ -1,6 +1,7 @@
 // SQLite storage for users, teams and players (api/data.db, created on first start).
 // settings.json still holds the live-room settings: judge ID, recent judges and per-side team names.
 const path = require("path");
+const fs = require("fs");
 const crypto = require("crypto");
 const Database = require("better-sqlite3");
 
@@ -220,6 +221,23 @@ if (v1RecordCols.includes("tournament_id")) {
 
 // At most one active tournament (enforced by the database, like users_one_live)
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS tournaments_one_active ON tournaments (active) WHERE active = 1");
+
+// ---------- automatic backups ----------
+// A full copy of the database taken right before a destructive change (deleting a tournament
+// or a game). Only the newest AUTO_BACKUP_KEEP auto-*.db files are kept; other files in the
+// folder (manual backups) are never touched. Default folder: ../backups (~/mlbb/backups on the VPS).
+const BACKUP_DIR = process.env.BACKUP_DIR || path.join(__dirname, "..", "backups");
+const AUTO_BACKUP_KEEP = 20;
+async function autoBackup(reason) {
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const tag = String(reason || "change").replace(/[^a-z0-9-]+/gi, "-").slice(0, 40);
+  const file = path.join(BACKUP_DIR, `auto-${stamp}-${tag}.db`);
+  await db.backup(file);
+  const autos = fs.readdirSync(BACKUP_DIR).filter(f => /^auto-.*\.db$/.test(f)).sort();
+  for (const f of autos.slice(0, Math.max(0, autos.length - AUTO_BACKUP_KEEP))) fs.rmSync(path.join(BACKUP_DIR, f), { force: true });
+  return file;
+}
 
 // ---------- meta ----------
 function getMeta(key) {
@@ -560,4 +578,4 @@ function importLegacyLanes(settingsPlayers) {
   return n;
 }
 
-module.exports = { db, LANES, users, teams, players, tournaments, rounds, records, sessionSecret, importLegacyLanes };
+module.exports = { db, LANES, autoBackup, users, teams, players, tournaments, rounds, records, sessionSecret, importLegacyLanes };

@@ -77,8 +77,15 @@ export default function Tournaments() {
     }
   }
 
+  // a tournament with stats is deleted only after typing its division and game count, e.g. "หญิง 10"
+  const [confirmText, setConfirmText] = useState("");
+  const confirmPhrase = toDelete?.games > 0 ? `${CATEGORY[toDelete.category] || "ลบ"} ${toDelete.games}` : "";
+  const canDelete = !confirmPhrase || confirmText.trim().replace(/\s+/g, " ") === confirmPhrase;
+  useEffect(() => { setConfirmText(""); }, [toDelete]);
+
   async function remove() {
     const t = toDelete;
+    if (!canDelete) return;
     try {
       await api(`/api/tournaments/${t.id}${t.games > 0 ? "?force=1" : ""}`, { method: "DELETE" });
       toast.ok(`ลบ ${t.name} แล้ว`);
@@ -165,15 +172,31 @@ export default function Tournaments() {
         onClose={() => setToDelete(null)}
         title={`ลบทัวร์ ${toDelete?.name || ""}?`}
         description={toDelete?.games > 0
-          ? `สถิติที่เก็บไว้ ${toDelete.games} เกมของทัวร์นี้จะถูกลบด้วย ไม่สามารถย้อนกลับได้`
-          : "ทัวร์นี้ยังไม่มีสถิติ ลบแล้วไม่สามารถย้อนกลับได้"}
+          ? `สถิติที่เก็บไว้ ${toDelete.games} เกมของทัวร์นี้ (ทั้งสถิตินักแข่งและแบน) จะถูกลบด้วย`
+          : "ทัวร์นี้ยังไม่มีสถิติ"}
         footer={
           <>
             <Button variant="outline" onClick={() => setToDelete(null)}>ยกเลิก</Button>
-            <Button variant="destructive" onClick={remove}>{toDelete?.games > 0 ? `ลบพร้อมสถิติ ${toDelete.games} เกม` : "ลบ"}</Button>
+            <Button variant="destructive" onClick={remove} disabled={!canDelete}>{toDelete?.games > 0 ? `ลบพร้อมสถิติ ${toDelete.games} เกม` : "ลบ"}</Button>
           </>
         }
-      />
+      >
+        {toDelete && (
+          <div className="space-y-3 text-sm">
+            {confirmPhrase && (
+              <div className="space-y-1.5">
+                <Label htmlFor="tour-delete-confirm">
+                  พิมพ์ <span className="rounded bg-destructive/15 px-1.5 py-0.5 font-mono font-semibold text-destructive">{confirmPhrase}</span> เพื่อยืนยัน
+                </Label>
+                <Input id="tour-delete-confirm" value={confirmText} autoFocus autoComplete="off" placeholder={confirmPhrase}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && canDelete) remove(); }} />
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">ระบบสำรองฐานข้อมูลไว้ก่อนลบทุกครั้ง ถ้าลบผิดแจ้งผู้ดูแลระบบให้กู้คืนได้</p>
+          </div>
+        )}
+      </Dialog>
 
       <Dialog
         open={open}

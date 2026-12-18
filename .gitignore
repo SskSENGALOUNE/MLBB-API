@@ -26,3 +26,6 @@ npm-debug.log*
 !.env.example
 *.key
 *.pem
+
+# Database backups (server writes auto-*.db here)
+backups/

@@ -1505,7 +1505,7 @@ app.post("/api/tournaments/:id/active", liveOnly, (req, res) => {
   res.json({ activeId: id });
 });
 
-app.delete("/api/tournaments/:id", liveOnly, (req, res) => {
+app.delete("/api/tournaments/:id", liveOnly, async (req, res) => {
   const id = Number(req.params.id);
   const t = store.tournaments.get(id);
   if (!t) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
@@ -1514,6 +1514,14 @@ app.delete("/api/tournaments/:id", liveOnly, (req, res) => {
   // Recorded stats go with it, so the client must confirm with ?force=1
   const games = store.tournaments.games(id);
   if (games > 0 && req.query.force !== "1") return res.status(409).json({ error: `ทัวร์นี้มีสถิติ ${games} เกม`, games });
+  // Full database copy first; no backup, no delete
+  try {
+    const file = await store.autoBackup(`tournament-${id}`);
+    console.log(`Backup before deleting tournament ${id} (${games} games): ${file}`);
+  } catch (err) {
+    console.error("Backup before delete failed:", err.message);
+    return res.status(500).json({ error: "สำรองข้อมูลก่อนลบไม่สำเร็จ — ยังไม่ได้ลบ" });
+  }
   const changes = store.tournaments.remove(id);
   if (!changes) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
   fs.rmSync(tournamentLogoPath(id), { force: true });
@@ -1797,9 +1805,18 @@ app.post("/api/records/games/:battleId/team", liveOnly, (req, res) => {
 });
 
 // Remove one saved game (fix a mistake / a wrong matchup)
-app.delete("/api/records/games/:battleId", liveOnly, (req, res) => {
+app.delete("/api/records/games/:battleId", liveOnly, async (req, res) => {
   const tournamentId = Number(req.query.tournament_id) || activeTournament().id;
   if (!tournamentId) return res.status(400).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  if (!store.records.hasGame(tournamentId, req.params.battleId)) return res.status(404).json({ error: "ไม่พบเกมนี้ในสถิติ" });
+  // Full database copy first; no backup, no delete
+  try {
+    const file = await store.autoBackup(`game-${req.params.battleId}`);
+    console.log(`Backup before deleting game ${req.params.battleId}: ${file}`);
+  } catch (err) {
+    console.error("Backup before delete failed:", err.message);
+    return res.status(500).json({ error: "สำรองข้อมูลก่อนลบไม่สำเร็จ — ยังไม่ได้ลบ" });
+  }
   const removed = store.records.removeGame(tournamentId, req.params.battleId);
   if (!removed) return res.status(404).json({ error: "ไม่พบเกมนี้ในสถิติ" });
   res.json({ removed });
