@@ -38,7 +38,7 @@ export function CopyId({ id, iconOnly = false, inButton = false, className }) {
     ? { role: "button", tabIndex: 0, onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") onClick(e); } }
     : { type: "button" };
   return (
-    <Tag {...extra} onClick={onClick} title={done ? "คัดลอกแล้ว" : `คัดลอก ID ${id}`}
+    <Tag {...extra} onClick={onClick} title={done ? "Copied" : `Copy ID ${id}`}
       className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
         done && "text-emerald-400 hover:text-emerald-400", className)}>
       {!iconOnly && <span>{id}</span>}

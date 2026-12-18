@@ -9,19 +9,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
+import { CopyId } from "@/components/CopyId";
 
-const STATE_LABELS = { init: "เตรียมห้อง", ban: "แบนฮีโร่", pick: "เลือกฮีโร่", adjust: "ปรับก่อนเริ่ม", loading: "กำลังโหลด", play: "กำลังเล่น", end: "จบเกม" };
+const STATE_LABELS = { init: "Lobby", ban: "Ban", pick: "Pick", adjust: "Adjust", loading: "Loading", play: "Playing", end: "Ended" };
 const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
 const LANE_LABELS = { exp: "EXP", jungle: "JGL", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
-const SIDE_LABELS = { 1: "ฝั่งน้ำเงิน", 2: "ฝั่งแดง" };
+const SIDE_LABELS = { 1: "Blue side", 2: "Red side" };
 
 function formatTime(sec) {
   if (typeof sec !== "number") return "-";
   return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
 }
 
-const TOUR_CAT = { men: "ชาย", women: "หญิง", mixed: "รวม" };
+const TOUR_CAT = { men: "Men", women: "Women", mixed: "Mixed" };
 // Match number: digits only, 1–99 (no leading zero, empty allowed)
 const cleanMatch = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 2);
 // a tournament with no category counts as mixed
@@ -96,7 +97,7 @@ export default function Live() {
     hold(holdSel);
     try {
       await api("/api/teams", { method: "POST", body: { teams: { 1: teamObj(next[1]), 2: teamObj(next[2]) } } });
-      if (okText) toast.ok(okText + " — กราฟิกเปลี่ยนในรอบที่ vMix ดึงถัดไป");
+      if (okText) toast.ok(okText);
     } catch (err) {
       toast.error(err.message);
     }
@@ -105,17 +106,17 @@ export default function Live() {
     const next = { ...sel, [side]: short };
     setSel(next);
     const t = regTeams.find((x) => x.short === short);
-    saveMatchup(next, t ? `ตั้งฝั่งเป็น ${t.short} แล้ว` : "ฝั่งนี้กลับไปอัตโนมัติแล้ว");
+    saveMatchup(next, t ? `${SIDE_LABELS[side]}: ${t.short}` : `${SIDE_LABELS[side]}: Auto`);
   }
   function swap() {
     const next = { 1: sel[2], 2: sel[1] };
     setSel(next);
-    saveMatchup(next, "สลับฝั่งแล้ว");
+    saveMatchup(next, "Sides swapped");
   }
   function clearSides() {
     const next = { 1: "", 2: "" };
     setSel(next);
-    saveMatchup(next, "กลับไปอัตโนมัติทั้งสองฝั่งแล้ว");
+    saveMatchup(next, "Both sides set to Auto");
   }
 
   // ---- series score (keyed by team short) ----
@@ -141,7 +142,7 @@ export default function Live() {
     postScores({ scores: {} });
   }
   function resetScores() { setConfirmReset(true); }
-  function doReset() { setConfirmReset(false); resetScoresQuiet(); toast.ok("รีเซ็ตคะแนนแล้ว"); }
+  function doReset() { setConfirmReset(false); resetScoresQuiet(); toast.ok("Score reset"); }
 
   // Keyboard: A/S = left −/+, K/L = right −/+ (ignored while typing in a field)
   useEffect(() => {
@@ -186,7 +187,8 @@ export default function Live() {
     try {
       await api(`/api/tournaments/${id}/active`, { method: "POST" });
       const t = tours.find((x) => String(x.id) === String(id));
-      toast.ok(`เปลี่ยนเป็น ${t?.name || "ทัวร์"}${TOUR_CAT[t?.category] ? ` (${TOUR_CAT[t.category]})` : ""} แล้ว`);
+      toast.ok(`Recording into ${t?.name || "tournament"}${TOUR_CAT[t?.category] ? ` (${TOUR_CAT[t.category]})` : ""}`);
+      window.dispatchEvent(new Event("active-tour"));
       loadStatus();
     } catch (err) {
       toast.error(err.message);
@@ -195,24 +197,24 @@ export default function Live() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Live" description="ควบคุมข้อมูลสดที่ขึ้นจอ vMix" />
+      <PageHeader title="Live" />
 
       <Dialog
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
-        title="รีเซ็ตคะแนน?"
-        description="คะแนนของทุกทีมจะกลับเป็น 0 ทันที ไม่สามารถย้อนกลับได้"
+        title="Reset score?"
+        description="คะแนนทุกทีมกลับเป็น 0 ทันที ย้อนกลับไม่ได้"
         footer={
           <>
-            <Button variant="outline" onClick={() => setConfirmReset(false)}>ยกเลิก</Button>
-            <Button variant="destructive" onClick={doReset}>รีเซ็ต</Button>
+            <Button variant="outline" onClick={() => setConfirmReset(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={doReset}>Reset</Button>
           </>
         }
       />
 
       {/* status */}
       <Card>
-        <CardHeader><CardTitle>สถานะตอนนี้</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Status</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className={cn("flex items-center gap-2 text-sm font-medium", health.color)}>
             <span className={cn("inline-block size-2.5 rounded-full", health.dot)} />
@@ -220,10 +222,10 @@ export default function Live() {
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
             <Stat label="Judge ID" value={status?.judgeId || "-"} />
-            {live.judgeName && <Stat label="ชื่อกรรมการ" value={live.judgeName} />}
-            <Stat label="ห้อง" value={live.roomname || "-"} />
-            <Stat label="สถานะเกม" value={live.state ? STATE_LABELS[live.state] || live.state : "-"} />
-            <Stat label="เวลาเกม" value={formatTime(live.gameTime)} />
+            {live.judgeName && <Stat label="Judge" value={live.judgeName} />}
+            <Stat label="Room" value={live.roomname || "-"} />
+            <Stat label="State" value={live.state ? STATE_LABELS[live.state] || live.state : "-"} />
+            <Stat label="Time" value={formatTime(live.gameTime)} />
             <Stat label="Battle ID" value={live.battleId || "-"} />
           </div>
           {(status?.players?.length > 0) && (() => {
@@ -231,8 +233,8 @@ export default function Live() {
             return (
               <div className={cn("border-t border-border pt-3 text-sm", missing.length ? "text-amber-400" : "text-emerald-400")}>
                 {missing.length
-                  ? <>⚠ ยังไม่ลงทะเบียน {missing.length} คน: <span className="text-foreground">{missing.map((p) => p.name || `ID ${p.roleid}`).join(", ")}</span> <span className="text-xs text-muted-foreground">— ดูที่ นักแข่งในห้อง ด้านล่าง</span></>
-                  : <>✓ นักแข่งในห้องลงทะเบียนครบ {status.players.length} คน</>}
+                  ? <>⚠ Not registered ({missing.length}): <span className="text-foreground">{missing.map((p) => p.name || `ID ${p.roleid}`).join(", ")}</span></>
+                  : <>✓ All {status.players.length} players registered</>}
               </div>
             );
           })()}
@@ -242,7 +244,7 @@ export default function Live() {
       {/* teams + series score: used all game long, so it sits right under the status */}
       {canEdit && (
         <Card>
-          <CardHeader><CardTitle>ทีม &amp; คะแนน</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Score</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               {[1, 2].map((side) => {
@@ -253,7 +255,7 @@ export default function Live() {
                   <div key={side} className={cn("rounded-lg border p-4", side === 1 ? "border-blue-500/40" : "border-red-500/40")}>
                     <h3 className={cn("mb-2 text-sm font-semibold", side === 1 ? "text-blue-400" : "text-red-400")}>{SIDE_LABELS[side]} (camp {side})</h3>
                     <Select value={short} onChange={(e) => changeSide(side, e.target.value)}>
-                      <option value="">— อัตโนมัติ (ตามผู้เล่น) —</option>
+                      <option value="">— Auto (from players) —</option>
                       {regTeams
                         .filter((t) => teamFits(t) || t.short === short)
                         .map((t) => (
@@ -263,32 +265,32 @@ export default function Live() {
                         ))}
                     </Select>
                     {(() => { const t = regTeams.find((x) => x.short === short); return t && !teamFits(t) ? (
-                      <p className="mt-1.5 text-xs text-amber-400">⚠ ทีมนี้เป็นทีม{TOUR_CAT[t.category]} แต่เลือกประเภท{TOUR_CAT[division]}อยู่</p>
+                      <p className="mt-1.5 text-xs text-amber-400">⚠ {TOUR_CAT[t.category]} team, but division is {TOUR_CAT[division]}</p>
                     ) : null; })()}
                     {(() => { const logo = regTeams.find(x => x.short === short)?.logo; return logo ? (
-                      <div className="mt-2 flex justify-center cursor-pointer" title="คลิกดู logo" onClick={() => setLogoPreview(localUrl(logo))}>
+                      <div className="mt-2 flex justify-center cursor-pointer" title="View logo" onClick={() => setLogoPreview(localUrl(logo))}>
                         <img src={localUrl(logo)} alt="" className="h-14 max-w-full object-contain rounded hover:opacity-80 transition-opacity" />
                       </div>
                     ) : null; })()}
                     {short ? (
                       <div className="mt-3 flex items-center justify-center gap-4">
-                        <Button variant="outline" size="icon" className="size-14" title="ลดคะแนน" onClick={() => setScore(short, n - 1)}><Minus className="size-7" /></Button>
+                        <Button variant="outline" size="icon" className="size-14" title="−1" onClick={() => setScore(short, n - 1)}><Minus className="size-7" /></Button>
                         <span className="w-14 text-center text-5xl font-extrabold tabular-nums">{n}</span>
-                        <Button variant="outline" size="icon" className="size-14" title="เพิ่มคะแนน" onClick={() => setScore(short, n + 1)}><Plus className="size-7" /></Button>
+                        <Button variant="outline" size="icon" className="size-14" title="+1" onClick={() => setScore(short, n + 1)}><Plus className="size-7" /></Button>
                       </div>
                     ) : (
-                      <div className="mt-3 py-4 text-center text-sm text-muted-foreground">— เลือกทีมก่อนถึงใส่คะแนนได้ —</div>
+                      <div className="mt-3 py-4 text-center text-sm text-muted-foreground">Pick a team to score</div>
                     )}
-                    <div className="mt-2 text-center text-[11px] text-muted-foreground">คีย์ลัด {side === 1 ? "A / S" : "K / L"}</div>
+                    <div className="mt-2 text-center text-[11px] text-muted-foreground">Keys {side === 1 ? "A / S" : "K / L"}</div>
                   </div>
                 );
               })}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={swap}><ArrowLeftRight /> สลับฝั่ง</Button>
-              <Button variant="outline" onClick={clearSides}>ล้างทั้งสองฝั่ง</Button>
+              <Button variant="outline" onClick={swap}><ArrowLeftRight /> Swap</Button>
+              <Button variant="outline" onClick={clearSides}>Clear sides</Button>
               <span className="ml-auto">
-                <Button variant="destructive" onClick={resetScores}>รีเซ็ตคะแนน</Button>
+                <Button variant="destructive" onClick={resetScores}>Reset score</Button>
               </span>
             </div>
           </CardContent>
@@ -298,14 +300,14 @@ export default function Live() {
       {/* match setup: division → tournament, round, match number (set once per match) */}
       {canEdit && (
         <Card>
-          <CardHeader><CardTitle>ตั้งค่าแมตช์</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Match setup</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {/* step 1: division (men / women / mixed), step 2: a tournament of that division.
                 The active tournament decides where finished games are recorded. */}
             {tours.length > 0 && (
               <div className="space-y-3">
                 <div className="space-y-2">
-                  <div className="text-xs font-medium text-muted-foreground">1. ประเภท</div>
+                  <div className="text-xs font-medium text-muted-foreground">1. Division</div>
                   <div className="flex flex-wrap gap-2">
                     {Object.entries(TOUR_CAT).map(([cat, label]) => {
                       const on = division === cat;
@@ -324,13 +326,13 @@ export default function Live() {
                 {division && (
                   <div className="space-y-2">
                     <div className="text-xs font-medium text-muted-foreground">
-                      2. ทัวร์{TOUR_CAT[division]}{" "}
+                      2. Tournament{" "}
                       {tourInDivision
-                        ? activeTour?.record ? <span className="text-emerald-400">● เกมที่จบจะบันทึกสถิติเข้าทัวร์ที่เลือก</span> : <span>(ทัวร์นี้ปิดเก็บสถิติอยู่)</span>
-                        : <span className="text-amber-400">⚠ ยังไม่ได้เลือกทัวร์{TOUR_CAT[division]} — ตอนนี้ยังบันทึกเข้า {activeTour?.name || "-"}</span>}
+                        ? activeTour?.record ? <span className="text-emerald-400">● REC</span> : <span>(stats off)</span>
+                        : <span className="text-amber-400">⚠ ยังไม่ได้เลือกทัวร์ {TOUR_CAT[division]} — ตอนนี้ยังบันทึกเข้า {activeTour?.name || "-"}</span>}
                     </div>
                     {divTours.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">ยังไม่มีทัวร์{TOUR_CAT[division]} — สร้างได้ที่หน้าทัวร์นาเมนต์</p>
+                      <p className="text-sm text-muted-foreground">No {TOUR_CAT[division]} tournament yet — add one in Tournaments</p>
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {divTours.map((t) => {
@@ -350,7 +352,7 @@ export default function Live() {
                 )}
               </div>
             )}
-            <div className="text-xs font-medium text-muted-foreground">{tours.length > 0 ? "3. " : ""}รอบ &amp; Match</div>
+            <div className="text-xs font-medium text-muted-foreground">{tours.length > 0 ? "3. " : ""}Round &amp; Match</div>
             <RoundSection toast={toast} scores={scores} resetScores={resetScoresQuiet} />
           </CardContent>
         </Card>
@@ -384,15 +386,15 @@ function Stat({ label, value }) {
 }
 
 function computeHealth(status, live) {
-  if (!status || status._down) return { color: "text-destructive", dot: "bg-destructive", text: "ติดต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจว่า server ยังเปิดอยู่" };
+  if (!status || status._down) return { color: "text-destructive", dot: "bg-destructive", text: "⚠ ติดต่อ server ไม่ได้" };
   const age = live.updatedAt ? Math.round((Date.now() - live.updatedAt) / 1000) : null;
   if (live.error && (!live.updatedAt || live.errorAt > live.updatedAt))
     return live.updatedAt
-      ? { color: "text-amber-400", dot: "bg-amber-400", text: "ใช้ข้อมูลสำรองอยู่ — " + live.error }
-      : { color: "text-destructive", dot: "bg-destructive", text: "ดึงข้อมูลไม่ได้ — " + live.error };
-  if (age === null) return { color: "text-muted-foreground", dot: "bg-muted-foreground", text: "ยังไม่มีข้อมูล — กำลังรอข้อมูลจากเกม" };
-  if (age > 10) return { color: "text-amber-400", dot: "bg-amber-400", text: `ไม่ได้รับข้อมูลใหม่ ${age} วินาทีแล้ว — ตรวจสอบ Judge ID หรือสัญญาณเน็ต` };
-  return { color: "text-emerald-400", dot: "bg-emerald-400", text: `ข้อมูลมาปกติ · อัปเดตล่าสุด ${age} วินาทีที่แล้ว` };
+      ? { color: "text-amber-400", dot: "bg-amber-400", text: "Using cached data — " + live.error }
+      : { color: "text-destructive", dot: "bg-destructive", text: "⚠ ดึงข้อมูลไม่ได้ — " + live.error };
+  if (age === null) return { color: "text-muted-foreground", dot: "bg-muted-foreground", text: "Waiting for game data…" };
+  if (age > 10) return { color: "text-amber-400", dot: "bg-amber-400", text: `⚠ ไม่มีข้อมูลใหม่ ${age}s — เช็ค Judge ID / เน็ต` };
+  return { color: "text-emerald-400", dot: "bg-emerald-400", text: `Live · updated ${age}s ago` };
 }
 
 // ---- Round & current game (rendered inside the matchup card) ----
@@ -454,9 +456,9 @@ function RoundSection({ toast, scores, resetScores }) {
     const boChanged = prevBo.current !== null && newBo !== prevBo.current;
     if (boChanged) {
       resetScores();
-      toast.ok("เปลี่ยนรอบแล้ว — รีเซ็ตคะแนน");
+      toast.ok("Round changed — score reset");
     } else {
-      toast.ok("เปลี่ยนรอบแล้ว");
+      toast.ok("Round changed");
     }
     prevBo.current = newBo;
     setRoundId(id);
@@ -476,7 +478,7 @@ function RoundSection({ toast, scores, resetScores }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <Button variant={!roundId ? "default" : "outline"} size="sm" onClick={() => selectRound("")}>ไม่ระบุ</Button>
+        <Button variant={!roundId ? "default" : "outline"} size="sm" onClick={() => selectRound("")}>None</Button>
         {rounds.map((r) => (
           <Button key={r.id} variant={String(r.id) === roundId ? "default" : "outline"} size="sm" onClick={() => selectRound(String(r.id))}>
             {r.name}{BO_LABEL[r.bo] ? ` · ${BO_LABEL[r.bo]}` : ""}
@@ -492,11 +494,11 @@ function RoundSection({ toast, scores, resetScores }) {
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
             className="h-full w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />
         </div>
-        <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background opacity-70" title="Game นับอัตโนมัติจากคะแนน">
+        <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background opacity-70" title="Counted from the score">
           <span className="flex h-full items-center border-r border-input bg-secondary px-3 text-sm font-semibold">Game</span>
           <span className="px-3 text-sm">{autoGame}{bo > 0 ? ` / ${bo}` : ""} {seriesOver
-            ? <span className="text-xs font-semibold text-emerald-400">· จบซีรีส์</span>
-            : <span className="text-xs text-muted-foreground">(อัตโนมัติ)</span>}</span>
+            ? <span className="text-xs font-semibold text-emerald-400">· Series over</span>
+            : <span className="text-xs text-muted-foreground">(auto)</span>}</span>
         </div>
       </div>
     </div>
@@ -522,7 +524,6 @@ function RosterCard({ status, toast, onChange }) {
   async function saveLane(roleid, lane) {
     try {
       await api(`/api/players/${roleid}`, { method: "POST", body: { lane } });
-      toast.ok(`บันทึกเลนของ Game ID ${roleid} แล้ว`);
       onChange();
     } catch (err) { toast.error(err.message); }
   }
@@ -535,10 +536,10 @@ function RosterCard({ status, toast, onChange }) {
     const file = e.target.files[0];
     const roleid = uploadFor.current;
     if (!file || !roleid) return;
-    if (file.size > 10 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 10 MB");
+    if (file.size > 10 * 1024 * 1024) return toast.error("File too large (max 10 MB)");
     try {
       await api(`/api/players/${roleid}/photo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok(`อัปโหลดรูปของ Game ID ${roleid} แล้ว`);
+      toast.ok("Photo uploaded");
       onChange();
     } catch (err) { toast.error(err.message); }
   }
@@ -546,13 +547,13 @@ function RosterCard({ status, toast, onChange }) {
   return (
     <Card>
       <button type="button" className="flex w-full items-center justify-between px-6 py-4" onClick={() => setExpanded(!expanded)}>
-        <span className="text-lg font-semibold">นักแข่งในห้อง ({players.length})</span>
+        <span className="text-lg font-semibold">Players in room ({players.length})</span>
         <span className={cn("text-muted-foreground transition-transform", expanded && "rotate-180")}>▼</span>
       </button>
       {expanded && (
         <CardContent className="space-y-4 pt-0">
           {players.length === 0 ? (
-            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูล (รอ vMix ดึง /vmix-data)</p>
+            <p className="text-sm text-muted-foreground">No players yet — waiting for the game</p>
           ) : (
             <div className="space-y-5">
               {[1, 2].map((campid) => (
@@ -581,11 +582,11 @@ function RosterCard({ status, toast, onChange }) {
                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-1.5">
                             <div className="flex justify-end">
                               <button type="button" onClick={(e) => { e.stopPropagation(); pickPhoto(p.roleid); }}
-                                className="rounded bg-black/60 p-1 hover:bg-black/80 transition-colors" title="อัปโหลดรูป">
+                                className="rounded bg-black/60 p-1 hover:bg-black/80 transition-colors" title="Upload photo">
                                 <Upload className="size-3 text-white" />
                               </button>
                             </div>
-                            {p.photo && <div className="text-center text-[10px] text-white/80 font-medium">คลิกดูรูป</div>}
+                            {p.photo && <div className="text-center text-[10px] text-white/80 font-medium">View</div>}
                           </div>
                           {/* Lane icon */}
                           {p.lane && <img src={`/images/lanes/${p.lane}.png`} alt={p.lane} className="absolute top-1.5 left-1.5 size-5 drop-shadow-lg" />}
@@ -595,10 +596,11 @@ function RosterCard({ status, toast, onChange }) {
                         {/* Info */}
                         <div className="px-2 py-1.5 space-y-1.5">
                           <div className="truncate text-xs font-semibold text-center text-foreground">{p.name || `ID ${p.roleid}`}</div>
+                          <div className="flex justify-center"><CopyId id={p.roleid} className="text-[10px]" /></div>
                           <div className="relative">
                             <select value={p.lane || ""} onChange={(e) => saveLane(p.roleid, e.target.value)}
                               className="w-full h-7 appearance-none rounded-md border border-border bg-muted px-2 pr-6 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer">
-                              <option value="">— เลน —</option>
+                              <option value="">— Lane —</option>
                               {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l] || l}</option>)}
                             </select>
                             <svg className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 size-3 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>

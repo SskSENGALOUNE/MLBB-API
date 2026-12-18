@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Radio, Users, Trophy, Settings as SettingsIcon, Menu, LogOut, Gamepad2, BarChart2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -8,11 +8,47 @@ import { useMe } from "@/lib/useMe";
 
 const NAV = [
   { to: "/", label: "Live", icon: Radio, end: true },
-  { to: "/teams", label: "ทีม", icon: Users },
-  { to: "/tournaments", label: "ทัวร์ & รอบ", icon: Trophy },
-  { to: "/stats", label: "สถิติ", icon: BarChart2 },
-  { to: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
+  { to: "/teams", label: "Teams", icon: Users },
+  { to: "/tournaments", label: "Tournaments", icon: Trophy },
+  { to: "/stats", label: "Stats", icon: BarChart2 },
+  { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
+
+const DIVISION = { men: "Men", women: "Women", mixed: "Mixed" };
+const DIVISION_STYLE = {
+  men: "border-sky-500/50 bg-sky-500/10 text-sky-300",
+  women: "border-pink-500/50 bg-pink-500/10 text-pink-300",
+  mixed: "border-primary/50 bg-primary/10 text-primary",
+};
+
+// Which tournament finished games are recorded into, visible on every page.
+// Refreshes every 10 s and right away when a page fires "active-tour" after switching.
+function ActiveTour() {
+  const [tour, setTour] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => api("/api/tournaments")
+      .then(({ tournaments, activeId }) => alive && setTour(tournaments.find((t) => t.id === activeId) || null))
+      .catch(() => {});
+    load();
+    const i = setInterval(load, 10000);
+    window.addEventListener("active-tour", load);
+    return () => { alive = false; clearInterval(i); window.removeEventListener("active-tour", load); };
+  }, []);
+  if (!tour) return null;
+  const div = DIVISION[tour.category] ? tour.category : "mixed";
+  return (
+    <NavLink to="/" title={tour.record ? "Finished games are recorded into this tournament" : "Stats recording is off for this tournament"}
+      className={cn("mx-3 mb-3 block rounded-lg border px-3 py-2 text-xs", DIVISION_STYLE[div])}>
+      <div className="flex items-center gap-1.5 font-semibold">
+        {tour.record
+          ? <><span className="inline-block size-2 animate-pulse rounded-full bg-red-500" /> REC · {DIVISION[div]}</>
+          : <><span className="inline-block size-2 rounded-full bg-muted-foreground" /> Not recording · {DIVISION[div]}</>}
+      </div>
+      <div className="mt-0.5 truncate opacity-80">{tour.name}</div>
+    </NavLink>
+  );
+}
 
 export function Layout({ children }) {
   const [open, setOpen] = useState(false);
@@ -41,6 +77,7 @@ export function Layout({ children }) {
           <Gamepad2 className="size-6 text-primary" />
           <span>MLBB Live</span>
         </div>
+        <ActiveTour />
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -64,10 +101,10 @@ export function Layout({ children }) {
           <div className="border-t border-border p-3">
             <div className="mb-2 px-2 text-sm">
               <div className="font-medium">{me?.username || "—"}</div>
-              <div className="text-xs text-muted-foreground">{me?.role === "live" ? "ผู้ดูแล (live)" : "สื่อ (media)"}</div>
+              <div className="text-xs text-muted-foreground">{me?.role === "live" ? "Admin (live)" : "Media"}</div>
             </div>
             <Button variant="outline" size="sm" className="w-full" onClick={logout}>
-              <LogOut className="size-4" /> ออกจากระบบ
+              <LogOut className="size-4" /> Log out
             </Button>
           </div>
         )}

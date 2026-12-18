@@ -9,23 +9,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Dialog } from "@/components/ui/dialog";
+
+// users.created_at is stored as UTC ("YYYY-MM-DD HH:MM:SS"); show it in Laos time
+const fmtLaos = (utc) => {
+  const d = new Date(String(utc || "").replace(" ", "T") + "Z");
+  return isNaN(d) ? utc || "-" : d.toLocaleString("en-GB", { timeZone: "Asia/Vientiane", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+};
 
 const VMIX_LINKS = [
   {
     title: "JSON",
     badge: "default",
-    hint: "ข้อมูลดิบ — ใส่ใน vMix Data Sources",
+    hint: "Raw data — add as a vMix Data Source",
     items: [
-      ["ระหว่างเกม", "/vmix-data"],
-      ["หลังจบเกม", "/postdata"],
-      ["ทีมชนะ + MVP", "/win_mvp"],
-      ["Draft (เรียงตามช่อง)", "/draftv2"],
+      ["In-game", "/vmix-data"],
+      ["Post-game", "/postdata"],
+      ["Winner + MVP", "/win_mvp"],
+      ["Draft (by slot)", "/draftv2"],
     ],
   },
   {
     title: "Overlay",
     badge: "secondary",
-    hint: "หน้าเว็บ — ใส่ใน vMix เป็น Web Browser input",
+    hint: "Add as a vMix Web Browser input",
     items: [
       ["Draft overlay", "/draft-overlay"],
       ["Draft overlay v2", "/draft-overlay-v2"],
@@ -39,7 +46,8 @@ const VMIX_LINKS = [
   {
     title: "Demo",
     badge: "outline",
-    hint: "overlay พร้อมข้อมูลปลอม — ใช้ดูดีไซน์โดยไม่ต้องมีเกม",
+    hint: "Overlays with fake data, to check the design without a game",
+    collapsed: true,
     items: [
       ["Draft overlay", "/draft-overlay?demo=1"],
       ["Draft overlay v2", "/draft-overlay-v2?demo=1"],
@@ -54,9 +62,9 @@ function LinkRow({ label, url, toast }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      toast.ok("คัดลอกลิงก์แล้ว");
+      toast.ok("Link copied");
     } catch {
-      toast.error("คัดลอกไม่ได้");
+      toast.error("Copy failed");
     }
   }
   return (
@@ -71,7 +79,7 @@ function LinkRow({ label, url, toast }) {
         {url}
         <ExternalLink className="size-3" />
       </a>
-      <button type="button" onClick={copy} title="คัดลอก" className="text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={copy} title="Copy" className="text-muted-foreground hover:text-foreground">
         <Copy className="size-3.5" />
       </button>
     </div>
@@ -90,6 +98,10 @@ export default function Settings() {
   const [uPass, setUPass] = useState("");
   const [curPass, setCurPass] = useState("");
   const [newPass, setNewPass] = useState("");
+  const [pwFor, setPwFor] = useState(null); // user getting a new password
+  const [resetPw, setResetPw] = useState("");
+  const [delUser, setDelUser] = useState(null);
+  const [showDemo, setShowDemo] = useState(false);
 
   async function loadUsers() {
     if (!auth) return setUsers([]);
@@ -111,7 +123,7 @@ export default function Settings() {
       const u = await api("/api/users", { method: "POST", body: { username: uName, password: uPass } });
       setUName("");
       setUPass("");
-      toast.ok(`สร้างผู้ใช้ ${u.username} (${u.role}) แล้ว`);
+      toast.ok(`Created ${u.username} (${u.role})`);
       if (u.role === "live") return window.location.reload();
       loadUsers();
     } catch (err) {
@@ -119,21 +131,27 @@ export default function Settings() {
     }
   }
 
-  async function resetPassword(u) {
-    const pw = prompt(`รหัสผ่านใหม่ของ ${u.username} (อย่างน้อย 8 ตัว)`);
-    if (!pw) return;
+  // Reset password in a dialog (masked input), never a browser prompt that shows it in plain text
+  async function resetPassword(e) {
+    e.preventDefault();
+    const u = pwFor;
+    if (resetPw.length < 8) return toast.error("At least 8 characters");
     try {
-      await api(`/api/users/${u.id}/password`, { method: "POST", body: { password: pw } });
-      toast.ok(`ตั้งรหัสใหม่ให้ ${u.username} แล้ว (ถูกออกจากระบบทุกเครื่อง)`);
+      await api(`/api/users/${u.id}/password`, { method: "POST", body: { password: resetPw } });
+      toast.ok(`New password set for ${u.username} — signed out everywhere`);
+      setPwFor(null);
+      setResetPw("");
     } catch (err) {
       toast.error(err.message);
     }
   }
 
-  async function removeUser(u) {
-    if (!confirm(`ลบผู้ใช้ ${u.username}?`)) return;
+  async function removeUser() {
+    const u = delUser;
+    setDelUser(null);
     try {
       await api(`/api/users/${u.id}`, { method: "DELETE" });
+      toast.ok(`Deleted ${u.username}`);
       loadUsers();
     } catch (err) {
       toast.error(err.message);
@@ -146,7 +164,7 @@ export default function Settings() {
       await api("/api/me/password", { method: "POST", body: { current: curPass, password: newPass } });
       setCurPass("");
       setNewPass("");
-      toast.ok("เปลี่ยนรหัสผ่านแล้ว — เครื่องอื่นที่ใช้บัญชีนี้จะถูกออกจากระบบ");
+      toast.ok("Password changed — other devices are signed out");
     } catch (err) {
       toast.error(err.message);
     }
@@ -154,22 +172,38 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ตั้งค่า" description="Judge ID, vMix, ผู้ใช้ และรหัสผ่าน" />
+      <PageHeader title="Settings" />
+
+      <Dialog open={!!pwFor} onClose={() => { setPwFor(null); setResetPw(""); }} title={`New password for ${pwFor?.username || ""}`}
+        description="ผู้ใช้นี้จะถูก sign out ทุกเครื่อง"
+        footer={<><Button variant="outline" onClick={() => { setPwFor(null); setResetPw(""); }}>Cancel</Button><Button type="submit" form="reset-pw-form">Set password</Button></>}>
+        <form id="reset-pw-form" onSubmit={resetPassword}>
+          <Input value={resetPw} type="password" minLength={8} autoFocus autoComplete="new-password" placeholder="New password (min 8)" onChange={(e) => setResetPw(e.target.value)} />
+        </form>
+      </Dialog>
+
+      <Dialog open={!!delUser} onClose={() => setDelUser(null)} title={`Delete ${delUser?.username || ""}?`}
+        footer={<><Button variant="outline" onClick={() => setDelUser(null)}>Cancel</Button><Button variant="destructive" onClick={removeUser}>Delete</Button></>} />
 
       {/* Judge ID */}
       {canEdit && <JudgeCard toast={toast} />}
 
       {/* vMix Links */}
       <Card>
-        <CardHeader><CardTitle>ลิงก์สำหรับ vMix</CardTitle></CardHeader>
+        <CardHeader><CardTitle>vMix links</CardTitle></CardHeader>
         <CardContent className="space-y-5 text-sm">
           {VMIX_LINKS.map((group) => (
             <div key={group.title} className="space-y-2">
               <div className="flex items-center gap-2">
                 <Badge variant={group.badge}>{group.title}</Badge>
                 <span className="text-xs text-muted-foreground">{group.hint}</span>
+                {group.collapsed && (
+                  <button type="button" onClick={() => setShowDemo(!showDemo)} className="ml-auto text-xs text-primary hover:underline">
+                    {showDemo ? "Hide" : `Show ${group.items.length}`}
+                  </button>
+                )}
               </div>
-              {group.items.map(([label, path]) => (
+              {(!group.collapsed || showDemo) && group.items.map(([label, path]) => (
                 <LinkRow key={path} label={label} url={origin + path} toast={toast} />
               ))}
             </div>
@@ -180,22 +214,22 @@ export default function Settings() {
       {/* Users */}
       <Card>
         <CardHeader>
-          <CardTitle>ผู้ใช้</CardTitle>
+          <CardTitle>Users</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {!isLive ? (
             <p className="rounded-md bg-secondary px-4 py-6 text-center text-sm text-muted-foreground">
-              เฉพาะผู้ใช้ live เท่านั้นที่จัดการผู้ใช้ได้
+              Only the live user can manage users
             </p>
           ) : (
             <>
               {!auth ? (
                 <div className="flex items-start gap-3 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
                   <ShieldAlert className="mt-0.5 size-5 shrink-0 text-primary" />
-                  <span>ยังไม่มีผู้ใช้ — ตอนนี้ใครก็เข้าหน้านี้ได้ สร้างผู้ใช้ <b>live</b> คนแรกเพื่อเปิดระบบ login</span>
+                  <span>ยังไม่มีผู้ใช้ — ใครก็เข้าหน้านี้ได้ สร้างผู้ใช้ <b>live</b> คนแรกเพื่อเปิด login</span>
                 </div>
               ) : users.length === 0 ? (
-                <p className="text-sm text-muted-foreground">ยังไม่มีผู้ใช้</p>
+                <p className="text-sm text-muted-foreground">No users yet</p>
               ) : (
                 <div className="space-y-2">
                   {users.map((u) => (
@@ -206,13 +240,13 @@ export default function Settings() {
                           <Badge variant={u.role === "live" ? "default" : "secondary"}>{u.role}</Badge>
                         </div>
                         <div className="mt-0.5 text-xs text-muted-foreground">
-                          {u.role === "live" ? "คนคุมไลฟ์" : "สื่อ"} · สร้างเมื่อ {u.created_at}
+                          {u.role === "live" ? "Admin" : "Media"} · created {fmtLaos(u.created_at)}
                         </div>
                       </div>
                       {u.role === "media" && (
                         <div className="flex gap-2">
-                          <Button variant="outline" size="icon" onClick={() => resetPassword(u)} title="ตั้งรหัสใหม่"><KeyRound /></Button>
-                          <Button variant="outline" size="icon" onClick={() => removeUser(u)} title="ลบ"><Trash2 /></Button>
+                          <Button variant="outline" size="icon" onClick={() => { setResetPw(""); setPwFor(u); }} title="Set new password"><KeyRound /></Button>
+                          <Button variant="outline" size="icon" onClick={() => setDelUser(u)} title="Delete"><Trash2 /></Button>
                         </div>
                       )}
                     </div>
@@ -221,13 +255,13 @@ export default function Settings() {
               )}
 
               <form onSubmit={addUser} className="grid gap-3 border-t border-border pt-4 sm:grid-cols-[1fr_1fr_auto]">
-                <Input value={uName} maxLength={32} placeholder="ชื่อผู้ใช้" autoComplete="off" required onChange={(e) => setUName(e.target.value)} />
-                <Input value={uPass} type="password" minLength={8} placeholder="รหัสผ่าน (อย่างน้อย 8 ตัว)" autoComplete="new-password" required onChange={(e) => setUPass(e.target.value)} />
-                <Button type="submit"><UserPlus /> {auth ? "เพิ่มผู้ใช้ media" : "สร้างผู้ใช้ live"}</Button>
+                <Input value={uName} maxLength={32} placeholder="Username" autoComplete="off" required onChange={(e) => setUName(e.target.value)} />
+                <Input value={uPass} type="password" minLength={8} placeholder="Password (min 8)" autoComplete="new-password" required onChange={(e) => setUPass(e.target.value)} />
+                <Button type="submit"><UserPlus /> {auth ? "Add media user" : "Create live user"}</Button>
               </form>
 
               <p className="text-xs text-muted-foreground">
-<b>live</b> = ทำได้ทุกอย่าง (มีคนเดียว) · <b>media</b> = จัดการทีม/นักแข่ง/รูปเท่านั้น
+<b>live</b> = everything (one user) · <b>media</b> = teams, players, photos only
               </p>
             </>
           )}
@@ -238,13 +272,13 @@ export default function Settings() {
       {auth && (
         <Card>
           <CardHeader>
-            <CardTitle>เปลี่ยนรหัสผ่านของฉัน</CardTitle>
+            <CardTitle>My password</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={changeMyPassword} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-              <Input value={curPass} type="password" placeholder="รหัสผ่านปัจจุบัน" autoComplete="current-password" required onChange={(e) => setCurPass(e.target.value)} />
-              <Input value={newPass} type="password" minLength={8} placeholder="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" autoComplete="new-password" required onChange={(e) => setNewPass(e.target.value)} />
-              <Button type="submit">เปลี่ยนรหัสผ่าน</Button>
+              <Input value={curPass} type="password" placeholder="Current password" autoComplete="current-password" required onChange={(e) => setCurPass(e.target.value)} />
+              <Input value={newPass} type="password" minLength={8} placeholder="New password (min 8)" autoComplete="new-password" required onChange={(e) => setNewPass(e.target.value)} />
+              <Button type="submit">Change password</Button>
             </form>
           </CardContent>
         </Card>
@@ -272,7 +306,7 @@ function JudgeCard({ toast }) {
     setBusy(true);
     try {
       const data = await api("/api/settings", { method: "POST", body: { judgeId: id } });
-      toast.ok(`บันทึกแล้ว — บัญชีนี้มีประวัติ ${data.battleCount} แมตช์`);
+      toast.ok(`Saved — this account has ${data.battleCount} matches`);
       setValue("");
       loadStatus();
     } catch (err) { toast.error(err.message); }
@@ -281,16 +315,16 @@ function JudgeCard({ toast }) {
 
   return (
     <Card>
-      <CardHeader><CardTitle>Judge ID (บัญชีกรรมการ)</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Judge ID</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <div className="text-sm text-muted-foreground">ใช้อยู่: <span className="font-medium text-foreground">{current || "—"}</span></div>
+        <div className="text-sm text-muted-foreground">Current: <span className="font-medium text-foreground">{current || "—"}</span></div>
         <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <Input value={value} inputMode="numeric" autoComplete="off" placeholder="Game ID ของบัญชีกรรมการ เช่น 76751172" onChange={(e) => setValue(e.target.value)} />
-          <Button type="submit" disabled={busy}>{busy ? "กำลังตรวจสอบ…" : "ตรวจสอบและบันทึก"}</Button>
+          <Input value={value} inputMode="numeric" autoComplete="off" placeholder="Judge account Game ID, e.g. 76751172" onChange={(e) => setValue(e.target.value)} />
+          <Button type="submit" disabled={busy}>{busy ? "Checking…" : "Check & save"}</Button>
         </form>
         {recent.length > 0 && (
           <div>
-            <div className="mb-1.5 text-xs text-muted-foreground">ID ที่เคยใช้ล่าสุด</div>
+            <div className="mb-1.5 text-xs text-muted-foreground">Recent</div>
             <div className="flex flex-wrap gap-2">
               {recent.map((id) => (
                 <Button key={id} variant={id === current ? "default" : "outline"} size="sm" disabled={id === current || busy} onClick={() => submit(id)}>

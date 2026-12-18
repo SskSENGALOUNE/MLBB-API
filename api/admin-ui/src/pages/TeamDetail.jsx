@@ -16,6 +16,10 @@ import { CopyId } from "@/components/CopyId";
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_COLORS = { exp: "bg-orange-500/15 text-orange-400 border-orange-500/30", jungle: "bg-green-500/15 text-green-400 border-green-500/30", mid: "bg-blue-500/15 text-blue-400 border-blue-500/30", roam: "bg-purple-500/15 text-purple-400 border-purple-500/30", gold: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
+const DIVISIONS = [
+  { key: "men", label: "Men", on: "border-sky-500 bg-sky-500 text-white", soft: "border-sky-500/40 bg-sky-500/10 text-sky-400" },
+  { key: "women", label: "Women", on: "border-pink-500 bg-pink-500 text-white", soft: "border-pink-500/40 bg-pink-500/10 text-pink-400" },
+];
 const EMPTY_PLAYER = { game_id: "", name: "", lane: "", editing: false, photoFile: null };
 
 export default function TeamDetail() {
@@ -27,7 +31,8 @@ export default function TeamDetail() {
   const [players, setPlayers] = useState([]);
   const [notFound, setNotFound] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", short: "" });
+  const [editForm, setEditForm] = useState({ name: "", short: "", category: "" });
+  const [confirmDeleteTeam, setConfirmDeleteTeam] = useState(false);
   const [pf, setPf] = useState(EMPTY_PLAYER);
   const [addOpen, setAddOpen] = useState(false);
   const [selectingLane, setSelectingLane] = useState(null);
@@ -72,7 +77,7 @@ export default function TeamDetail() {
         const dataUrl = await readFileAsDataUrl(pf.photoFile);
         await api(`/api/players/${p.game_id}/photo`, { method: "POST", body: { image: dataUrl } });
       }
-      toast.ok(`บันทึก ${p.name || "Game ID " + p.game_id} แล้ว`);
+      toast.ok(`Saved ${p.name || "Game ID " + p.game_id}`);
       setPf(EMPTY_PLAYER);
       setAddOpen(false);
       load();
@@ -88,7 +93,7 @@ export default function TeamDetail() {
     setDeleteTarget(null);
     try {
       await api(`/api/registry/players/${p.game_id}`, { method: "DELETE" });
-      toast.ok("ลบแล้ว");
+      toast.ok("Player deleted");
       load();
     } catch (err) { toast.error(err.message); }
   }
@@ -102,10 +107,10 @@ export default function TeamDetail() {
   async function onPhoto(e) {
     const file = e.target.files[0];
     if (!file || !uploadFor.current) return;
-    if (file.size > 10 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 10 MB");
+    if (file.size > 10 * 1024 * 1024) return toast.error("File too large (max 10 MB)");
     try {
       await api(`/api/players/${uploadFor.current}/photo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok("อัปโหลดรูปแล้ว");
+      toast.ok("Photo uploaded");
       load();
     } catch (err) { toast.error(err.message); }
   }
@@ -113,10 +118,10 @@ export default function TeamDetail() {
   async function onLogo(e) {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 10 MB");
+    if (file.size > 10 * 1024 * 1024) return toast.error("File too large (max 10 MB)");
     try {
       await api(`/api/registry/teams/${teamId}/logo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok("อัปโหลดโลโก้แล้ว");
+      toast.ok("Logo uploaded");
       load();
     } catch (err) { toast.error(err.message); }
   }
@@ -156,17 +161,17 @@ export default function TeamDetail() {
         const cols = parseCSVLine(line);
         return { game_id: (cols[0] || "").trim(), name: (cols[1] || "").trim() };
       }).filter(p => p.game_id);
-      if (!players.length) return toast.error("ไม่พบข้อมูลในไฟล์");
+      if (!players.length) return toast.error("No players found in the file");
       const result = await api(`/api/registry/teams/${teamId}/import`, { method: "POST", body: { players } });
       if (result.errors?.length) toast.error(result.errors.join(" | "));
-      if (result.imported > 0) { toast.ok(`Import สำเร็จ ${result.imported} คน`); load(); }
+      if (result.imported > 0) { toast.ok(`Imported ${result.imported} players`); load(); }
     } catch (err) { toast.error(err.message); }
   }
 
   async function saveEdit() {
     try {
-      await api("/api/registry/teams", { method: "POST", body: { id: teamId, name: editForm.name, short: editForm.short } });
-      toast.ok("บันทึกแล้ว");
+      await api("/api/registry/teams", { method: "POST", body: { id: teamId, name: editForm.name, short: editForm.short, category: editForm.category } });
+      toast.ok("Team saved");
       setEditOpen(false);
       load();
     } catch (err) { toast.error(err.message); }
@@ -191,7 +196,7 @@ export default function TeamDetail() {
   }
 
   async function deleteTeam() {
-    if (!confirm(`ลบทีม ${team.name}? นักแข่งของทีมนี้จะยังอยู่ แต่ไม่มีทีม`)) return;
+    setConfirmDeleteTeam(false);
     try {
       await api(`/api/registry/teams/${teamId}`, { method: "DELETE" });
       navigate("/teams");
@@ -202,10 +207,10 @@ export default function TeamDetail() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">ไม่พบทีมนี้ (อาจถูกลบไปแล้ว)</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Team not found (it may have been deleted)</CardContent></Card>
       </div>
     );
-  if (!team) return <p className="text-sm text-muted-foreground">กำลังโหลด…</p>;
+  if (!team) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const starters = LANE_ORDER.map(lane => {
     const p = players.find(pl => pl.lane === lane);
@@ -225,7 +230,7 @@ export default function TeamDetail() {
               type="button"
               onClick={() => { logoInput.current.value = ""; logoInput.current.click(); }}
               className="group relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-border bg-background shadow-lg transition-all hover:border-primary"
-              title={team.logo ? "เปลี่ยนโลโก้" : "อัปโหลดโลโก้"}
+              title={team.logo ? "Change logo" : "Upload logo"}
             >
               {team.logo
                 ? <img src={localUrl(team.logo)} alt="" className="size-full object-contain" />
@@ -237,18 +242,23 @@ export default function TeamDetail() {
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-bold tracking-tight">{team.name}</h1>
-              <p className="mt-0.5 text-sm text-muted-foreground">{team.short}</p>
+              <p className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground">
+                {team.short}
+                {DIVISIONS.find((d) => d.key === team.category)
+                  ? <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-semibold", DIVISIONS.find((d) => d.key === team.category).soft)}>{DIVISIONS.find((d) => d.key === team.category).label}</span>
+                  : <span className="text-xs text-amber-400">⚠ No division</span>}
+              </p>
               <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                 <Users className="size-3.5" />
-                <span>{players.length} นักแข่ง</span>
+                <span>{players.length} players</span>
                 <span className="text-border">·</span>
-                <span>{players.filter(p => p.lane).length}/5 ตัวจริง</span>
+                <span>Starters {players.filter(p => p.lane).length}/5</span>
               </div>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="icon" onClick={() => { setEditForm({ name: team.name, short: team.short }); setEditOpen(true); }} title="แก้ไขชื่อ"><Pencil className="size-4" /></Button>
-              {team.logo && <Button variant="outline" size="icon" onClick={removeLogo} title="ลบโลโก้"><ImageOff className="size-4" /></Button>}
-              <Button variant="outline" size="icon" onClick={deleteTeam} title="ลบทีม" className="hover:border-destructive hover:text-destructive"><Trash2 className="size-4" /></Button>
+              <Button variant="outline" size="icon" onClick={() => { setEditForm({ name: team.name, short: team.short, category: team.category || "" }); setEditOpen(true); }} title="Edit team"><Pencil className="size-4" /></Button>
+              {team.logo && <Button variant="outline" size="icon" onClick={removeLogo} title="Remove logo"><ImageOff className="size-4" /></Button>}
+              <Button variant="outline" size="icon" onClick={() => setConfirmDeleteTeam(true)} title="Delete team" className="hover:border-destructive hover:text-destructive"><Trash2 className="size-4" /></Button>
             </div>
           </div>
         </div>
@@ -261,12 +271,12 @@ export default function TeamDetail() {
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <Shield className="size-5 text-primary" />
-            <CardTitle>ตัวจริง</CardTitle>
+            <CardTitle>Starters</CardTitle>
           </div>
         </CardHeader>
         <CardContent>
           {players.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">ยังไม่มีนักแข่ง — เพิ่มด้านล่างก่อน</p>
+            <p className="py-4 text-center text-sm text-muted-foreground">No players yet — add them below</p>
           ) : (
             <>
               <div className="grid gap-2 sm:grid-cols-5">
@@ -280,7 +290,7 @@ export default function TeamDetail() {
                         <div className="w-16 h-32 overflow-hidden rounded-xl border-2 border-border bg-background">
                           <img src={player.photo ? localUrl(player.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover object-top" />
                         </div>
-                        <span className="max-w-full truncate text-sm font-medium leading-tight">{player.name || "(ไม่มีชื่อ)"}</span>
+                        <span className="max-w-full truncate text-sm font-medium leading-tight">{player.name || "(no name)"}</span>
                         {player.game_id && <CopyId id={player.game_id} inButton className="text-xs font-semibold text-foreground/80" />}
                       </>
                     ) : (
@@ -288,7 +298,7 @@ export default function TeamDetail() {
                         <div className="flex size-12 items-center justify-center rounded-full border-2 border-dashed border-border bg-background">
                           <Plus className="size-4 text-muted-foreground" />
                         </div>
-                        <span className="text-xs text-muted-foreground">กดเพื่อเลือก</span>
+                        <span className="text-xs text-muted-foreground">Pick</span>
                       </>
                     )}
                   </button>
@@ -297,21 +307,21 @@ export default function TeamDetail() {
               {selectingLane && (
                 <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3 animate-in fade-in slide-in-from-top-1">
                   <div className="mb-2 flex items-center justify-between">
-                    <p className="text-sm font-medium">เลือกผู้เล่นสำหรับ <span className={`inline-flex rounded-full border px-2 py-px text-[10px] font-semibold ${LANE_COLORS[selectingLane]}`}>{LANE_LABELS[selectingLane]}</span></p>
+                    <p className="text-sm font-medium">Player for <span className={`inline-flex rounded-full border px-2 py-px text-[10px] font-semibold ${LANE_COLORS[selectingLane]}`}>{LANE_LABELS[selectingLane]}</span></p>
                     <Button variant="ghost" size="icon" className="size-6" onClick={() => setSelectingLane(null)}><X className="size-3.5" /></Button>
                   </div>
                   <div className="grid gap-1.5 sm:grid-cols-3">
                     {players.map(p => (
                       <button key={p.game_id} type="button" onClick={() => assignLane(p.game_id, selectingLane)} className={cn("flex items-center gap-2.5 rounded-lg border p-2 text-left text-sm transition-colors", p.lane === selectingLane ? "border-primary bg-primary/10 font-medium" : "border-border hover:bg-secondary")}>
                         <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-                        <span className="min-w-0 truncate">{p.name || "(ไม่มีชื่อ)"}</span>
+                        <span className="min-w-0 truncate">{p.name || "(no name)"}</span>
                         {p.lane && p.lane !== selectingLane && <span className={`ml-auto inline-flex shrink-0 rounded-full border px-1.5 py-px text-[9px] font-semibold ${LANE_COLORS[p.lane]}`}>{LANE_LABELS[p.lane]}</span>}
                         {p.lane === selectingLane && <span className="ml-auto text-[10px] text-primary">✓</span>}
                       </button>
                     ))}
                   </div>
                   {starters.find(s => s.lane === selectingLane)?.player && (
-                    <button type="button" onClick={() => assignLane("", selectingLane)} className="mt-2 text-xs text-destructive hover:underline">ถอดผู้เล่นออกจากเลนนี้</button>
+                    <button type="button" onClick={() => assignLane("", selectingLane)} className="mt-2 text-xs text-destructive hover:underline">Remove from this lane</button>
                   )}
                 </div>
               )}
@@ -319,7 +329,7 @@ export default function TeamDetail() {
           )}
           {subs.length > 0 && (
             <p className="mt-3 text-xs text-muted-foreground">
-              สำรอง: {subs.map(p => p.name || p.game_id).join(", ")}
+              Subs: {subs.map(p => p.name || p.game_id).join(", ")}
             </p>
           )}
         </CardContent>
@@ -331,18 +341,18 @@ export default function TeamDetail() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Users className="size-5 text-primary" />
-              <CardTitle>นักแข่งทั้งหมด</CardTitle>
+              <CardTitle>Players</CardTitle>
               <Badge variant="outline" className="ml-1">{players.length}</Badge>
             </div>
             <div className="flex gap-1.5">
-              <Button size="sm" variant="outline" onClick={downloadTemplate} title="ดาวน์โหลด template CSV">
+              <Button size="sm" variant="outline" onClick={downloadTemplate} title="Download CSV template">
                 <Download className="size-4" /><span className="hidden sm:inline ml-1.5">Template</span>
               </Button>
-              <Button size="sm" variant="outline" onClick={() => importInput.current.click()} title="Import จาก CSV">
+              <Button size="sm" variant="outline" onClick={() => importInput.current.click()} title="Import from CSV">
                 <FileUp className="size-4" /><span className="hidden sm:inline ml-1.5">Import</span>
               </Button>
               <Button size="sm" onClick={() => { setPf(EMPTY_PLAYER); setAddOpen(!addOpen); }}>
-                {addOpen ? <><X className="size-4" /> ปิด</> : <><UserPlus className="size-4" /> เพิ่มนักแข่ง</>}
+                {addOpen ? <><X className="size-4" /> Close</> : <><UserPlus className="size-4" /> Add player</>}
               </Button>
             </div>
           </div>
@@ -351,11 +361,11 @@ export default function TeamDetail() {
           {/* Add / Edit form */}
           {(addOpen || pf.editing) && (
             <form onSubmit={savePlayer} className="rounded-xl border border-primary/30 bg-primary/5 p-4">
-              <p className="mb-3 text-sm font-semibold">{pf.editing ? "แก้ไขนักแข่ง" : "เพิ่มนักแข่งใหม่"}</p>
+              <p className="mb-3 text-sm font-semibold">{pf.editing ? "Edit player" : "Add player"}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label className="text-xs">Game ID</Label>
-                  <Input value={pf.game_id} inputMode="numeric" maxLength={20} placeholder="เช่น 71278562"
+                  <Input value={pf.game_id} inputMode="numeric" maxLength={20} placeholder="e.g. 71278562"
                     onChange={(e) => setPf({ ...pf, game_id: e.target.value })}
                     onBlur={async (e) => {
                       const id = e.target.value.trim();
@@ -368,40 +378,40 @@ export default function TeamDetail() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">ชื่อในเกม <span className="text-muted-foreground">(ดึงอัตโนมัติถ้ากำลังเล่นอยู่)</span></Label>
-                  <Input value={pf.name} maxLength={40} placeholder="เช่น Kairi" onChange={(e) => setPf({ ...pf, name: e.target.value })} />
+                  <Label className="text-xs">In-game name <span className="text-muted-foreground">(auto-filled if in a game)</span></Label>
+                  <Input value={pf.name} maxLength={40} placeholder="e.g. Kairi" onChange={(e) => setPf({ ...pf, name: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">เลน</Label>
+                  <Label className="text-xs">Lane</Label>
                   <Select value={pf.lane} onChange={(e) => setPf({ ...pf, lane: e.target.value })}>
-                    <option value="">— ไม่ระบุ (สำรอง) —</option>
+                    <option value="">— None (sub) —</option>
                     {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l]}</option>)}
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">รูปนักแข่ง</Label>
+                  <Label className="text-xs">Photo</Label>
                   <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-accent">
                     <Upload className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate text-muted-foreground">{pf.photoFile ? pf.photoFile.name : "เลือกไฟล์รูป…"}</span>
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files[0]; if (f && f.size > 10*1024*1024) { toast.error("ไฟล์ใหญ่เกิน 10 MB"); return; } setPf({ ...pf, photoFile: f || null }); }} />
+                    <span className="truncate text-muted-foreground">{pf.photoFile ? pf.photoFile.name : "Choose image…"}</span>
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files[0]; if (f && f.size > 10*1024*1024) { toast.error("File too large (max 10 MB)"); return; } setPf({ ...pf, photoFile: f || null }); }} />
                   </label>
                 </div>
               </div>
               <div className="mt-4 flex gap-2">
-                <Button type="submit">{pf.editing ? "บันทึก" : <><Plus className="size-4" /> เพิ่มนักแข่ง</>}</Button>
-                <Button type="button" variant="outline" onClick={() => { setPf(EMPTY_PLAYER); setAddOpen(false); }}>ยกเลิก</Button>
+                <Button type="submit">{pf.editing ? "Save" : <><Plus className="size-4" /> Add player</>}</Button>
+                <Button type="button" variant="outline" onClick={() => { setPf(EMPTY_PLAYER); setAddOpen(false); }}>Cancel</Button>
               </div>
             </form>
           )}
 
           {/* Player list */}
           {players.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">ยังไม่มีนักแข่ง — กดปุ่ม "เพิ่มนักแข่ง" เพื่อเริ่มต้น</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">No players yet — click "Add player"</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               {players.map((p) => (
                 <div key={p.game_id} className="group flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-secondary/40">
-                  <button type="button" onClick={() => pickPhoto(p.game_id)} className="relative w-12 h-24 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "เปลี่ยนรูป" : "อัปโหลดรูป"}>
+                  <button type="button" onClick={() => pickPhoto(p.game_id)} className="relative w-12 h-24 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "Change photo" : "Upload photo"}>
                     <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover object-top" />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                       <Upload className="size-4 text-white" />
@@ -409,15 +419,15 @@ export default function TeamDetail() {
                   </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{p.name || "(ไม่มีชื่อ)"}</span>
+                      <span className="font-medium">{p.name || "(no name)"}</span>
                       {p.lane && <span className={`inline-flex rounded-full border px-2 py-px text-[10px] font-semibold ${LANE_COLORS[p.lane]}`}>{LANE_LABELS[p.lane]}</span>}
                       {p.in_room && <Badge variant="success" className="text-[10px]">LIVE</Badge>}
                     </div>
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">ID <CopyId id={p.game_id} /></p>
                   </div>
-                  <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, _origId: p.game_id, name: p.name || "", lane: p.lane || "", editing: true, photoFile: null }); setAddOpen(true); }} title="แก้ไข"><Pencil className="size-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="size-8 hover:text-destructive" onClick={() => removePlayer(p)} title="ลบ"><Trash2 className="size-3.5" /></Button>
+                  <div className="flex gap-1 opacity-50 transition-opacity group-hover:opacity-100">
+                    <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, _origId: p.game_id, name: p.name || "", lane: p.lane || "", editing: true, photoFile: null }); setAddOpen(true); }} title="Edit"><Pencil className="size-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="size-8 hover:text-destructive" onClick={() => removePlayer(p)} title="Delete"><Trash2 className="size-3.5" /></Button>
                   </div>
                 </div>
               ))}
@@ -431,31 +441,51 @@ export default function TeamDetail() {
       <Dialog
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        title="ลบนักแข่งคนนี้?"
-        description={`${deleteTarget?.name || deleteTarget?.game_id} จะถูกลบพร้อมรูป ไม่สามารถย้อนกลับได้`}
+        title="Delete player?"
+        description={`${deleteTarget?.name || deleteTarget?.game_id} จะถูกลบพร้อมรูป ย้อนกลับไม่ได้`}
         footer={
           <>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>ยกเลิก</Button>
-            <Button variant="destructive" onClick={doDeletePlayer}>ลบ</Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={doDeletePlayer}>Delete</Button>
           </>
         }
+      />
+
+      {/* Delete team dialog */}
+      <Dialog
+        open={confirmDeleteTeam}
+        onClose={() => setConfirmDeleteTeam(false)}
+        title={`Delete ${team.name}?`}
+        description="นักแข่งของทีมนี้ยังอยู่ แต่จะไม่มีทีม"
+        footer={<><Button variant="outline" onClick={() => setConfirmDeleteTeam(false)}>Cancel</Button><Button variant="destructive" onClick={deleteTeam}>Delete team</Button></>}
       />
 
       {/* Edit team dialog */}
       <Dialog
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title="แก้ไขชื่อทีม"
-        footer={<><Button variant="outline" onClick={() => setEditOpen(false)}>ยกเลิก</Button><Button onClick={saveEdit}>บันทึก</Button></>}
+        title="Edit team"
+        footer={<><Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button><Button onClick={saveEdit}>Save</Button></>}
       >
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>ชื่อทีม</Label>
+            <Label>Team name</Label>
             <Input value={editForm.name} maxLength={40} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label>ชื่อย่อ</Label>
-            <Input value={editForm.short} maxLength={12} onChange={(e) => setEditForm({ ...editForm, short: e.target.value })} />
+            <Label>Short name</Label>
+            <Input value={editForm.short} maxLength={12} onChange={(e) => setEditForm({ ...editForm, short: e.target.value.toUpperCase() })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Division</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {DIVISIONS.map((d) => (
+                <button key={d.key} type="button" onClick={() => setEditForm({ ...editForm, category: d.key })}
+                  className={cn("h-10 rounded-md border text-sm font-semibold transition-colors", editForm.category === d.key ? d.on : "border-border text-muted-foreground hover:text-foreground")}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </Dialog>
@@ -466,7 +496,7 @@ export default function TeamDetail() {
 function BackLink() {
   return (
     <Link to="/teams" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary">
-      <ArrowLeft className="size-4" /> กลับไปรายชื่อทีม
+      <ArrowLeft className="size-4" /> Teams
     </Link>
   );
 }
