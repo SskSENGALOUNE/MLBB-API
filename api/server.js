@@ -1117,6 +1117,15 @@ app.post("/api/registry/players", (req, res) => {
     fields.team_id = req.body.team_id ? Number(req.body.team_id) : null;
     if (fields.team_id && !store.teams.get(fields.team_id)) return res.status(400).json({ error: "ไม่พบทีมที่เลือก" });
   }
+  // If game_id changed, move photo from old path to new path so it isn't lost
+  const oldGameId = req.body?.old_game_id ? String(req.body.old_game_id).trim() : null;
+  if (oldGameId && oldGameId !== gameId) {
+    const oldPhoto = playerPhotoPath(oldGameId);
+    const newPhoto = playerPhotoPath(gameId);
+    if (fs.existsSync(oldPhoto) && !fs.existsSync(newPhoto)) {
+      try { fs.renameSync(oldPhoto, newPhoto); } catch {}
+    }
+  }
   res.json(store.players.upsert(gameId, fields));
 });
 
@@ -1242,6 +1251,59 @@ app.use("/admin/assets", express.static(path.join(ADMIN_DIST, "assets")));
 app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(ADMIN_DIST, "index.html")));
 // Draft pick/ban graphic for a vMix Web Browser input (1920x1080, transparent; add ?bg=1 for a dark background)
 app.get("/draft-overlay", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay.html")));
+// draftv2 — same pick/ban data but players sorted by roleid (game slot), no lane dependency
+app.get("/draftv2", async (req, res) => {
+  try {
+    if (!lastVmixData || Date.now() - lastVmixDataAt > 1000) await fetchAndCacheBattleData();
+    const d = lastVmixData?.data || {};
+    const camps = d.camp_list || [];
+    let turn = null;
+    for (const camp of camps) {
+      for (const p of camp.player_list || []) {
+        if (p.banning || p.picking) turn = { campid: camp.campid, action: p.banning ? "ban" : "pick" };
+      }
+    }
+    const result = {
+      state: d.state || "",
+      state_left_time: d.state_left_time ?? 0,
+      paused: !!(d.paused || d.banpick_paused),
+      turn,
+      event: activeTournament().name || "",
+      bo: matchInfo().bo || 0,
+      game: matchInfo().game || "",
+      teams: camps.filter(c => c.campid === 1 || c.campid === 2).map(camp => {
+        const dbTeam = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, (camp.player_list || []).map(p => p.roleid));
+        // Sort by pos (in-game seat 1-10) — stable order, no lane mapping needed
+        const players = (camp.player_list || []).slice().sort((a, b) => (a.pos || 0) - (b.pos || 0));
+        return {
+          campid: camp.campid,
+          name: dbTeam.name,
+          short: dbTeam.short,
+          score: dbTeam.series_score || camp.series_score || 0,
+          logo: dbTeam.logo,
+          players: players.map(p => ({
+            lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "",
+            name: p.name || "",
+            hero_id: p.heroid || 0,
+            hero_image: p.heroid ? getHeroImage(p.heroid, "pick") : "",
+            player_image: p.roleid ? getPlayerImage(p.roleid) : "",
+            picking: !!p.picking,
+            ban_hero_id: p.ban_heroid || 0,
+            ban_image: p.ban_heroid ? getHeroImage(p.ban_heroid, "pick") : "",
+            banning: !!p.banning
+          }))
+        };
+      })
+    };
+    res.json(result);
+  } catch (err) {
+    if (lastVmixData) {
+      return res.json({ error: err.message, stale: true });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+app.get("/draft-overlay-v2", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-v2.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));

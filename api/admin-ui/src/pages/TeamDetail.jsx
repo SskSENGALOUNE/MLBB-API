@@ -61,7 +61,7 @@ export default function TeamDetail() {
       if (pf.editing && oldId && oldId !== newId) {
         await api(`/api/registry/players/${oldId}`, { method: "DELETE" });
       }
-      const p = await api("/api/registry/players", { method: "POST", body: { game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane } });
+      const p = await api("/api/registry/players", { method: "POST", body: { game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane, old_game_id: (oldId && oldId !== newId) ? oldId : undefined } });
       if (pf.photoFile) {
         const dataUrl = await readFileAsDataUrl(pf.photoFile);
         await api(`/api/players/${p.game_id}/photo`, { method: "POST", body: { image: dataUrl } });

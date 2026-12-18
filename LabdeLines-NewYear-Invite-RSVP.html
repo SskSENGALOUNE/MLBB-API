@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="lo" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ຄຳເຊີນ: ງານກິນລ້ຽງປີໃຫມ່ 2026</title>
+    
+    <!-- Google Fonts: Noto Sans Lao -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        lao: ['"Noto Sans Lao"', 'sans-serif'],
+                    },
+                    colors: {
+                        festive: {
+                            navy: '#0b1120',
+                            slate: '#131c31',
+                            gold: '#f59e0b',
+                            goldLight: '#fde047',
+                            lime: '#a3e635',
+                            orange: '#fb923c',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 4s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom CSS for Glassmorphism & Dynamic Background -->
+    <style>
+        body {
+            font-family: 'Noto Sans Lao', sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .glass-card {
+            background: rgba(19, 28, 49, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+        }
+        .glass-card-gold {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(19, 28, 49, 0.8) 100%);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+        .bg-mesh {
+            background-image: 
+                radial-gradient(at 10% 20%, rgba(245, 158, 11, 0.15) 0px, transparent 50%),
+                radial-gradient(at 90% 10%, rgba(163, 230, 53, 0.12) 0px, transparent 50%),
+                radial-gradient(at 80% 80%, rgba(251, 146, 60, 0.15) 0px, transparent 50%),
+                radial-gradient(at 20% 90%, rgba(56, 189, 248, 0.1) 0px, transparent 50%);
+        }
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .text-gradient-gold {
+            background: linear-gradient(to right, #fde047, #f59e0b, #fb923c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .text-gradient-lime {
+            background: linear-gradient(to right, #bef264, #a3e635, #4ade80);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-mesh min-h-screen antialiased selection:bg-festive-gold selection:text-festive-navy">
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Main Container -->
+    <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10 sm:space-y-14">
+
+        <!-- 1. HERO SECTION -->
+        <header class="text-center space-y-6 pt-4 sm:pt-8">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-card border border-festive-lime/40 text-festive-lime text-sm font-medium animate-float">
+                <span>🎉</span>
+                <span>ເຊີນຮ່ວມສະຫຼອງປີໃຫມ່ 2026</span>
+                <span>🏆</span>
+            </div>
+
+            <div class="space-y-3">
+                <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-tight">
+                    <span class="text-gradient-gold">ງານກິນລ້ຽງປີໃຫມ່</span>
+                </h1>
+                <p class="text-lg sm:text-2xl text-slate-300 font-medium">
+                    ມ່ວນຊື່ນສົ່ງທ້າຍປີເກົ່າ ຕ້ອນຮັບປີໃຫມ່
+                </p>
+            </div>
+
+            <!-- Countdown Timer -->
+            <div class="pt-4">
+                <p class="text-xs sm:text-sm uppercase tracking-widest text-festive-gold/90 mb-4 font-semibold">
+                    ⏳ ນັບຖອຍຫຼັງສູ່ວັນງານ
+                </p>
+                <div id="countdown" class="grid grid-cols-4 gap-2 sm:gap-4 max-w-lg mx-auto">
+                    <div class="glass-card rounded-2xl p-3 sm:p-4 text-center border-t-2 border-t-festive-gold">
+                        <div id="days" class="text-2xl sm:text-4xl font-extrabold text-white">00</div>
+                        <div class="text-[11px] sm:text-xs text-slate-400 mt-1">ມື້</div>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3 sm:p-4 text-center border-t-2 border-t-festive-lime">
+                        <div id="hours" class="text-2xl sm:text-4xl font-extrabold text-white">00</div>
+                        <div class="text-[11px] sm:text-xs text-slate-400 mt-1">ຊົ່ວໂມງ</div>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3 sm:p-4 text-center border-t-2 border-t-festive-orange">
+                        <div id="minutes" class="text-2xl sm:text-4xl font-extrabold text-white">00</div>
+                        <div class="text-[11px] sm:text-xs text-slate-400 mt-1">ນາທີ</div>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3 sm:p-4 text-center border-t-2 border-t-sky-400">
+                        <div id="seconds" class="text-2xl sm:text-4xl font-extrabold text-festive-goldLight">00</div>
+                        <div class="text-[11px] sm:text-xs text-slate-400 mt-1">ວິນາທີ</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
+                <button onclick="openRsvpModal()" class="px-6 py-3.5 rounded-full bg-gradient-to-r from-festive-gold to-festive-orange text-festive-navy font-bold text-base sm:text-lg shadow-lg shadow-festive-gold/25 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer">
+                    <span>✅</span>
+                    <span>ຢືນຢັນການເຂົ້າຮ່ວມ</span>
+                </button>
+                <button onclick="fireConfettiBurst()" class="px-5 py-3.5 rounded-full glass-card border border-festive-lime/50 text-festive-lime font-semibold text-base hover:bg-festive-lime/10 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer">
+                    <span>🎊</span>
+                    <span>ຈຸດພຸສະຫຼອງ!</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. DATE, TIME & LOCATION CARD -->
+        <section class="glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 w-40 h-40 bg-festive-gold/10 rounded-full blur-2xl pointer-events-none"></div>
+            
+            <h2 class="text-xl sm:text-2xl font-bold mb-6 flex items-center gap-2.5 text-white">
+                <span class="w-9 h-9 rounded-xl bg-festive-gold/20 text-festive-gold flex items-center justify-center text-lg">📅</span>
+                <span>ວັນ, ເວລາ ແລະ ສະຖານທີ່</span>
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-4">
+                    <!-- Date -->
+                    <div class="flex items-start gap-4 p-3.5 rounded-2xl bg-white/5 border border-white/5">
+                        <div class="text-2xl mt-0.5">🗓️</div>
+                        <div>
+                            <div class="text-xs text-slate-400">ວັນທີຈັດງານ</div>
+                            <div class="text-base sm:text-lg font-bold text-white">ວັນອາທິດ ທີ 20 ທັນວາ 2026</div>
+                            <div class="text-sm text-festive-goldLight">(20/12/2026)</div>
+                        </div>
+                    </div>
+
+                    <!-- Time -->
+                    <div class="flex items-start gap-4 p-3.5 rounded-2xl bg-white/5 border border-white/5">
+                        <div class="text-2xl mt-0.5">⏰</div>
+                        <div>
+                            <div class="text-xs text-slate-400">ເວລາ</div>
+                            <div class="text-base sm:text-lg font-bold text-white">ເລີ່ມເວລາ 18:00 ໂມງ (6 ໂມງແລງ)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Location & Map Button -->
+                <div class="p-5 rounded-2xl bg-gradient-to-br from-slate-800/80 to-slate-900/90 border border-white/10 space-y-4">
+                    <div class="flex items-start gap-3">
+                        <div class="text-2xl">📍</div>
+                        <div>
+                            <div class="text-xs text-festive-lime font-semibold uppercase tracking-wide">ສະຖານທີ່ຈັດງານ</div>
+                            <div class="text-base sm:text-lg font-bold text-white mt-1 leading-relaxed">
+                                ບ້ານຫ້ວຍຫົງ ຮ່ອມ 28,<br>ເມືອງ ຈັນທະບູລີ
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="https://maps.app.goo.gl/1TeTHEAJK9z1zzVE9?g_st=ic" target="_blank" rel="noopener noreferrer" 
+                       class="w-full py-3 px-4 rounded-xl bg-white text-festive-navy font-bold text-center hover:bg-festive-goldLight transition-colors flex items-center justify-center gap-2 shadow-md">
+                        <span>🗺️</span>
+                        <span>ເປີດແຜນທີ່ Google Maps</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. ACTIVITIES SECTION -->
+        <section class="space-y-6">
+            <div class="text-center sm:text-left">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white flex items-center justify-center sm:justify-start gap-2.5">
+                    <span>🔥</span>
+                    <span>ກິດຈະກຳພາຍໃນງານ</span>
+                </h2>
+                <p class="text-slate-400 text-sm sm:text-base mt-1">ກຽມຕົວມ່ວນຊື່ນໄປກັບກິດຈະກຳສຸດພິເສດຕະຫຼອດຄ່ຳຄືນ</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                <!-- Dinner -->
+                <div class="glass-card rounded-3xl p-6 hover:-translate-y-1 transition-transform duration-300 border-b-4 border-b-festive-orange">
+                    <div class="w-14 h-14 rounded-2xl bg-festive-orange/15 text-3xl flex items-center justify-center mb-4">🍽️</div>
+                    <h3 class="text-lg font-bold text-white mb-2">ກິນເຂົ້າແລງຮ່ວມກັນ</h3>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        ມາຮ່ວມສັງສັນ ກິນເຂົ້າແລງແຊບໆ ແລະ ໂອ້ລົມມ່ວນຊື່ນນຳກັນໃນບັນຍາກາດສົ່ງທ້າຍປີເກົ່າ.
+                    </p>
+                </div>
+
+                <!-- Secret Santa -->
+                <div class="glass-card rounded-3xl p-6 hover:-translate-y-1 transition-transform duration-300 border-b-4 border-b-rose-400">
+                    <div class="w-14 h-14 rounded-2xl bg-rose-500/15 text-3xl flex items-center justify-center mb-4">🎁</div>
+                    <h3 class="text-lg font-bold text-white mb-2">ແລກຂອງຂວັນ Secret Santa</h3>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        ກິດຈະກຳສຸດຕື່ນເຕັ້ນ ມາລຸ້ນກັນວ່າໃຜຈະໄດ້ຂອງຂວັນຈາກໃຜ ແລະ ຂ້າງໃນຈະແມ່ນຫຍັງ!
+                    </p>
+                </div>
+
+                <!-- Costume Contest -->
+                <div class="glass-card rounded-3xl p-6 hover:-translate-y-1 transition-transform duration-300 border-b-4 border-b-festive-lime">
+                    <div class="w-14 h-14 rounded-2xl bg-festive-lime/15 text-3xl flex items-center justify-center mb-4">🏆</div>
+                    <h3 class="text-lg font-bold text-white mb-2">ປະກວດແຕ່ງໂຕ</h3>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        ງັດໄອເດຍການແຕ່ງກາຍສາຍກິລາອອກມາປະຊັນກັນ ມີການໂຫວດ ແລະ ແຈກລາງວັນພິເສດ!
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. DRESS CODE & CONTEST HIGHLIGHT -->
+        <section class="glass-card-gold rounded-3xl p-6 sm:p-10 relative overflow-hidden">
+            <div class="flex flex-col md:flex-row items-center gap-6 sm:gap-8 relative z-10">
+                <div class="flex-shrink-0 w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-gradient-to-br from-festive-lime/20 to-festive-gold/20 border border-festive-gold/40 flex items-center justify-center text-5xl sm:text-6xl animate-float">
+                    ⚽
+                </div>
+                <div class="space-y-4 text-center md:text-left">
+                    <div class="inline-block px-3.5 py-1 rounded-full bg-festive-lime text-festive-navy text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+                        Dress Code • ການແຕ່ງກາຍ
+                    </div>
+                    <h2 class="text-2xl sm:text-4xl font-extrabold text-white">
+                        <span class="text-gradient-lime">Sports Theme (ທີມກິລາ)</span>
+                    </h2>
+                    <p class="text-base sm:text-lg text-slate-200 leading-relaxed">
+                        <strong>ບໍ່ຈຳກັດປະເພດກິລາ ແລະ ຈິນຕະນາການໃນການແຕ່ງກາຍ!</strong> ຈະເປັນເຕະບານ, ບານບ້ວງ, ເທັນນິສ, ກ໊ອຟ, ມວຍ, ລອຍນ້ຳ ຫຼື ກິລາແບບໃດກໍໄດ້ໝົດ ຂໍແຄ່ຈັດເຕັມ!
+                    </p>
+                    <div class="p-4 rounded-2xl bg-black/30 border border-festive-gold/30 flex items-start sm:items-center gap-3 text-left">
+                        <span class="text-2xl">🗳️</span>
+                        <p class="text-sm sm:text-base text-festive-goldLight font-medium">
+                            ຈະມີການໂຫວດຈາກຄົນໃນງານ <strong>ໃຜໄດ້ຄະແນນໂຫວດຫຼາຍທີ່ສຸດຈະໄດ້ຮັບລາງວັນພິເສດ!</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. SHARE & FOOTER -->
+        <footer class="text-center space-y-6 pb-8">
+            <div class="glass-card rounded-2xl p-5 max-w-md mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="text-left">
+                    <div class="font-bold text-white text-sm">ແຊຣ໌ຄຳເຊີນໃຫ້ໝູ່ເພື່ອນ</div>
+                    <div class="text-xs text-slate-400">ກົດກ໋ອບປີ້ລິ້ງເພື່ອສົ່ງຕໍ່</div>
+                </div>
+                <button onclick="copyInviteLink()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/15 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🔗</span>
+                    <span>ກ໋ອບປີ້ລິ້ງ</span>
+                </button>
+            </div>
+            
+            <p class="text-slate-500 text-xs sm:text-sm">
+                ແລ້ວພົບກັນໃນງານ! • ງານກິນລ້ຽງປີໃຫມ່ 2026 🎉
+            </p>
+        </footer>
+    </div>
+
+    <!-- RSVP MODAL -->
+    <div id="rsvp-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 border border-festive-gold/40 relative transform transition-all">
+            <button onclick="closeRsvpModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center transition-colors cursor-pointer">
+                ✕
+            </button>
+
+            <div id="rsvp-form-container">
+                <div class="text-center mb-6">
+                    <div class="text-4xl mb-2">🎟️</div>
+                    <h3 class="text-2xl font-bold text-white">ຢືນຢັນການເຂົ້າຮ່ວມ</h3>
+                    <p class="text-sm text-slate-400 mt-1">ບອກໃຫ້ພວກເຮົາຮູ້ວ່າທ່ານຈະມາຮ່ວມມ່ວນນຳກັນ!</p>
+                </div>
+
+                <form onsubmit="submitRsvp(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1.5">ຊື່ຫຼິ້ນ / ຊື່ຂອງທ່ານ</label>
+                        <input type="text" id="guest-name" required placeholder="ຕົວຢ່າງ: ນ້ອຍ, ບິກ..." 
+                               class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-festive-gold">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1.5">ໄອເດຍຊຸດກິລາທີ່ຄິດໄວ້ (Sports Theme)</label>
+                        <select id="guest-sport" class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-white/15 text-white focus:outline-none focus:border-festive-gold">
+                            <option value="ເຕະບານ ⚽">ເຕະບານ ⚽</option>
+                            <option value="ບານບ້ວງ 🏀">ບານບ້ວງ 🏀</option>
+                            <option value="ເທັນນິສ / ຕີດອກປີກໄກ່ 🎾">ເທັນນິສ / ຕີດອກປີກໄກ່ 🎾</option>
+                            <option value="ມວຍ / ສິລະປະປ້ອງກັນຕົວ 🥊">ມວຍ / ສິລະປະປ້ອງກັນຕົວ 🥊</option>
+                            <option value="ກ໊ອຟ / ລອຍນ້ຳ ⛳">ກ໊ອຟ / ລອຍນ້ຳ ⛳</option>
+                            <option value="ຂໍອຸບໄວ້ກ່ອນ ເຊີໄພຣສ໌ໃນງານ! 🤫">ຂໍອຸບໄວ້ກ່ອນ ເຊີໄພຣສ໌ໃນງານ! 🤫</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-festive-gold to-festive-orange text-festive-navy font-bold text-base shadow-lg hover:opacity-95 active:scale-[0.98] transition-all mt-2 cursor-pointer">
+                        ຢືນຢັນເຂົ້າຮ່ວມງານ 🎉
+                    </button>
+                </form>
+            </div>
+
+            <!-- Success Message inside Modal -->
+            <div id="rsvp-success-container" class="hidden text-center py-4 space-y-4">
+                <div class="text-5xl animate-bounce">🥳</div>
+                <h3 class="text-2xl font-bold text-festive-lime">ລົງທະບຽນສຳເລັດ!</h3>
+                <!-- Ticket to screenshot -->
+                <div class="rounded-2xl border-2 border-dashed border-festive-gold/60 bg-gradient-to-br from-festive-gold/15 to-festive-navy p-5 space-y-3 text-left">
+                    <div class="text-center text-xs uppercase tracking-widest text-festive-gold font-semibold">🎟️ ບັດຢືນຢັນເຂົ້າຮ່ວມງານ</div>
+                    <div>
+                        <div class="text-xs text-slate-400">ຊື່ຜູ້ເຂົ້າຮ່ວມ</div>
+                        <div id="ticket-name" class="text-3xl font-extrabold text-gradient-gold break-words leading-tight"></div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">ການແຕ່ງໂຕ (Sports Theme)</div>
+                        <div id="ticket-sport" class="text-xl font-bold text-festive-lime"></div>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 text-sm text-slate-200 space-y-1">
+                        <div>🗓️ ວັນອາທິດ 20/12/2026 · ⏰ 18:00 ໂມງ</div>
+                        <div>📍 ບ້ານຫ້ວຍຫົງ ຮ່ອມ 28, ເມືອງ ຈັນທະບູລີ</div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-festive-orange/15 border border-festive-orange/50 text-left">
+                    <p class="text-sm sm:text-base text-festive-goldLight font-semibold leading-relaxed">
+                        📸 ກະລຸນາແຄັບຈໍ (Screenshot) ໜ້ານີ້ ແລ້ວສົ່ງຫາ <strong class="text-white">Tamon</strong> ເພື່ອຢືນຢັນການເຂົ້າຮ່ວມ
+                    </p>
+                    <p class="text-xs text-slate-300 mt-1">(ສຳລັບຄົນທີ່ຍັງບໍ່ໄດ້ລົງທະບຽນເຂົ້າຮ່ວມງານ)</p>
+                </div>
+
+                <button onclick="closeRsvpModal()" class="w-full py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors cursor-pointer">
+                    ປິດໜ້າຕ່າງ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification (No alert()) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full bg-slate-800 border border-festive-gold/50 text-white text-sm font-medium shadow-2xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+        <span>✅</span>
+        <span id="toast-msg">ກ໋ອບປີ້ລິ້ງສຳເລັດແລ້ວ!</span>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 1. Live Countdown Timer ---
+        // Target: Sunday, December 20, 2026 at 18:00:00 (Local Time +07:00)
+        const targetDate = new Date("2026-12-20T18:00:00+07:00").getTime();
+
+        function updateCountdown() {
+            const now = new Date().getTime();
+            const distance = targetDate - now;
+
+            if (distance < 0) {
+                document.getElementById("days").innerText = "00";
+                document.getElementById("hours").innerText = "00";
+                document.getElementById("minutes").innerText = "00";
+                document.getElementById("seconds").innerText = "00";
+                return;
+            }
+
+            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            document.getElementById("days").innerText = String(days).padStart(2, '0');
+            document.getElementById("hours").innerText = String(hours).padStart(2, '0');
+            document.getElementById("minutes").innerText = String(minutes).padStart(2, '0');
+            document.getElementById("seconds").innerText = String(seconds).padStart(2, '0');
+        }
+
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+
+        // --- 2. Confetti Animation (Canvas) ---
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const colors = ['#fde047', '#f59e0b', '#a3e635', '#fb923c', '#ffffff', '#38bdf8', '#fb7185'];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function createParticles(count, x, y) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x !== undefined ? x : Math.random() * canvas.width,
+                    y: y !== undefined ? y : -10,
+                    size: Math.random() * 7 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedX: (Math.random() - 0.5) * 10,
+                    speedY: Math.random() * 6 + 3,
+                    gravity: 0.15,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: (Math.random() - 0.5) * 10,
+                    opacity: 1
+                });
+            }
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.speedY += p.gravity;
+                p.x += p.speedX;
+                p.y += p.speedY;
+                p.rotation += p.rotationSpeed;
+                p.opacity -= 0.008;
+
+                if (p.opacity <= 0 || p.y > canvas.height + 20) {
+                    particles.splice(i, 1);
+                    i--;
+                    continue;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.globalAlpha = p.opacity;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            }
+            requestAnimationFrame(animateConfetti);
+        }
+
+        function fireConfettiBurst() {
+            createParticles(70, canvas.width / 2, canvas.height * 0.45);
+            setTimeout(() => createParticles(40, canvas.width * 0.25, canvas.height * 0.35), 150);
+            setTimeout(() => createParticles(40, canvas.width * 0.75, canvas.height * 0.35), 300);
+        }
+
+        // Start animation loop & initial gentle burst on load
+        window.onload = function() {
+            animateConfetti();
+            setTimeout(fireConfettiBurst, 400);
+        };
+
+        // --- 3. RSVP Modal Logic ---
+        const rsvpModal = document.getElementById('rsvp-modal');
+        const formContainer = document.getElementById('rsvp-form-container');
+        const successContainer = document.getElementById('rsvp-success-container');
+
+        function openRsvpModal() {
+            rsvpModal.classList.remove('hidden');
+            rsvpModal.classList.add('flex');
+        }
+
+        function closeRsvpModal() {
+            rsvpModal.classList.add('hidden');
+            rsvpModal.classList.remove('flex');
+        }
+
+        function submitRsvp(e) {
+            e.preventDefault();
+            const name = document.getElementById('guest-name').value.trim();
+            const sport = document.getElementById('guest-sport').value;
+            
+            document.getElementById('ticket-name').textContent = name;
+            document.getElementById('ticket-sport').textContent = sport;
+
+            formContainer.classList.add('hidden');
+            successContainer.classList.remove('hidden');
+            fireConfettiBurst();
+        }
+
+        // Close modal when clicking outside
+        rsvpModal.addEventListener('click', (e) => {
+            if (e.target === rsvpModal) closeRsvpModal();
+        });
+
+        // --- 4. Copy Link (iFrame-safe) ---
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+            }, 3000);
+        }
+
+        function copyInviteLink() {
+            const url = window.location.href;
+            const textArea = document.createElement("textarea");
+            textArea.value = url;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('ກ໋ອບປີ້ລິ້ງຄຳເຊີນສຳເລັດແລ້ວ! 🔗');
+            } catch (err) {
+                showToast('ບໍ່ສາມາດກ໋ອບປີ້ໄດ້ ກະລຸນາລອງໃໝ່');
+            }
+            document.body.removeChild(textArea);
+        }
+    </script>
+</body>
+</html>

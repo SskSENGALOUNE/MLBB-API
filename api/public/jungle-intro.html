@@ -534,11 +534,14 @@
           const room = data.roomname || "";
           if (room && room !== lastRoom) {
             lastRoom = room;
+          }
+
+          // Reset shown whenever the game is not actively playing
+          // so the intro fires again for game 2, 3, etc. in the same room
+          const isPlaying = data.state === "play" || data.state === "playing";
+          if (!isPlaying && shown) {
             shown = false;
-            if (hideTimer) {
-              clearTimeout(hideTimer);
-              hideTimer = null;
-            }
+            if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
             const w = $("wrap");
             w.classList.remove("show", "hide");
             w.style.opacity = "0";
@@ -546,7 +549,7 @@
 
           const [mm, ss] = (data.game_time || "00:00").split(":").map(Number);
           const elapsed = mm * 60 + ss;
-          if (elapsed >= 5 && elapsed <= 15 && (data.state === "play" || data.state === "playing") && !shown)
+          if (elapsed >= 5 && elapsed <= 15 && isPlaying && !shown)
             render(data);
         } catch (e) {}
         setTimeout(poll, POLL);
