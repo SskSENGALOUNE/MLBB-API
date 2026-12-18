@@ -221,6 +221,15 @@ function recordFinishedGame(battleId, rawPlayers, winCamp, camps) {
     }
     const inserted = store.records.saveGame(tour.id, battleId, { round_name: mi.round, match_no: mi.match, game_no: mi.game }, rows);
     if (inserted) console.log(`Recorded game ${battleId}: ${inserted} player rows (tournament ${tour.id})`);
+    // Auto-update player names in registry if the in-game name has changed
+    for (const p of rawPlayers) {
+      if (!p.roleid || !p.name || p.judger) continue;
+      const reg = store.players.get(String(p.roleid));
+      if (reg && reg.name !== p.name) {
+        store.players.upsert(String(p.roleid), { name: p.name });
+        console.log(`Auto-updated name: ${reg.name} → ${p.name} (ID ${p.roleid})`);
+      }
+    }
     return { inserted };
   } catch (err) {
     console.error("recordFinishedGame error:", err.message);
@@ -663,6 +672,17 @@ app.get("/postdata", async (req, res) => {
         .filter(p => p.campid === camp.campid)
         .map(p => ({ ...p, lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "" }));
       const team = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, campPlayers.map(p => p.roleid));
+      // Best player per camp: API only flags the winner's MVP, so calculate for both sides
+      let campMvp = campPlayers.find(p => p.mvp === true);
+      if (!campMvp && campPlayers.length > 0) {
+        campMvp = campPlayers.reduce((best, p) => {
+          if ((p.score || 0) !== (best.score || 0)) return (p.score || 0) > (best.score || 0) ? p : best;
+          const bestKA = (best.kill_num || 0) + (best.assist_num || 0);
+          const pKA = (p.kill_num || 0) + (p.assist_num || 0);
+          if (pKA !== bestKA) return pKA > bestKA ? p : best;
+          return (p.total_money || 0) > (best.total_money || 0) ? p : best;
+        });
+      }
       return {
         campid: camp.campid,
         name: team.name,
@@ -701,7 +721,7 @@ app.get("/postdata", async (req, res) => {
           tp: p.offered_rate ?? null,
           spell_id: p.skillid || 0,
           spell_image: getSpellImage(p.skillid),
-          mvp: !!p.mvp,
+          mvp: campMvp?.roleid === p.roleid,
           rating: p.score ?? null
         }))
       };
@@ -1019,6 +1039,16 @@ app.post("/api/players/:roleid", (req, res) => {
     console.error("Error in /api/players:", error.message);
     res.status(500).json({ error: "บันทึกไม่สำเร็จ: " + error.message });
   }
+});
+
+// Look up a player's in-game name from the current live battle cache
+app.get("/api/lookup/player/:gameId", (req, res) => {
+  const gameId = String(req.params.gameId).trim();
+  const heroList = lastVmixData?.data?.hero_list || [];
+  const campPlayers = (lastVmixData?.data?.camp_list || []).flatMap(c => c.player_list || []);
+  const all = [...heroList, ...campPlayers];
+  const found = all.find(p => String(p.roleid) === gameId && !p.judger);
+  res.json({ name: found?.name || null, found: !!found });
 });
 
 // ---------- registry: teams and players registered ahead of the event ----------

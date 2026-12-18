@@ -41,9 +41,27 @@ module.exports = function createImages({ root, port, host }) {
     return `${host}/images/items/${itemId}.png`;
   }
 
+  const SPELL_ID_MAP = {
+    20020: "Retribution",
+    20030: "Inspire",
+    20040: "Sprint",
+    20050: "Revitalize",
+    20070: "Petrify",
+    20100: "Flicker",
+    20160: "Arrival",
+    20190: "Vengeance",
+    // Execute, Aegis, Purify IDs unknown — add when seen in game /postdata
+  };
   function getSpellImage(skillId) {
-    if (!skillId || !fs.existsSync(path.join(IMAGES, "spells", `${skillId}.png`))) return "";
-    return `${host}/images/spells/${skillId}.png`;
+    if (!skillId) return "";
+    const name = SPELL_ID_MAP[skillId];
+    if (name) {
+      const libPath = path.join(IMAGES, "spells", "library", `${name}.png`);
+      if (fs.existsSync(libPath)) return `${host}/images/spells/library/${name}.png`;
+    }
+    const direct = path.join(IMAGES, "spells", `${skillId}.png`);
+    if (fs.existsSync(direct)) return `${host}/images/spells/${skillId}.png`;
+    return "";
   }
 
   const teamLogoPath = id => path.join(TEAM_DIR, `team-${id}.png`);

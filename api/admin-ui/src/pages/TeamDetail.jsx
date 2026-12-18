@@ -348,7 +348,21 @@ export default function TeamDetail() {
               <p className="mb-3 text-sm font-semibold">{pf.editing ? "แก้ไขนักแข่ง" : "เพิ่มนักแข่งใหม่"}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">ชื่อในเกม</Label>
+                  <Label className="text-xs">Game ID</Label>
+                  <Input value={pf.game_id} inputMode="numeric" maxLength={20} placeholder="เช่น 71278562"
+                    onChange={(e) => setPf({ ...pf, game_id: e.target.value })}
+                    onBlur={async (e) => {
+                      const id = e.target.value.trim();
+                      if (!id || pf.name) return;
+                      try {
+                        const r = await api(`/api/lookup/player/${id}`);
+                        if (r.name) setPf(prev => ({ ...prev, name: r.name }));
+                      } catch {}
+                    }}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">ชื่อในเกม <span className="text-muted-foreground">(ดึงอัตโนมัติถ้ากำลังเล่นอยู่)</span></Label>
                   <Input value={pf.name} maxLength={40} placeholder="เช่น Kairi" onChange={(e) => setPf({ ...pf, name: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
@@ -357,10 +371,6 @@ export default function TeamDetail() {
                     <option value="">— ไม่ระบุ (สำรอง) —</option>
                     {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l]}</option>)}
                   </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Game ID <span className="text-muted-foreground">(ไม่บังคับ — ไว้จับคู่กับข้อมูลสด)</span></Label>
-                  <Input value={pf.game_id} inputMode="numeric" maxLength={20} placeholder="ใส่ทีหลังได้" onChange={(e) => setPf({ ...pf, game_id: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">รูปนักแข่ง</Label>
