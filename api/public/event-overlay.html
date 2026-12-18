@@ -166,7 +166,8 @@ async function poll() {
 // optional one-shot test banner — fetches real team data for a realistic preview
 const test = params.get("test");
 if (test && LABEL[test === "turtle" ? "turtle" : "lord"]) {
-  fetch("/ingame").then(r => r.json()).then(d => {
+  fetch("/ingame").then(r => r.json()).then(j => {
+    const d = Array.isArray(j) ? (j[0] || {}) : j;
     const teams = d.teams || [];
     const team = teams[0] || { short: "DFN" };
     enqueue({ type: test === "lord" ? "lord" : "turtle", team, color: test === "lord" ? "var(--gold)" : "var(--red)" });
