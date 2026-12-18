@@ -528,7 +528,8 @@
             setTimeout(poll, POLL);
             return;
           }
-          const data = await res.json();
+          const json = await res.json();
+          const data = Array.isArray(json) ? (json[0] || {}) : json;
 
           const room = data.roomname || "";
           if (room && room !== lastRoom) {
@@ -544,7 +545,8 @@
           }
 
           const [mm, ss] = (data.game_time || "00:00").split(":").map(Number);
-          if (mm * 60 + ss <= 15 && data.state === "playing" && !shown)
+          const elapsed = mm * 60 + ss;
+          if (elapsed >= 5 && elapsed <= 15 && data.state === "playing" && !shown)
             render(data);
         } catch (e) {}
         setTimeout(poll, POLL);

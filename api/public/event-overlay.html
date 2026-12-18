@@ -150,7 +150,8 @@ function check(data) {
 async function poll() {
   try {
     const res = await fetch("/ingame", { cache: "no-store" });
-    const data = await res.json();
+    const json = await res.json();
+    const data = Array.isArray(json) ? (json[0] || {}) : json;
     // /ingame has no battle id; use the room + a coarse signature so a new game resets the baseline
     data._battle = (data.roomname || "") + "|" + (data.teams || []).map(t => t.short).join(",");
     check(data);
