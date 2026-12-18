@@ -1367,21 +1367,32 @@ app.get("/api/status", (req, res) => {
 
 app.post("/api/teams", liveOnly, (req, res) => {
   const clean = value => String(value ?? "").trim().slice(0, 40);
-  const teams = {};
-  for (const campid of [1, 2]) {
-    const t = req.body?.teams?.[campid] || {};
-    teams[campid] = { name: clean(t.name), short: clean(t.short) };
+  // Teams change only when sent, so a score click from another device can't overwrite the matchup
+  let teams = settings.teams;
+  if (req.body?.teams && typeof req.body.teams === "object") {
+    teams = {};
+    for (const campid of [1, 2]) {
+      const t = req.body.teams[campid] || {};
+      teams[campid] = { name: clean(t.name), short: clean(t.short) };
+    }
   }
-  // Scores are keyed by team short; replace the map when the client sends one (reset = {})
+  // Scores are keyed by team short: `scores` replaces the whole map (reset = {}),
+  // `score: { short, n }` sets one team only (the +/- buttons, safe with several devices)
   const bo = matchInfo().bo || 0;
   const maxScore = bo > 0 ? Math.ceil(bo / 2) : 99;
+  const scoreKey = short => String(short ?? "").trim().toUpperCase().slice(0, 12);
+  const scoreVal = n => Math.max(0, Math.min(maxScore, Math.round(Number(n) || 0)));
   let scores = settings.scores || {};
   if (req.body?.scores && typeof req.body.scores === "object") {
     scores = {};
     for (const [short, n] of Object.entries(req.body.scores)) {
-      const key = String(short).trim().toUpperCase().slice(0, 12);
-      if (key) scores[key] = Math.max(0, Math.min(maxScore, Math.round(Number(n) || 0)));
+      const key = scoreKey(short);
+      if (key) scores[key] = scoreVal(n);
     }
+  }
+  if (req.body?.score && typeof req.body.score === "object") {
+    const key = scoreKey(req.body.score.short);
+    if (key) scores = { ...scores, [key]: scoreVal(req.body.score.n) };
   }
   try {
     settings = { ...settings, teams, scores };

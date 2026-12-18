@@ -12,7 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 
-const STATE_LABELS = { end: "จบเกม" };
+const STATE_LABELS = { init: "เตรียมห้อง", ban: "แบนฮีโร่", pick: "เลือกฮีโร่", adjust: "ปรับก่อนเริ่ม", loading: "กำลังโหลด", play: "กำลังเล่น", end: "จบเกม" };
 const BO_LABEL = { 0: "", 1: "BO1", 3: "BO3", 5: "BO5", 7: "BO7" };
 const LANE_LABELS = { exp: "EXP", jungle: "JGL", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
@@ -43,7 +43,10 @@ export default function Live() {
   const [regTeams, setRegTeams] = useState([]);
   const [sel, setSel] = useState({ 1: "", 2: "" });
   const [scores, setScores] = useState({});
-  const selInit = useRef(false);
+  // After a local change, ignore the polled value for a moment so it can't flip back before the save lands
+  const holdSel = useRef(0);
+  const holdScores = useRef(0);
+  const hold = (ref) => { ref.current = Date.now() + 3000; };
   const [confirmReset, setConfirmReset] = useState(false);
   const [logoPreview, setLogoPreview] = useState(null);
   useEffect(() => {
@@ -62,10 +65,10 @@ export default function Live() {
     try {
       const s = await api("/api/status");
       setStatus(s);
-      setScores(s.scores || {});
-      if (!selInit.current && s.teams) {
+      // Follow the server so several devices stay in sync (another operator may change teams or score)
+      if (Date.now() > holdScores.current) setScores(s.scores || {});
+      if (Date.now() > holdSel.current && s.teams) {
         setSel({ 1: s.teams?.[1]?.short || "", 2: s.teams?.[2]?.short || "" });
-        selInit.current = true;
       }
     } catch {
       setStatus((p) => (p ? { ...p, _down: true } : { _down: true }));
@@ -93,6 +96,7 @@ export default function Live() {
 
   // ---- matchup ----
   async function saveMatchup(next, okText) {
+    hold(holdSel);
     try {
       await api("/api/teams", { method: "POST", body: { teams: { 1: teamObj(next[1]), 2: teamObj(next[2]) } } });
       if (okText) toast.ok(okText + " — กราฟิกเปลี่ยนในรอบที่ vMix ดึงถัดไป");
@@ -118,9 +122,12 @@ export default function Live() {
   }
 
   // ---- series score (keyed by team short) ----
-  async function saveScores(nextScores) {
+  // Only scores are sent, never the teams, so a click can't overwrite a matchup changed on another device
+  async function postScores(body) {
+    hold(holdScores);
     try {
-      await api("/api/teams", { method: "POST", body: { teams: { 1: teamObj(sel[1]), 2: teamObj(sel[2]) }, scores: nextScores } });
+      const r = await api("/api/teams", { method: "POST", body });
+      if (r?.scores) setScores(r.scores);
     } catch (err) {
       toast.error(err.message);
     }
@@ -128,13 +135,13 @@ export default function Live() {
   function setScore(short, n) {
     const bo = status?.match_info?.bo || 0;
     const max = bo > 0 ? Math.ceil(bo / 2) : 99;
-    const next = { ...scores, [short]: Math.max(0, Math.min(max, n)) };
-    setScores(next);
-    saveScores(next);
+    const v = Math.max(0, Math.min(max, n));
+    setScores((prev) => ({ ...prev, [short]: v }));
+    postScores({ score: { short, n: v } });
   }
   function resetScoresQuiet() {
     setScores({});
-    saveScores({});
+    postScores({ scores: {} });
   }
   function resetScores() { setConfirmReset(true); }
   function doReset() { setConfirmReset(false); resetScoresQuiet(); toast.ok("รีเซ็ตคะแนนแล้ว"); }
@@ -222,38 +229,83 @@ export default function Live() {
             <Stat label="เวลาเกม" value={formatTime(live.gameTime)} />
             <Stat label="Battle ID" value={live.battleId || "-"} />
           </div>
-          {(status?.players?.length > 0) && (
-            <div className="space-y-1.5 border-t border-border pt-3">
-              {[1, 2].map(campid => {
-                const camp = (status.players || []).filter(p => p.campid === campid).sort((a, b) => (a.pos || 0) - (b.pos || 0));
-                if (!camp.length) return null;
-                return (
-                  <div key={campid} className="flex items-center gap-2 text-xs">
-                    <span className="shrink-0 font-semibold text-muted-foreground">Camp {campid}</span>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1">
-                      {camp.map(p => (
-                        <span key={p.roleid} className={cn("flex items-center gap-1", p.registered ? "text-foreground" : "text-muted-foreground")}>
-                          {p.lane ? <span className="text-[10px] text-muted-foreground uppercase">{LANE_LABELS[p.lane] || p.lane}</span> : null}
-                          <span className="font-medium">{p.name || `ID ${p.roleid}`}</span>
-                          {!p.registered && <span className="text-amber-400">!</span>}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {(status?.players?.length > 0) && (() => {
+            const missing = status.players.filter((p) => !p.registered);
+            return (
+              <div className={cn("border-t border-border pt-3 text-sm", missing.length ? "text-amber-400" : "text-emerald-400")}>
+                {missing.length
+                  ? <>⚠ ยังไม่ลงทะเบียน {missing.length} คน: <span className="text-foreground">{missing.map((p) => p.name || `ID ${p.roleid}`).join(", ")}</span> <span className="text-xs text-muted-foreground">— ดูที่ นักแข่งในห้อง ด้านล่าง</span></>
+                  : <>✓ นักแข่งในห้องลงทะเบียนครบ {status.players.length} คน</>}
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 
       {/* stats recording (only when the active tournament has it on) */}
       {canEdit && status?.activeTournament?.record ? <CaptureCard toast={toast} /> : null}
 
-      {/* round + matchup combined */}
+      {/* teams + series score: used all game long, so it sits right under the status */}
       {canEdit && (
         <Card>
-          <CardHeader><CardTitle>รอบ &amp; คู่แข่ง</CardTitle></CardHeader>
+          <CardHeader><CardTitle>ทีม &amp; คะแนน</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[1, 2].map((side) => {
+                const other = sel[side === 1 ? 2 : 1];
+                const liveSide = (live.sideTeams || []).find((x) => x.campid === side);
+                const short = sel[side];
+                const n = Number(scores[short]) || 0;
+                return (
+                  <div key={side} className={cn("rounded-lg border p-4", side === 1 ? "border-blue-500/40" : "border-red-500/40")}>
+                    <h3 className={cn("mb-2 text-sm font-semibold", side === 1 ? "text-blue-400" : "text-red-400")}>{SIDE_LABELS[side]} (camp {side})</h3>
+                    <Select value={short} onChange={(e) => changeSide(side, e.target.value)}>
+                      <option value="">— อัตโนมัติ (ตามผู้เล่น) —</option>
+                      {regTeams
+                        .filter((t) => teamFits(t) || t.short === short)
+                        .map((t) => (
+                          <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>
+                            {!teamFits(t) ? "⚠ " : ""}{t.short} · {t.name}{TOUR_CAT[t.category] ? ` (${TOUR_CAT[t.category]})` : ""}
+                          </option>
+                        ))}
+                    </Select>
+                    {(() => { const t = regTeams.find((x) => x.short === short); return t && !teamFits(t) ? (
+                      <p className="mt-1.5 text-xs text-amber-400">⚠ ทีมนี้เป็นทีม{TOUR_CAT[t.category]} แต่เลือกประเภท{TOUR_CAT[division]}อยู่</p>
+                    ) : null; })()}
+                    {(() => { const logo = regTeams.find(x => x.short === short)?.logo; return logo ? (
+                      <div className="mt-2 flex justify-center cursor-pointer" title="คลิกดู logo" onClick={() => setLogoPreview(localUrl(logo))}>
+                        <img src={localUrl(logo)} alt="" className="h-14 max-w-full object-contain rounded hover:opacity-80 transition-opacity" />
+                      </div>
+                    ) : null; })()}
+                    {short ? (
+                      <div className="mt-3 flex items-center justify-center gap-4">
+                        <Button variant="outline" size="icon" className="size-14" title="ลดคะแนน" onClick={() => setScore(short, n - 1)}><Minus className="size-7" /></Button>
+                        <span className="w-14 text-center text-5xl font-extrabold tabular-nums">{n}</span>
+                        <Button variant="outline" size="icon" className="size-14" title="เพิ่มคะแนน" onClick={() => setScore(short, n + 1)}><Plus className="size-7" /></Button>
+                      </div>
+                    ) : (
+                      <div className="mt-3 py-4 text-center text-sm text-muted-foreground">— เลือกทีมก่อนถึงใส่คะแนนได้ —</div>
+                    )}
+                    <div className="mt-2 text-center text-[11px] text-muted-foreground">คีย์ลัด {side === 1 ? "A / S" : "K / L"}</div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={swap}><ArrowLeftRight /> สลับฝั่ง</Button>
+              <Button variant="outline" onClick={clearSides}>ล้างทั้งสองฝั่ง</Button>
+              <span className="ml-auto">
+                <Button variant="destructive" onClick={resetScores}>รีเซ็ตคะแนน</Button>
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* match setup: division → tournament, round, match number (set once per match) */}
+      {canEdit && (
+        <Card>
+          <CardHeader><CardTitle>ตั้งค่าแมตช์</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {/* step 1: division (men / women / mixed), step 2: a tournament of that division.
                 The active tournament decides where finished games are recorded. */}
@@ -305,56 +357,8 @@ export default function Live() {
                 )}
               </div>
             )}
-            <div className="text-xs font-medium text-muted-foreground">รอบ</div>
+            <div className="text-xs font-medium text-muted-foreground">{tours.length > 0 ? "3. " : ""}รอบ &amp; Match</div>
             <RoundSection toast={toast} scores={scores} resetScores={resetScoresQuiet} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[1, 2].map((side) => {
-                const other = sel[side === 1 ? 2 : 1];
-                const liveSide = (live.sideTeams || []).find((x) => x.campid === side);
-                const short = sel[side];
-                const n = Number(scores[short]) || 0;
-                return (
-                  <div key={side} className={cn("rounded-lg border p-4", side === 1 ? "border-blue-500/40" : "border-red-500/40")}>
-                    <h3 className={cn("mb-2 text-sm font-semibold", side === 1 ? "text-blue-400" : "text-red-400")}>{SIDE_LABELS[side]} (camp {side})</h3>
-                    <Select value={short} onChange={(e) => changeSide(side, e.target.value)}>
-                      <option value="">— อัตโนมัติ (ตามผู้เล่น) —</option>
-                      {regTeams
-                        .filter((t) => teamFits(t) || t.short === short)
-                        .map((t) => (
-                          <option key={t.short} value={t.short} disabled={t.short === other && t.short !== short}>
-                            {!teamFits(t) ? "⚠ " : ""}{t.short} · {t.name}{TOUR_CAT[t.category] ? ` (${TOUR_CAT[t.category]})` : ""}
-                          </option>
-                        ))}
-                    </Select>
-                    {(() => { const t = regTeams.find((x) => x.short === short); return t && !teamFits(t) ? (
-                      <p className="mt-1.5 text-xs text-amber-400">⚠ ทีมนี้เป็นทีม{TOUR_CAT[t.category]} แต่เลือกประเภท{TOUR_CAT[division]}อยู่</p>
-                    ) : null; })()}
-                    {(() => { const logo = regTeams.find(x => x.short === short)?.logo; return logo ? (
-                      <div className="mt-2 flex justify-center cursor-pointer" title="คลิกดู logo" onClick={() => setLogoPreview(localUrl(logo))}>
-                        <img src={localUrl(logo)} alt="" className="h-14 max-w-full object-contain rounded hover:opacity-80 transition-opacity" />
-                      </div>
-                    ) : null; })()}
-                    {short ? (
-                      <div className="mt-3 flex items-center justify-center gap-4">
-                        <Button variant="outline" size="icon" className="size-14" title="ลดคะแนน" onClick={() => setScore(short, n - 1)}><Minus className="size-7" /></Button>
-                        <span className="w-14 text-center text-5xl font-extrabold tabular-nums">{n}</span>
-                        <Button variant="outline" size="icon" className="size-14" title="เพิ่มคะแนน" onClick={() => setScore(short, n + 1)}><Plus className="size-7" /></Button>
-                      </div>
-                    ) : (
-                      <div className="mt-3 py-4 text-center text-sm text-muted-foreground">— เลือกทีมก่อนถึงใส่คะแนนได้ —</div>
-                    )}
-                    <div className="mt-2 text-center text-[11px] text-muted-foreground">คีย์ลัด {side === 1 ? "A / S" : "K / L"}</div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={swap}><ArrowLeftRight /> สลับฝั่ง</Button>
-              <Button variant="outline" onClick={clearSides}>ล้างทั้งสองฝั่ง</Button>
-              <span className="ml-auto">
-                <Button variant="destructive" onClick={resetScores}>รีเซ็ตคะแนน</Button>
-              </span>
-            </div>
           </CardContent>
         </Card>
       )}
@@ -453,7 +457,12 @@ function RoundSection({ toast, scores, resetScores }) {
   const init = useRef(false);
   const prevBo = useRef(null);
 
-  const autoGame = String(Object.values(scores || {}).reduce((s, v) => s + (Number(v) || 0), 0) + 1);
+  // Game = games played + 1, but once a team has won the series it stays on the last game
+  const bo = boForId(roundId);
+  const vals = Object.values(scores || {}).map((v) => Number(v) || 0);
+  const played = vals.reduce((a, v) => a + v, 0);
+  const seriesOver = bo > 0 && Math.max(0, ...vals) >= Math.ceil(bo / 2);
+  const autoGame = String(Math.max(1, seriesOver ? played : bo > 0 ? Math.min(played + 1, bo) : played + 1));
 
   function boForId(id) {
     if (!id) return 0;
@@ -494,7 +503,9 @@ function RoundSection({ toast, scores, resetScores }) {
 
   async function selectRound(id) {
     const newBo = boForId(id);
-    if (prevBo.current !== null && newBo !== prevBo.current) {
+    // BO changed: scores are reset, so it's game 1; same BO: scores stay, keep counting from them
+    const boChanged = prevBo.current !== null && newBo !== prevBo.current;
+    if (boChanged) {
       resetScores();
       toast.ok("เปลี่ยนรอบแล้ว — รีเซ็ตคะแนน");
     } else {
@@ -502,11 +513,9 @@ function RoundSection({ toast, scores, resetScores }) {
     }
     prevBo.current = newBo;
     setRoundId(id);
-    try {
-      await api("/api/round", { method: "POST", body: { round_id: id || null, match, game: "1" } });
-    } catch (err) {
-      toast.error(err.message);
-    }
+    const g = boChanged ? "1" : autoGame;
+    setGame(g);
+    await saveRound(id, match, g);
   }
 
   async function saveRound(rid, m, g) {
@@ -538,7 +547,9 @@ function RoundSection({ toast, scores, resetScores }) {
         </div>
         <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background opacity-70" title="Game นับอัตโนมัติจากคะแนน">
           <span className="flex h-full items-center border-r border-input bg-secondary px-3 text-sm font-semibold">Game</span>
-          <span className="px-3 text-sm">{autoGame} <span className="text-xs text-muted-foreground">(อัตโนมัติ)</span></span>
+          <span className="px-3 text-sm">{autoGame}{bo > 0 ? ` / ${bo}` : ""} {seriesOver
+            ? <span className="text-xs font-semibold text-emerald-400">· จบซีรีส์</span>
+            : <span className="text-xs text-muted-foreground">(อัตโนมัติ)</span>}</span>
         </div>
       </div>
     </div>
