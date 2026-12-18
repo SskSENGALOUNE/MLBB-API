@@ -50,7 +50,8 @@ module.exports = function createImages({ root, port, host }) {
     20100: "Flicker",
     20160: "Arrival",
     20190: "Vengeance",
-    // Execute, Aegis, Purify IDs unknown — add when seen in game /postdata
+    20080: "Purify",
+    // Execute, Aegis IDs unknown — add when seen in game /postdata
   };
   function getSpellImage(skillId) {
     if (!skillId) return "";
