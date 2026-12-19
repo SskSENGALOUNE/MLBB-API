@@ -14,6 +14,7 @@ const METRICS = {
 const SCENES = ["top5", "player", "h2h", "heroes", "standings", "allstar", "duel", "lower"];
 const HIDE_AFTER = [0, 10, 15, 30, 60];
 const POSITIONS = ["center", "left", "right"];
+const BACKGROUNDS = ["clear", "glass", "solid"];
 const LOOP_INTERVALS = [5, 8, 10, 15, 20, 30, 60];
 const LANES = ["exp", "jungle", "mid", "roam", "gold"];
 const LANE_LABEL = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
@@ -49,6 +50,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     cfg.hide_after = HIDE_AFTER.includes(hide) ? hide : 0;
     // the lower-third always sits at the bottom
     if (scene !== "lower") cfg.position = POSITIONS.includes(raw.position) ? raw.position : "center";
+    cfg.bg = BACKGROUNDS.includes(raw.bg) ? raw.bg : "clear";
     if (scene === "top5") cfg.metric = METRICS[raw.metric] ? raw.metric : "kills";
     if (scene === "player") cfg.game_id = needPlayer(raw);
     if (scene === "h2h") cfg.teams = twoTeams(raw);
@@ -108,6 +110,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     const head = {
       scene: cfg.scene,
       position: cfg.position || "center",
+      bg: cfg.bg || "clear",
       tournament: tour.name,
       tournament_logo: tournamentLogoUrl(tour.id) || "",
       round: cfg.round || "",

@@ -7,7 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { OverlayPreview } from "@/components/OverlayPreview";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { METRICS, HIDE_AFTER, SCENES, LANES, POSITIONS, HERO_KINDS, showOverlay, usePreview } from "@/lib/overlay";
+import { METRICS, HIDE_AFTER, SCENES, LANES, POSITIONS, BACKGROUNDS, HERO_KINDS, showOverlay, usePreview } from "@/lib/overlay";
 
 // The few choices a scene needs. players / teams come from the Stats data of the chosen tournament.
 export function SceneFields({ cfg, onChange, players = [], teams = [] }) {
@@ -86,6 +86,11 @@ export function SceneFields({ cfg, onChange, players = [], teams = [] }) {
           </Select>
         </Field>
       )}
+      <Field label="Background">
+        <Select value={cfg.bg || "clear"} onChange={(e) => set({ bg: e.target.value })}>
+          {Object.entries(BACKGROUNDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </Select>
+      </Field>
       <Field label="On screen">
         <Select value={String(cfg.hide_after || 0)} onChange={(e) => set({ hide_after: Number(e.target.value) })}>
           {HIDE_AFTER.map((h) => <option key={h.v} value={String(h.v)}>{h.label}</option>)}

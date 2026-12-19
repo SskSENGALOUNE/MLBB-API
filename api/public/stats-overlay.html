@@ -7,7 +7,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet" />
 <style>
-  :root { --c: #f2b155; --panel: rgba(9, 12, 20, 0.9); --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
+  :root { --c: #f2b155; --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
+  /* panel background, chosen per scene: clear (transparent, default) / glass / solid */
+  #scene { --panel: transparent; --fade: transparent; --tile: rgba(255,255,255,.06); --shadow: none; --edge: transparent; }
+  #scene.bg-glass { --panel: rgba(9, 12, 20, 0.55); --fade: rgba(9, 12, 20, 0.6); --tile: rgba(255,255,255,.06); --shadow: 0 20px 50px rgba(0,0,0,.35); --edge: rgba(255,255,255,.12); }
+  #scene.bg-solid { --panel: rgba(9, 12, 20, 0.9); --fade: rgba(9, 12, 20, 0.95); --tile: rgba(255,255,255,.04); --shadow: 0 24px 60px rgba(0,0,0,.5); --edge: rgba(255,255,255,.08); }
+  /* clear: no panels, so every text gets a dark outline glow to stay readable over the game */
+  #scene.bg-clear { --muted: rgba(255,255,255,.88); --line: rgba(255,255,255,.22); text-shadow: 0 2px 6px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.95), 0 0 14px rgba(0,0,0,.55); }
+  #scene.bg-clear .chip, #scene.bg-clear .lower .tag { text-shadow: none; }
+  #scene.bg-clear img { filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
+  #scene.bg-clear .hb, #scene.bg-clear .bar { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.5); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
   body { font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; color: #fff; }
@@ -35,11 +44,11 @@
   /* ---- Top 5 ---- */
   .top5 { width: 1640px; }
   .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; align-items: stretch; }
-  .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  .card { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
   .card.first { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 24px 60px rgba(0,0,0,.55); }
   .card .photo { position: relative; aspect-ratio: 3 / 4; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0)); }
   .card .photo img.p { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .card .photo::after { content: ""; position: absolute; inset: 55% 0 0 0; background: linear-gradient(transparent, rgba(9,12,20,.95)); }
+  .card .photo::after { content: ""; position: absolute; inset: 55% 0 0 0; background: linear-gradient(transparent, var(--fade)); }
   .card .rank { position: absolute; left: 16px; top: 8px; z-index: 2; font-size: 76px; line-height: 1; color: #fff; text-shadow: 0 4px 14px rgba(0,0,0,.8); }
   .card.first .rank { color: var(--c); }
   .card .tlogo { position: absolute; right: 14px; top: 14px; z-index: 2; width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.7)); }
@@ -52,10 +61,10 @@
   .card .val .d { font-size: 17px; color: var(--muted); text-align: right; }
 
   /* ---- Player spotlight ---- */
-  .spot { width: 1560px; height: 720px; display: grid; grid-template-columns: 540px minmax(0, 1fr); background: var(--panel); border-radius: 26px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .spot { width: 1560px; height: 720px; display: grid; grid-template-columns: 540px minmax(0, 1fr); background: var(--panel); border-radius: 26px; overflow: hidden; border: 1px solid var(--edge); box-shadow: var(--shadow); }
   .spot .left { position: relative; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%); }
   .spot .left img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .spot .left::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 70%, var(--panel)), linear-gradient(transparent 70%, rgba(9,12,20,.9)); }
+  .spot .left::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 70%, var(--fade)), linear-gradient(transparent 70%, var(--fade)); }
   .spot .left .lane { position: absolute; z-index: 2; left: 24px; bottom: 22px; display: flex; gap: 10px; align-items: center; font-size: 26px; text-transform: uppercase; }
   .spot .left .lane img { width: 40px; height: 40px; }
   .spot .right { min-width: 0; padding: 44px 56px 40px 30px; display: flex; flex-direction: column; }
@@ -64,7 +73,7 @@
   .spot .team { display: flex; align-items: center; gap: 14px; font-size: 28px; color: rgba(255,255,255,.85); margin-top: 6px; }
   .spot .team img { width: 52px; height: 52px; object-fit: contain; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; }
-  .stat { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
+  .stat { background: var(--tile); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
   .stat .k { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .stat .v { font-size: 50px; line-height: 1.05; }
   .stat .v small { font-size: 22px; color: var(--muted); font-family: "Oswald", sans-serif; margin-left: 6px; }
@@ -73,7 +82,7 @@
   .rows { display: grid; grid-template-columns: auto 1fr; gap: 18px 26px; align-items: center; margin-top: auto; }
   .rows .k { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .heroes, .recent { display: flex; gap: 12px; }
-  .hero { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.04); border-radius: 12px; padding: 6px 14px 6px 6px; font-size: 22px; }
+  .hero { display: flex; align-items: center; gap: 10px; background: var(--tile); border-radius: 12px; padding: 6px 14px 6px 6px; font-size: 22px; }
   .hero img { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; }
   .hero span { color: var(--muted); font-size: 18px; }
   .g { position: relative; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; border: 3px solid #ef4444; }
@@ -83,21 +92,21 @@
 
   /* ---- Head to head ---- */
   .h2h { width: 1640px; }
-  .h2h .box { display: grid; grid-template-columns: 1fr 380px 1fr; background: var(--panel); border-radius: 26px; border: 1px solid var(--line); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .h2h .box { display: grid; grid-template-columns: 1fr 380px 1fr; background: var(--panel); border-radius: 26px; border: 1px solid var(--edge); overflow: hidden; box-shadow: var(--shadow); }
   .side { padding: 34px 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
   .side .tl { width: 170px; height: 170px; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
   .side .tn { font-size: 54px; line-height: 1; text-align: center; }
   .side .tf { font-size: 22px; color: var(--muted); text-transform: uppercase; margin-top: -6px; }
   .side .rec { font-size: 30px; }
   .side .rec b { color: var(--c); font-weight: 400; }
-  .star { display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 8px 18px 8px 8px; width: 100%; }
+  .star { display: flex; align-items: center; gap: 14px; background: var(--tile); border: 1px solid var(--line); border-radius: 14px; padding: 8px 18px 8px 8px; width: 100%; }
   .star img { width: 70px; height: 92px; object-fit: cover; object-position: top; border-radius: 10px; }
   .star .k { font-size: 15px; color: var(--c); text-transform: uppercase; letter-spacing: .08em; }
   .star .n { font-size: 28px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
   .star .s { font-size: 18px; color: var(--muted); }
   .side .heroes .hero { padding: 4px; }
   .side .heroes .hero img { width: 62px; height: 62px; }
-  .mid { background: rgba(255,255,255,.03); border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 30px 26px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .mid { background: var(--tile); border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 30px 26px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
   .vs { text-align: center; font-size: 80px; line-height: 1; color: var(--c); }
   .meet { text-align: center; font-size: 20px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .meet b { display: block; font-family: "Anton", sans-serif; font-weight: 400; font-size: 46px; color: #fff; letter-spacing: .04em; }
@@ -126,7 +135,7 @@
   .meta2 { display: grid; gap: 26px; }
   .meta2.both { grid-template-columns: 1fr 1fr; width: 1560px; }
   .meta2.single { grid-template-columns: 1fr; width: 960px; }
-  .hcol { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 26px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .hcol { background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 22px 26px; box-shadow: var(--shadow); }
   .hcol h3 { font-family: "Anton", sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
   .hcol h3 span { font-family: "Oswald", sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
   .hcol.ban h3 { color: #f87171; }
@@ -145,7 +154,7 @@
   .hrow .hv em { font-style: normal; color: #4ade80; }
 
   /* ---- Standings ---- */
-  .stand { width: 1180px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 16px 30px 20px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .stand { width: 1180px; background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 30px 20px; box-shadow: var(--shadow); }
   .srow { display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) 80px 80px 80px 250px 100px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 30px; }
   .srow.th { border-top: 0; font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 6px 0; }
   .srow .rk { font-family: "Anton", sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
@@ -166,11 +175,11 @@
   .card.empty .photo { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 22px; }
 
   /* ---- Lane duel ---- */
-  .duel { width: 1600px; display: grid; grid-template-columns: 420px 1fr 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .duel { width: 1600px; display: grid; grid-template-columns: 420px 1fr 420px; background: var(--panel); border: 1px solid var(--edge); border-radius: 26px; overflow: hidden; box-shadow: var(--shadow); }
   .dside { position: relative; min-height: 620px; }
   .dside img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(9,12,20,.97)), linear-gradient(90deg, transparent 72%, rgba(9,12,20,.85)); }
-  .dside.r::after { background: linear-gradient(transparent 45%, rgba(9,12,20,.97)), linear-gradient(270deg, transparent 72%, rgba(9,12,20,.85)); }
+  .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, var(--fade)), linear-gradient(90deg, transparent 72%, var(--fade)); }
+  .dside.r::after { background: linear-gradient(transparent 45%, var(--fade)), linear-gradient(270deg, transparent 72%, var(--fade)); }
   .dside .who { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: 22px; }
   .dside .who .n { font-family: "Anton", sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dside .who .t { display: flex; align-items: center; gap: 10px; font-size: 24px; color: rgba(255,255,255,.85); }
@@ -186,7 +195,7 @@
 
   /* ---- Lower-third ---- */
   .lowerWrap { position: absolute; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; }
-  .lower { display: flex; align-items: stretch; height: 132px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.55); white-space: nowrap; }
+  .lower { display: flex; align-items: stretch; height: 132px; background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); white-space: nowrap; }
   .lower .tag { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 0 24px; background: var(--c); color: #0b0f19; min-width: 150px; }
   .lower .tag img { height: 54px; width: auto; }
   .lower .tag b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
@@ -226,13 +235,20 @@ const stage = document.getElementById("stage");
 const sceneEl = document.getElementById("scene");
 const emptyEl = document.getElementById("empty");
 
+// Scale the 1920x1080 stage to the window. The size is read from the root element, which an
+// iframe resizes without always sending "resize" (e.g. a preview box that grows after load).
 function fit() {
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const w = document.documentElement.clientWidth || innerWidth;
+  const h = document.documentElement.clientHeight || innerHeight;
+  if (!w || !h) return;
+  const s = Math.min(w / 1920, h / 1080);
   stage.style.transform = `scale(${s})`;
-  stage.style.left = `${(innerWidth - 1920 * s) / 2}px`;
-  stage.style.top = `${(innerHeight - 1080 * s) / 2}px`;
+  stage.style.left = `${(w - 1920 * s) / 2}px`;
+  stage.style.top = `${(h - 1080 * s) / 2}px`;
 }
-addEventListener("resize", fit); fit();
+addEventListener("resize", fit);
+if (window.ResizeObserver) new ResizeObserver(fit).observe(document.documentElement);
+fit();
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const img = (src, cls = "", extra = "") => (src ? `<img class="${cls}" src="${esc(src)}" alt="" ${extra} onerror="this.style.visibility='hidden'">` : "");
@@ -446,7 +462,8 @@ function render(view) {
   sceneEl.className = "";
   if (!view) { sceneEl.innerHTML = ""; emptyEl.textContent = PREVIEW ? "Nothing to show" : ""; return; }
   emptyEl.textContent = "";
-  sceneEl.className = `pos-${view.position || "center"}`;
+  fit();
+  sceneEl.className = `pos-${view.position || "center"} bg-${view.bg || "clear"}`;
   document.documentElement.style.setProperty("--c", view.color || "#f2b155");
   sceneEl.innerHTML = (RENDER[view.scene] || (() => ""))(view);
   const fitted = fitText(sceneEl);
