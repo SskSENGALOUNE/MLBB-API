@@ -1794,6 +1794,35 @@ app.get("/api/records", (req, res) => {
   res.json({ tournament_id: tournamentId, round, ...aggregateRecords(tournamentId, round) });
 });
 
+// ------------------- stats overlay (/overlay/stats, controlled from the admin's Stats / Overlay pages) -------------------
+const statsOverlay = require("./src/statsOverlay")({
+  store, aggregateRecords, getTeamLogo, tournamentLogoUrl,
+  getSettings: () => settings, saveSettings, defaultAccent: DEFAULT_ACCENT
+});
+const overlayError = (res, err) => res.status(400).json({ error: err.message });
+// Public: the OBS browser source page and what it should show right now
+app.get(["/overlay/stats", "/stats-overlay"], (req, res) => res.sendFile(path.join(__dirname, "public", "stats-overlay.html")));
+app.get("/overlay-data/stats", (req, res) => res.json(statsOverlay.publicState()));
+// Admin (any logged-in user)
+app.get("/api/overlay", (req, res) => res.json({ state: statsOverlay.adminState(), presets: statsOverlay.presets(), metrics: statsOverlay.METRICS }));
+app.get("/api/overlay/preview", (req, res) => {
+  try { res.json({ view: statsOverlay.resolve(statsOverlay.cleanCfg(JSON.parse(String(req.query.cfg || "{}")))) }); }
+  catch (err) { overlayError(res, err); }
+});
+app.post("/api/overlay/show", (req, res) => {
+  try { res.json({ state: statsOverlay.show(req.body?.cfg) }); }
+  catch (err) { overlayError(res, err); }
+});
+app.post("/api/overlay/hide", (req, res) => res.json({ state: statsOverlay.hide() }));
+app.post("/api/overlay/presets", (req, res) => {
+  try { res.json({ preset: statsOverlay.savePreset(req.body?.name, req.body?.cfg), presets: statsOverlay.presets() }); }
+  catch (err) { overlayError(res, err); }
+});
+app.delete("/api/overlay/presets/:id", (req, res) => {
+  if (!statsOverlay.removePreset(req.params.id)) return res.status(404).json({ error: "ไม่พบ preset" });
+  res.json({ presets: statsOverlay.presets() });
+});
+
 // Fetch one finished game's result from the MLBB API and record it in the active tournament.
 // Shared by the server's auto-recorder and /api/records/capture. Throws apiError on failure.
 async function captureGame(battleId) {

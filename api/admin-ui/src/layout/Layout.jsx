@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Radio, Users, Trophy, Settings as SettingsIcon, Menu, LogOut, Gamepad2, BarChart2 } from "lucide-react";
+import { Radio, Users, Trophy, Settings as SettingsIcon, Menu, LogOut, Gamepad2, BarChart2, Tv, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
+import { useOverlayState, hideOverlay } from "@/lib/overlay";
+import { useToast } from "@/components/ui/toast";
 
 const NAV = [
   { to: "/", label: "Live", icon: Radio, end: true },
   { to: "/teams", label: "Teams", icon: Users },
   { to: "/tournaments", label: "Tournaments", icon: Trophy },
   { to: "/stats", label: "Stats", icon: BarChart2 },
+  { to: "/overlay", label: "Overlay", icon: Tv },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -47,6 +50,34 @@ function ActiveTour() {
       </div>
       <div className="mt-0.5 truncate opacity-80">{tour.name}</div>
     </NavLink>
+  );
+}
+
+// Red bar on every page while the stats overlay is on air, with a one-click HIDE
+function OnAirBar() {
+  const { state } = useOverlayState();
+  const toast = useToast();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!state?.on || !state.hideAt) return;
+    const i = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(i);
+  }, [state?.on, state?.hideAt]);
+  if (!state?.on) return null;
+  const left = state.hideAt ? Math.max(0, Math.ceil((state.hideAt - now) / 1000)) : 0;
+  async function hide() {
+    try { await hideOverlay(); } catch (err) { toast.error(err.message); }
+  }
+  return (
+    <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-red-500/40 bg-red-600/15 px-4 py-2 text-sm backdrop-blur md:px-8">
+      <span className="inline-block size-2.5 animate-pulse rounded-full bg-red-500" />
+      <span className="font-bold text-red-400">ON AIR</span>
+      <span className="min-w-0 flex-1 truncate">{state.label}</span>
+      {left > 0 && <span className="tabular-nums text-xs text-muted-foreground">hides in {left}s</span>}
+      <Button size="sm" onClick={hide} className="bg-red-600 text-white hover:bg-red-600/90">
+        <EyeOff /> HIDE
+      </Button>
+    </div>
   );
 }
 
@@ -121,6 +152,7 @@ export function Layout({ children }) {
           </Button>
           <span className="font-semibold">{NAV.find((n) => n.to === location.pathname)?.label || "Admin"}</span>
         </header>
+        <OnAirBar />
         <main className="mx-auto w-full max-w-5xl flex-1 p-5 md:p-8">{children}</main>
       </div>
     </div>

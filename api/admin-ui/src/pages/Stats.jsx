@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trophy, Trash2, BarChart3, ChartNoAxesColumn } from "lucide-react";
+import { Trophy, Trash2, BarChart3, ChartNoAxesColumn, Tv } from "lucide-react";
 import { api } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 
@@ -65,10 +65,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { OverlayDialog } from "@/components/OverlayDialog";
+
+// 📺: put this card on the stats overlay (opens a preview first)
+function OverlayBtn({ onClick, label = "Show on overlay" }) {
+  return (
+    <button type="button" onClick={onClick} title={label}
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-red-500/15 hover:text-red-400">
+      <Tv className="size-4" />
+    </button>
+  );
+}
 
 const RANK_BADGE = ["bg-yellow-500 text-black", "bg-gray-300 text-black", "bg-amber-700 text-white", "bg-secondary text-muted-foreground", "bg-secondary text-muted-foreground"];
 
-function RankingCards({ players, teamLogos, onSelect }) {
+function RankingCards({ players, teamLogos, onSelect, onOverlay }) {
   const categories = [
     { label: "Top KDA", key: "kda", format: (v) => v.toFixed(2), color: "text-yellow-400" },
     { label: "Top Kills", key: "kills", format: (v) => v, color: "text-red-400" },
@@ -82,7 +93,10 @@ function RankingCards({ players, teamLogos, onSelect }) {
         if (!top5.length) return null;
         return (
           <div key={key} className="rounded-xl border border-border bg-card p-3 flex flex-col gap-2">
-            <div className="text-xs text-muted-foreground font-medium px-1">{label}</div>
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs text-muted-foreground font-medium">{label}</span>
+              {onOverlay && <OverlayBtn onClick={() => onOverlay(key)} />}
+            </div>
             <div className="flex flex-col gap-1">
               {top5.map((p, i) => (
                 <button key={p.game_id} type="button" onClick={() => onSelect?.(p)}
@@ -165,6 +179,9 @@ export default function Stats() {
   const [gameDetail, setGameDetail] = useState(null); // recorded game shown in the game dialog
   const [regTeams, setRegTeams] = useState([]); // registered teams, for fixing a game's team
   const [tab, setTab] = useState("overview"); // overview | players | heroes | games
+  const [overlayCfg, setOverlayCfg] = useState(null); // scene being prepared for the stats overlay
+  // Same tournament + round as on screen here
+  const toOverlay = (scene) => setOverlayCfg({ tournament_id: Number(tid), round, hide_after: 0, ...scene });
 
   // tournament list + team logos
   useEffect(() => {
@@ -290,6 +307,7 @@ export default function Stats() {
   return (
     <div className="space-y-6">
       <PageHeader title="Stats" />
+      <OverlayDialog cfg={overlayCfg} onClose={() => setOverlayCfg(null)} players={data.players} teams={data.teams} />
 
       {/* player detail */}
       <Dialog open={!!detail} onClose={() => setDetail(null)} title="Player" className="max-w-3xl">
@@ -320,6 +338,10 @@ export default function Stats() {
                       )}
                     </div>
                     <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">ID <CopyId id={detail.game_id} className="text-foreground" /></div>
+                    <Button variant="outline" size="sm" className="mt-2 hover:border-red-500/50 hover:text-red-400"
+                      onClick={() => { const id = String(detail.game_id); setDetail(null); toOverlay({ scene: "player", game_id: id }); }}>
+                      <Tv /> Show on overlay
+                    </Button>
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {[
@@ -530,14 +552,17 @@ export default function Stats() {
       )}
       {/* ranking cards */}
       {!loading && data.players.length > 0 && (
-        <RankingCards players={data.players} teamLogos={teamLogos} onSelect={setDetail} />
+        <RankingCards players={data.players} teamLogos={teamLogos} onSelect={setDetail} onOverlay={(metric) => toOverlay({ scene: "top5", metric })} />
       )}
           {(data.teams?.length > 0 || laneLeaders.length > 0) && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* team ranking */}
       {!loading && data.teams?.length > 0 && (
         <Card>
-          <CardHeader><CardTitle>Team ranking</CardTitle></CardHeader>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle>Team ranking</CardTitle>
+            <OverlayBtn label="Team vs Team on overlay" onClick={() => toOverlay({ scene: "h2h", teams: [data.teams[0]?.short || "", data.teams[1]?.short || ""] })} />
+          </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[480px] text-sm">

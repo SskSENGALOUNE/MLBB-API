@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stats overlay</title>
+<!-- OBS / vMix browser source: 1920x1080, transparent. Controlled from /admin (Stats page 📺 or Overlay page). -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --c: #f2b155; --panel: rgba(9, 12, 20, 0.9); --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; color: #fff; }
+  .name { font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
+  .big { font-family: "Anton", "Oswald", sans-serif; letter-spacing: 0.01em; }
+
+  /* 1920x1080 stage, scaled to the window (the admin preview is a small iframe) */
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #scene { position: absolute; inset: 0; }
+
+  /* enter / leave */
+  .anim { opacity: 0; transform: translateY(40px); transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .show .anim { opacity: 1; transform: none; }
+  .leave .anim { opacity: 0; transform: translateY(-20px); transition-duration: 0.3s; }
+
+  .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .head { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; }
+  .head .logo { height: 86px; width: auto; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+  .head .title { font-size: 84px; line-height: 0.95; text-transform: uppercase; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .head .title b { color: var(--c); font-weight: 400; }
+  .head .sub { margin-top: 6px; display: flex; gap: 10px; align-items: center; font-size: 24px; color: rgba(255,255,255,.85); text-transform: uppercase; letter-spacing: .06em; }
+  .chip { padding: 2px 12px; border-radius: 6px; background: var(--c); color: #0b0f19; font-weight: 700; font-size: 20px; }
+  .dot { opacity: .4; }
+
+  /* ---- Top 5 ---- */
+  .top5 { width: 1640px; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; align-items: end; }
+  .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  .card.first { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 24px 60px rgba(0,0,0,.55); }
+  .card .photo { position: relative; aspect-ratio: 3 / 4; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0)); }
+  .card .photo img.p { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .card .photo::after { content: ""; position: absolute; inset: 55% 0 0 0; background: linear-gradient(transparent, rgba(9,12,20,.95)); }
+  .card .rank { position: absolute; left: 16px; top: 8px; z-index: 2; font-size: 76px; line-height: 1; color: #fff; text-shadow: 0 4px 14px rgba(0,0,0,.8); }
+  .card.first .rank { color: var(--c); }
+  .card .tlogo { position: absolute; right: 14px; top: 14px; z-index: 2; width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.7)); }
+  .card .info { position: relative; z-index: 2; margin-top: -78px; padding: 0 18px 18px; }
+  .card .pname { font-size: 32px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .meta { display: flex; align-items: center; gap: 8px; font-size: 19px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .card .meta img { width: 22px; height: 22px; }
+  .card .val { margin-top: 12px; display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
+  .card .val .n { font-size: 62px; line-height: 1; color: var(--c); }
+  .card .val .d { font-size: 17px; color: var(--muted); text-align: right; }
+
+  /* ---- Player spotlight ---- */
+  .spot { width: 1560px; height: 720px; display: grid; grid-template-columns: 540px 1fr; background: var(--panel); border-radius: 26px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .spot .left { position: relative; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%); }
+  .spot .left img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .spot .left::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 70%, var(--panel)), linear-gradient(transparent 70%, rgba(9,12,20,.9)); }
+  .spot .left .lane { position: absolute; z-index: 2; left: 24px; bottom: 22px; display: flex; gap: 10px; align-items: center; font-size: 26px; text-transform: uppercase; }
+  .spot .left .lane img { width: 40px; height: 40px; }
+  .spot .right { padding: 44px 56px 40px 30px; display: flex; flex-direction: column; }
+  .spot .tag { display: flex; align-items: center; gap: 12px; font-size: 22px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+  .spot .pname { font-size: 96px; line-height: 1.02; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spot .team { display: flex; align-items: center; gap: 14px; font-size: 28px; color: rgba(255,255,255,.85); margin-top: 6px; }
+  .spot .team img { width: 52px; height: 52px; object-fit: contain; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; }
+  .stat { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
+  .stat .k { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .stat .v { font-size: 50px; line-height: 1.05; }
+  .stat .v small { font-size: 22px; color: var(--muted); font-family: "Oswald", sans-serif; margin-left: 6px; }
+  .stat.hl { border-color: var(--c); }
+  .stat.hl .v { color: var(--c); }
+  .rows { display: grid; grid-template-columns: auto 1fr; gap: 18px 26px; align-items: center; margin-top: auto; }
+  .rows .k { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .heroes, .recent { display: flex; gap: 12px; }
+  .hero { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.04); border-radius: 12px; padding: 6px 14px 6px 6px; font-size: 22px; }
+  .hero img { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; }
+  .hero span { color: var(--muted); font-size: 18px; }
+  .g { position: relative; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; border: 3px solid #ef4444; }
+  .g.w { border-color: #22c55e; }
+  .g img { width: 100%; height: 100%; object-fit: cover; }
+  .g b { position: absolute; left: 0; right: 0; bottom: 0; font-size: 15px; text-align: center; background: rgba(0,0,0,.7); font-weight: 700; }
+
+  /* ---- Head to head ---- */
+  .h2h { width: 1640px; }
+  .h2h .box { display: grid; grid-template-columns: 1fr 380px 1fr; background: var(--panel); border-radius: 26px; border: 1px solid var(--line); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .side { padding: 34px 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .side .tl { width: 170px; height: 170px; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+  .side .tn { font-size: 54px; line-height: 1; text-align: center; }
+  .side .tf { font-size: 22px; color: var(--muted); text-transform: uppercase; margin-top: -6px; }
+  .side .rec { font-size: 30px; }
+  .side .rec b { color: var(--c); font-weight: 400; }
+  .star { display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 8px 18px 8px 8px; width: 100%; }
+  .star img { width: 70px; height: 92px; object-fit: cover; object-position: top; border-radius: 10px; }
+  .star .k { font-size: 15px; color: var(--c); text-transform: uppercase; letter-spacing: .08em; }
+  .star .n { font-size: 28px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+  .star .s { font-size: 18px; color: var(--muted); }
+  .side .heroes .hero { padding: 4px; }
+  .side .heroes .hero img { width: 62px; height: 62px; }
+  .mid { background: rgba(255,255,255,.03); border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 30px 26px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .vs { text-align: center; font-size: 80px; line-height: 1; color: var(--c); }
+  .meet { text-align: center; font-size: 20px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .meet b { display: block; font-family: "Anton", sans-serif; font-weight: 400; font-size: 46px; color: #fff; letter-spacing: .04em; }
+  .cmp .k { text-align: center; font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .cmp .r { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; gap: 10px; font-size: 26px; }
+  .cmp .r span:first-child { text-align: right; }
+  .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(255,255,255,.08); }
+  .bar i { display: block; height: 100%; }
+  .bar i:first-child { background: var(--c); }
+  .bar i:last-child { background: rgba(255,255,255,.55); }
+
+  /* preview frame inside the admin: keep a hint of the game behind */
+  body.preview { background: #0d1117; }
+  body.preview #empty { display: flex; }
+  #empty { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 40px; color: rgba(255,255,255,.35); }
+</style>
+</head>
+<body>
+<div id="stage"><div id="scene"></div><div id="empty"></div></div>
+<script>
+const params = new URLSearchParams(location.search);
+const PREVIEW = params.has("preview");
+if (PREVIEW) document.body.classList.add("preview");
+const stage = document.getElementById("stage");
+const sceneEl = document.getElementById("scene");
+const emptyEl = document.getElementById("empty");
+
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `scale(${s})`;
+  stage.style.left = `${(innerWidth - 1920 * s) / 2}px`;
+  stage.style.top = `${(innerHeight - 1080 * s) / 2}px`;
+}
+addEventListener("resize", fit); fit();
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const img = (src, cls = "", extra = "") => (src ? `<img class="${cls}" src="${esc(src)}" alt="" ${extra} onerror="this.style.visibility='hidden'">` : "");
+const LANE = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+const laneIcon = (l) => (LANE[l] ? img(`/images/lanes/${l}.png`) : "");
+const delay = (i) => `style="transition-delay:${i * 80}ms"`;
+
+function header(v, i = 0) {
+  const sub = [v.tournament, v.round].filter(Boolean).map(esc).join(' <span class="dot">•</span> ');
+  return `<div class="head anim" ${delay(i)}>
+    ${img(v.tournament_logo, "logo")}
+    <div><div class="title big">${titleHtml(v.title)}</div>
+    <div class="sub"><span class="chip">${esc(v.division)}</span>${sub}</div></div></div>`;
+}
+// "Top Kills" → TOP <b>KILLS</b>: the last word in the accent colour
+function titleHtml(t) {
+  const w = String(t || "").split(" ");
+  const last = w.pop();
+  return `${esc(w.join(" "))} <b>${esc(last)}</b>`;
+}
+
+function top5(v) {
+  // #1 in the middle-left is a broadcast cliché; keep reading order 1→5 instead
+  const cards = v.items.map((p, i) => `
+    <div class="card anim ${i === 0 ? "first" : ""}" ${delay(i + 1)}>
+      <div class="photo">${img(p.photo, "p")}<div class="rank big">${p.rank}</div>${img(p.team_logo, "tlogo")}</div>
+      <div class="info">
+        <div class="pname name">${esc(p.name)}</div>
+        <div class="meta">${laneIcon(p.lane)}${esc([p.team, LANE[p.lane]].filter(Boolean).join(" · "))}</div>
+        <div class="val"><span class="n big">${esc(p.value)}</span><span class="d">${esc(v.unit)}<br>${esc(p.detail)}</span></div>
+      </div>
+    </div>`).join("");
+  return `<div class="panel top5">${header(v)}<div class="cards">${cards}</div></div>`;
+}
+
+function player(v) {
+  const p = v.player;
+  const heroes = p.heroes.map((h) => `<div class="hero">${img(h.image)}${esc(h.name)} <span>×${h.games}</span></div>`).join("");
+  const recent = p.recent.map((g) => `<div class="g ${g.win ? "w" : ""}" title="vs ${esc(g.vs)}">${img(g.hero)}<b>${g.win ? "W" : "L"}</b></div>`).join("");
+  return `<div class="panel">${header(v)}
+    <div class="spot anim" ${delay(1)}>
+      <div class="left">${img(p.photo, "p")}<div class="lane">${laneIcon(p.lane)}${esc(LANE[p.lane] || "")}</div></div>
+      <div class="right">
+        <div class="pname big">${esc(p.name)}</div>
+        <div class="team">${img(p.team_logo)}${esc(p.team_name || p.team)}</div>
+        <div class="stats">
+          <div class="stat hl"><div class="k">KDA</div><div class="v big">${esc(p.kda)}</div></div>
+          <div class="stat"><div class="k">K / D / A</div><div class="v big">${p.kills}/${p.deaths}/${p.assists}</div></div>
+          <div class="stat"><div class="k">Win rate</div><div class="v big">${p.winrate}%<small>${p.wins}W ${p.games - p.wins}L</small></div></div>
+          <div class="stat"><div class="k">Avg damage</div><div class="v big">${esc(p.damage_avg)}</div></div>
+          <div class="stat"><div class="k">MVP</div><div class="v big">${p.mvp}</div></div>
+          <div class="stat"><div class="k">Games</div><div class="v big">${p.games}</div></div>
+        </div>
+        <div class="rows" style="margin-top:28px">
+          ${heroes ? `<div class="k">Most played</div><div class="heroes">${heroes}</div>` : ""}
+          ${recent ? `<div class="k">Last games</div><div class="recent">${recent}</div>` : ""}
+        </div>
+      </div>
+    </div></div>`;
+}
+
+function h2h(v) {
+  const [a, b] = v.teams;
+  const side = (t, i) => `
+    <div class="side">
+      ${img(t.logo, "tl")}
+      <div class="tn big">${esc(t.short)}</div>
+      <div class="tf">${esc(t.name)}</div>
+      <div class="rec big"><b>${t.wins}</b> W - ${t.losses} L</div>
+      ${t.star ? `<div class="star">${img(t.star.photo)}<div><div class="k">Top player · KDA ${esc(t.star.kda)}</div><div class="n name">${esc(t.star.name)}</div><div class="s">${esc(LANE[t.star.lane] || "")} · ${esc(t.star.kda_line)}</div></div></div>` : ""}
+      ${t.heroes.length ? `<div class="heroes">${t.heroes.map((h) => `<div class="hero" title="${esc(h.name)}">${img(h.image)}</div>`).join("")}</div>` : ""}
+    </div>`;
+  const cmp = (label, x, y, show = (n) => n) => {
+    const nx = parseFloat(x) || 0, ny = parseFloat(y) || 0, sum = nx + ny || 1;
+    return `<div class="cmp"><div class="k">${label}</div><div class="r"><span class="big">${esc(show(x))}</span>
+      <div class="bar"><i style="width:${(nx / sum) * 100}%"></i><i style="width:${(ny / sum) * 100}%"></i></div><span class="big">${esc(show(y))}</span></div></div>`;
+  };
+  const secs = (t) => { const [m, s] = String(t).split(":").map(Number); return m * 60 + (s || 0) || 0; };
+  const timeRow = `<div class="cmp"><div class="k">Avg game time</div><div class="r"><span class="big">${esc(a.avg_time)}</span>
+      <div class="bar"><i style="width:${(secs(a.avg_time) / ((secs(a.avg_time) + secs(b.avg_time)) || 1)) * 100}%"></i><i style="width:${(secs(b.avg_time) / ((secs(a.avg_time) + secs(b.avg_time)) || 1)) * 100}%"></i></div><span class="big">${esc(b.avg_time)}</span></div></div>`;
+  const m = v.meetings;
+  return `<div class="panel h2h">${header(v)}
+    <div class="box anim" ${delay(1)}>
+      ${side(a, 0)}
+      <div class="mid">
+        <div class="vs big">VS</div>
+        <div class="meet">Head to head${m.games ? `<b>${m.wins[0]} - ${m.wins[1]}</b>` : `<b style="font-size:26px">First meeting</b>`}</div>
+        ${cmp("Win rate", a.winrate, b.winrate, (n) => `${n}%`)}
+        ${cmp("Kills / game", a.kills_per_game, b.kills_per_game)}
+        ${cmp("Games", a.games, b.games)}
+        ${timeRow}
+      </div>
+      ${side(b, 1)}
+    </div></div>`;
+}
+
+const RENDER = { top5, player, h2h };
+let shownRev = null;
+let busy = Promise.resolve();
+
+function render(view) {
+  sceneEl.className = "";
+  if (!view) { sceneEl.innerHTML = ""; emptyEl.textContent = PREVIEW ? "Nothing to show" : ""; return; }
+  emptyEl.textContent = "";
+  document.documentElement.style.setProperty("--c", view.color || "#f2b155");
+  sceneEl.innerHTML = (RENDER[view.scene] || (() => ""))(view);
+  // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
+  const imgs = [...sceneEl.querySelectorAll("img")].filter((i) => !i.complete);
+  const ready = Promise.race([Promise.all(imgs.map((i) => new Promise((r) => { i.onload = i.onerror = r; }))), new Promise((r) => setTimeout(r, 1200))]);
+  return ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => sceneEl.classList.add("show"))));
+}
+
+function leave() {
+  if (!sceneEl.innerHTML) return Promise.resolve();
+  sceneEl.classList.remove("show");
+  sceneEl.classList.add("leave");
+  return new Promise((r) => setTimeout(r, 380));
+}
+
+// Change scenes one at a time: old one out, new one in
+function swap(view) {
+  busy = busy.then(leave).then(() => render(view));
+  return busy;
+}
+
+if (PREVIEW) {
+  // the admin page sends the view to preview; nothing goes on air from here
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.data?.type !== "stats-overlay-preview") return;
+    swap(e.data.view || null);
+  });
+  parent.postMessage({ type: "stats-overlay-ready" }, location.origin);
+  render(null);
+} else {
+  async function poll() {
+    try {
+      const r = await fetch("/overlay-data/stats", { cache: "no-store" });
+      const s = await r.json();
+      const key = s.on ? `on:${s.rev}` : "off";
+      if (key !== shownRev) { shownRev = key; swap(s.on ? s.view : null); }
+    } catch (e) { /* keep what is on screen; try again */ }
+    setTimeout(poll, 1000);
+  }
+  poll();
+}
+</script>
+</body>
+</html>
