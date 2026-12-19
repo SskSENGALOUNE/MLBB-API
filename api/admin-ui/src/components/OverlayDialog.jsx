@@ -114,14 +114,17 @@ export function OverlayDialog({ cfg: initial, onClose, players, teams }) {
   useEffect(() => { if (initial) setCfg(initial); }, [initial]);
   const preview = usePreview(cfg);
 
+  // returns false when it failed, so the full-screen preview stays open
   async function onAir() {
     setBusy(true);
     try {
       await showOverlay(cfg);
       toast.ok("On air");
       onClose();
+      return true;
     } catch (err) {
       toast.error(err.message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -139,7 +142,7 @@ export function OverlayDialog({ cfg: initial, onClose, players, teams }) {
     <Dialog open={!!initial} onClose={onClose} title={cfg ? `Overlay · ${SCENES[cfg.scene]?.label}` : ""} className="max-w-2xl">
       {cfg && (
         <div className="space-y-4">
-          <OverlayPreview {...preview} />
+          <OverlayPreview {...preview} onAir={onAir} busy={busy} label={`${SCENES[cfg.scene]?.label} · ${preview.view?.title || ""}`} />
           {isOnePlayer(cfg) && (
             <div className="flex gap-2">
               {[["player", "Full card"], ["lower", "Lower-third bar"]].map(([scene, label]) => (

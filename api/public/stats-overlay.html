@@ -34,31 +34,31 @@
 
   /* ---- Top 5 ---- */
   .top5 { width: 1640px; }
-  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; align-items: end; }
+  .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; align-items: stretch; }
   .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
   .card.first { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 24px 60px rgba(0,0,0,.55); }
   .card .photo { position: relative; aspect-ratio: 3 / 4; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0)); }
-  .card .photo img.p { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .card .photo img.p { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .card .photo::after { content: ""; position: absolute; inset: 55% 0 0 0; background: linear-gradient(transparent, rgba(9,12,20,.95)); }
   .card .rank { position: absolute; left: 16px; top: 8px; z-index: 2; font-size: 76px; line-height: 1; color: #fff; text-shadow: 0 4px 14px rgba(0,0,0,.8); }
   .card.first .rank { color: var(--c); }
   .card .tlogo { position: absolute; right: 14px; top: 14px; z-index: 2; width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.7)); }
   .card .info { position: relative; z-index: 2; margin-top: -78px; padding: 0 18px 18px; }
-  .card .pname { font-size: 32px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card .meta { display: flex; align-items: center; gap: 8px; font-size: 19px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .card .pname { font-size: 32px; font-weight: 700; line-height: 36px; height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .meta { display: flex; align-items: center; gap: 8px; height: 26px; white-space: nowrap; overflow: hidden; font-size: 19px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
   .card .meta img { width: 22px; height: 22px; }
   .card .val { margin-top: 12px; display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
   .card .val .n { font-size: 62px; line-height: 1; color: var(--c); }
   .card .val .d { font-size: 17px; color: var(--muted); text-align: right; }
 
   /* ---- Player spotlight ---- */
-  .spot { width: 1560px; height: 720px; display: grid; grid-template-columns: 540px 1fr; background: var(--panel); border-radius: 26px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .spot { width: 1560px; height: 720px; display: grid; grid-template-columns: 540px minmax(0, 1fr); background: var(--panel); border-radius: 26px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
   .spot .left { position: relative; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%); }
   .spot .left img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .spot .left::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 70%, var(--panel)), linear-gradient(transparent 70%, rgba(9,12,20,.9)); }
   .spot .left .lane { position: absolute; z-index: 2; left: 24px; bottom: 22px; display: flex; gap: 10px; align-items: center; font-size: 26px; text-transform: uppercase; }
   .spot .left .lane img { width: 40px; height: 40px; }
-  .spot .right { padding: 44px 56px 40px 30px; display: flex; flex-direction: column; }
+  .spot .right { min-width: 0; padding: 44px 56px 40px 30px; display: flex; flex-direction: column; }
   .spot .tag { display: flex; align-items: center; gap: 12px; font-size: 22px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
   .spot .pname { font-size: 96px; line-height: 1.02; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spot .team { display: flex; align-items: center; gap: 14px; font-size: 28px; color: rgba(255,255,255,.85); margin-top: 6px; }
@@ -110,8 +110,17 @@
   .bar i:last-child { background: rgba(255,255,255,.55); }
 
   /* ---- position: smaller panel on the left / right, the game stays visible ---- */
-  #scene.pos-left .panel { left: 60px; transform: translate(0, -50%) scale(0.6); transform-origin: left center; }
-  #scene.pos-right .panel { left: auto; right: 60px; transform: translate(0, -50%) scale(0.6); transform-origin: right center; }
+  #scene.pos-left .panel { left: 60px; transform: translate(0, -50%) scale(0.66); transform-origin: left center; }
+  #scene.pos-right .panel { left: auto; right: 60px; transform: translate(0, -50%) scale(0.66); transform-origin: right center; }
+
+  /* no photo: the team logo on a soft glow instead of a grey silhouette */
+  .nophoto { display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 32%, transparent), rgba(255,255,255,.03) 72%); }
+  .nophoto img { width: 56%; height: auto; max-height: 70%; object-fit: contain; opacity: .55; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+  .card .photo .nophoto, .spot .left .nophoto, .dside .nophoto { position: absolute; inset: 0; }
+  .lower .nophoto.ph { width: 132px; height: 132px; }
+  .star .nophoto { width: 70px; height: 92px; border-radius: 10px; flex: none; }
+  .lower .ld .nophoto { width: 84px; height: 108px; border-radius: 12px; flex: none; }
+  .star .nophoto img, .lower .nophoto img { width: 70%; height: auto; border-radius: 0; }
 
   /* ---- Hero meta ---- */
   .meta2 { display: grid; gap: 26px; }
@@ -136,12 +145,14 @@
   .hrow .hv em { font-style: normal; color: #4ade80; }
 
   /* ---- Standings ---- */
-  .stand { width: 1300px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 16px 30px 20px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
-  .srow { display: grid; grid-template-columns: 60px 64px 1fr 90px 90px 90px 230px 110px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 30px; }
+  .stand { width: 1180px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 16px 30px 20px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .srow { display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) 80px 80px 80px 250px 100px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 30px; }
   .srow.th { border-top: 0; font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 6px 0; }
   .srow .rk { font-family: "Anton", sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
   .srow.top .rk { color: var(--c); }
   .srow img { width: 56px; height: 56px; object-fit: contain; }
+  .srow.th .c { font-family: "Oswald", sans-serif; }
+  .srow .tn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .srow .tn b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 36px; margin-right: 12px; }
   .srow .tn span { font-size: 22px; color: var(--muted); }
   .srow .c { text-align: center; font-family: "Anton", sans-serif; }
@@ -158,7 +169,8 @@
   .duel { width: 1600px; display: grid; grid-template-columns: 420px 1fr 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
   .dside { position: relative; min-height: 620px; }
   .dside img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(9,12,20,.97)); }
+  .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(9,12,20,.97)), linear-gradient(90deg, transparent 72%, rgba(9,12,20,.85)); }
+  .dside.r::after { background: linear-gradient(transparent 45%, rgba(9,12,20,.97)), linear-gradient(270deg, transparent 72%, rgba(9,12,20,.85)); }
   .dside .who { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: 22px; }
   .dside .who .n { font-family: "Anton", sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dside .who .t { display: flex; align-items: center; gap: 10px; font-size: 24px; color: rgba(255,255,255,.85); }
@@ -199,7 +211,7 @@
   .lower .ld .v { font-family: "Anton", sans-serif; font-size: 58px; color: var(--c); margin-left: 6px; }
 
   /* preview frame inside the admin: keep a hint of the game behind */
-  body.preview { background: #0d1117; }
+  /* preview (admin iframe): stay transparent so the admin's backdrop shows through */
   body.preview #empty { display: flex; }
   #empty { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 40px; color: rgba(255,255,255,.35); }
 </style>
@@ -227,6 +239,20 @@ const img = (src, cls = "", extra = "") => (src ? `<img class="${cls}" src="${es
 const LANE = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const laneIcon = (l) => (LANE[l] ? img(`/images/lanes/${l}.png`) : "");
 const delay = (i) => `style="transition-delay:${i * 80}ms"`;
+// The server falls back to a silhouette (_default.png); show the team logo instead
+const hasPhoto = (u) => !!u && !/\/_default\.png/.test(u);
+const photo = (p, cls = "p") => (hasPhoto(p.photo) ? img(p.photo, cls) : `<div class="nophoto ${cls}">${img(p.team_logo)}</div>`);
+
+// Long names: shrink the font until the text fits its box (down to 55%), then the ellipsis takes over
+async function fitText(root) {
+  try { await document.fonts.ready; } catch (e) { /* fonts API missing: fit with what's loaded */ }
+  for (const el of root.querySelectorAll(".fit")) {
+    el.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const min = size * 0.55;
+    while (el.scrollWidth > el.clientWidth + 1 && size > min) { size -= 2; el.style.fontSize = `${size}px`; }
+  }
+}
 
 function header(v, i = 0) {
   const sub = [v.tournament, v.round].filter(Boolean).map(esc).join(' <span class="dot">•</span> ');
@@ -246,9 +272,9 @@ function top5(v) {
   // #1 in the middle-left is a broadcast cliché; keep reading order 1→5 instead
   const cards = v.items.map((p, i) => `
     <div class="card anim ${i === 0 ? "first" : ""}" ${delay(i + 1)}>
-      <div class="photo">${img(p.photo, "p")}<div class="rank big">${p.rank}</div>${img(p.team_logo, "tlogo")}</div>
+      <div class="photo">${photo(p)}<div class="rank big">${p.rank}</div>${img(p.team_logo, "tlogo")}</div>
       <div class="info">
-        <div class="pname name">${esc(p.name)}</div>
+        <div class="pname name fit">${esc(p.name)}</div>
         <div class="meta">${laneIcon(p.lane)}${esc([p.team, LANE[p.lane]].filter(Boolean).join(" · "))}</div>
         <div class="val"><span class="n big">${esc(p.value)}</span><span class="d">${esc(v.unit)}<br>${esc(p.detail)}</span></div>
       </div>
@@ -262,9 +288,9 @@ function player(v) {
   const recent = p.recent.map((g) => `<div class="g ${g.win ? "w" : ""}" title="vs ${esc(g.vs)}">${img(g.hero)}<b>${g.win ? "W" : "L"}</b></div>`).join("");
   return `<div class="panel">${header(v)}
     <div class="spot anim" ${delay(1)}>
-      <div class="left">${img(p.photo, "p")}<div class="lane">${laneIcon(p.lane)}${esc(LANE[p.lane] || "")}</div></div>
+      <div class="left">${photo(p)}<div class="lane">${laneIcon(p.lane)}${esc(LANE[p.lane] || "")}</div></div>
       <div class="right">
-        <div class="pname big">${esc(p.name)}</div>
+        <div class="pname big fit">${esc(p.name)}</div>
         <div class="team">${img(p.team_logo)}${esc(p.team_name || p.team)}</div>
         <div class="stats">
           <div class="stat hl"><div class="k">KDA</div><div class="v big">${esc(p.kda)}</div></div>
@@ -290,7 +316,7 @@ function h2h(v) {
       <div class="tn big">${esc(t.short)}</div>
       <div class="tf">${esc(t.name)}</div>
       <div class="rec big"><b>${t.wins}</b> W - ${t.losses} L</div>
-      ${t.star ? `<div class="star">${img(t.star.photo)}<div><div class="k">Top player · KDA ${esc(t.star.kda)}</div><div class="n name">${esc(t.star.name)}</div><div class="s">${esc(LANE[t.star.lane] || "")} · ${esc(t.star.kda_line)}</div></div></div>` : ""}
+      ${t.star ? `<div class="star">${photo(t.star, "")}<div style="min-width:0"><div class="k">Top player · KDA ${esc(t.star.kda)}</div><div class="n name fit">${esc(t.star.name)}</div><div class="s">${esc(LANE[t.star.lane] || "")} · ${esc(t.star.kda_line)}</div></div></div>` : ""}
       ${t.heroes.length ? `<div class="heroes">${t.heroes.map((h) => `<div class="hero" title="${esc(h.name)}">${img(h.image)}</div>`).join("")}</div>` : ""}
     </div>`;
   const cmp = (label, x, y, show = (n) => n) => {
@@ -351,9 +377,9 @@ function allstar(v) {
     <div class="card empty anim" ${delay(i + 1)}><div class="photo">—<div class="laneTag">${laneIcon(p.lane)}${esc(p.label)}</div></div>
       <div class="info"><div class="pname">&nbsp;</div></div></div>` : `
     <div class="card anim" ${delay(i + 1)}>
-      <div class="photo">${img(p.photo, "p")}<div class="laneTag">${laneIcon(p.lane)}${esc(p.label)}</div>${img(p.team_logo, "tlogo")}</div>
+      <div class="photo">${photo(p)}<div class="laneTag">${laneIcon(p.lane)}${esc(p.label)}</div>${img(p.team_logo, "tlogo")}</div>
       <div class="info">
-        <div class="pname name">${esc(p.name)}</div>
+        <div class="pname name fit">${esc(p.name)}</div>
         <div class="meta">${esc(p.team)} · ${p.games} game${p.games === 1 ? "" : "s"}</div>
         <div class="val"><span class="n big">${esc(p.kda)}</span><span class="d">KDA<br>${esc(p.kda_line)}</span></div>
       </div>
@@ -364,10 +390,10 @@ function allstar(v) {
 function duel(v) {
   const [a, b] = v.players;
   const side = (p, i) => `
-    <div class="dside">${img(p.photo, "p")}
+    <div class="dside ${i ? "r" : ""}">${photo(p)}
       <div class="who" style="${i ? "text-align:right" : ""}">
         <div class="t" style="${i ? "justify-content:flex-end" : ""}">${img(p.team_logo)}${esc(p.team_name || p.team)}</div>
-        <div class="n">${esc(p.name)}</div>
+        <div class="n fit">${esc(p.name)}</div>
         <div class="hs" style="${i ? "justify-content:flex-end" : ""}">${p.heroes.map((h) => img(h.image, "", `title="${esc(h.name)}"`)).join("")}</div>
       </div></div>`;
   // lowerBetter: fewer deaths wins the row
@@ -400,14 +426,14 @@ function lower(v) {
   if (v.kind === "player") {
     const p = v.player;
     const st = (k, val, hl) => `<div class="st ${hl ? "hl" : ""}"><div class="k">${k}</div><div class="v">${esc(val)}</div></div>`;
-    return `<div class="lowerWrap"><div class="lower anim">${tag}${img(p.photo, "ph")}
-      <div class="who"><div class="n">${esc(p.name)}</div><div class="t">${img(p.team_logo)}${esc(p.team)}${p.lane ? ` · ${laneIcon(p.lane)}${esc(LANE[p.lane])}` : ""}</div></div>
+    return `<div class="lowerWrap"><div class="lower anim">${tag}${photo(p, "ph")}
+      <div class="who"><div class="n fit">${esc(p.name)}</div><div class="t">${img(p.team_logo)}${esc(p.team)}${p.lane ? ` · ${laneIcon(p.lane)}${esc(LANE[p.lane])}` : ""}</div></div>
       ${st("KDA", p.kda, true)}${st("K / D / A", `${p.kills}/${p.deaths}/${p.assists}`)}${st("Win rate", `${p.winrate}%`)}${st("MVP", p.mvp)}${st("Games", p.games)}
     </div></div>`;
   }
   const items = v.items.map((p) => `
-    <div class="ld"><div class="rk">${p.rank}</div>${img(p.photo, "p")}
-      <div><div class="n name">${esc(p.name)}</div><div class="t">${esc(p.team)}${p.lane ? ` · ${esc(LANE[p.lane])}` : ""}</div></div>
+    <div class="ld"><div class="rk">${p.rank}</div>${photo(p)}
+      <div style="min-width:0"><div class="n name fit">${esc(p.name)}</div><div class="t">${esc(p.team)}${p.lane ? ` · ${esc(LANE[p.lane])}` : ""}</div></div>
       <div class="v">${esc(p.value)}</div></div>`).join("");
   return `<div class="lowerWrap"><div class="lower anim"><div class="tag"><b>${esc(v.title)}</b><span>${esc(v.division)}</span></div>${items}</div></div>`;
 }
@@ -423,10 +449,11 @@ function render(view) {
   sceneEl.className = `pos-${view.position || "center"}`;
   document.documentElement.style.setProperty("--c", view.color || "#f2b155");
   sceneEl.innerHTML = (RENDER[view.scene] || (() => ""))(view);
+  const fitted = fitText(sceneEl);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
   const imgs = [...sceneEl.querySelectorAll("img")].filter((i) => !i.complete);
   const ready = Promise.race([Promise.all(imgs.map((i) => new Promise((r) => { i.onload = i.onerror = r; }))), new Promise((r) => setTimeout(r, 1200))]);
-  return ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => sceneEl.classList.add("show"))));
+  return Promise.all([ready, fitted]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => sceneEl.classList.add("show"))));
 }
 
 function leave() {

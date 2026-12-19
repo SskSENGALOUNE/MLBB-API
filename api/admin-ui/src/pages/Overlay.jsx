@@ -81,8 +81,8 @@ export default function Overlay() {
 
   async function onAir(c = cfg) {
     setBusy(true);
-    try { await showOverlay(c); toast.ok("On air"); }
-    catch (err) { toast.error(err.message); }
+    try { await showOverlay(c); toast.ok("On air"); return true; }
+    catch (err) { toast.error(err.message); return false; }
     finally { setBusy(false); }
   }
   async function savePreset() {
@@ -162,7 +162,7 @@ export default function Overlay() {
           {/* 2. check and go */}
           <div className="space-y-3">
             <Step n="3" label="Check & go on air">
-              <OverlayPreview {...preview} />
+              <OverlayPreview {...preview} onAir={() => onAir()} busy={busy} label={`${SCENES[cfg.scene]?.label} · ${preview.view?.title || ""}`} />
               <div className="flex items-center justify-between gap-2">
                 <Button variant="ghost" size="sm" onClick={savePreset} disabled={!!preview.error || !cfg.tournament_id}>
                   <Bookmark /> Save preset
