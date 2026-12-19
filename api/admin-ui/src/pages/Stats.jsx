@@ -6,6 +6,17 @@ import { localUrl, cn } from "@/lib/utils";
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
 const CATEGORY = { men: "Men", women: "Women", mixed: "Mixed" };
+// A tournament without a division counts as mixed
+const divOf = (t) => (t && CATEGORY[t.category] ? t.category : "mixed");
+const DIV_STYLE = {
+  men: { on: "border-sky-500 bg-sky-500 text-white", dot: "bg-sky-400" },
+  women: { on: "border-pink-500 bg-pink-500 text-white", dot: "bg-pink-400" },
+  mixed: { on: "border-primary bg-primary text-primary-foreground", dot: "bg-primary" },
+};
+// What this browser last looked at on the Stats page (viewing only; never changes what Live records)
+const VIEW_KEY = "stats.view";
+const readView = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; } catch { return {}; } };
+const saveView = (v) => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* storage off */ } };
 const fmtTime = (s) => s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "-";
 // created_at is stored as UTC ("YYYY-MM-DD HH:MM:SS"); show it in Laos time
 const fmtLaos = (utc) => {
@@ -144,6 +155,8 @@ export default function Stats() {
   const toast = useToast();
   const [tournaments, setTournaments] = useState([]);
   const [tid, setTid] = useState("");
+  const [div, setDiv] = useState("women"); // division picked first, then a tournament of it
+  useEffect(() => { if (tid) saveView({ tid }); }, [tid]);
   const [round, setRound] = useState("");
   const [data, setData] = useState({ players: [], games: [], rounds: [], topPicks: [], topBans: [], teams: [], totals: null });
   const [loading, setLoading] = useState(true);
@@ -158,7 +171,11 @@ export default function Stats() {
     api("/api/tournaments")
       .then(({ tournaments, activeId }) => {
         setTournaments(tournaments);
-        setTid(String(activeId || tournaments[0]?.id || ""));
+        // last tournament viewed here if it still exists, else the one being recorded
+        const saved = readView().tid;
+        const pick = tournaments.find((t) => String(t.id) === String(saved)) || tournaments.find((t) => t.id === activeId) || tournaments[0];
+        setTid(String(pick?.id || ""));
+        setDiv(divOf(pick));
       })
       .catch((err) => toast.error(err.message));
     api("/api/registry/teams")
@@ -415,12 +432,39 @@ export default function Stats() {
         </Card>
       )}
 
-      {/* filters: tournament + round apply to every tab */}
+      {/* filters: division → tournament → round, for every tab. Viewing only: the tournament
+          being recorded is set on the Live page and isn't changed from here. */}
+      {tournaments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {["men", "women", "mixed"].map((d) => {
+            const list = tournaments.filter((t) => divOf(t) === d);
+            const on = div === d;
+            return (
+              <button key={d} type="button" disabled={!list.length}
+                onClick={() => {
+                  setDiv(d);
+                  if (divOf(tournaments.find((t) => String(t.id) === tid)) === d) return;
+                  // switch to this division's recording tournament, else the one with most games
+                  const pick = list.find((t) => t.active) || [...list].sort((a, b) => (b.games || 0) - (a.games || 0))[0];
+                  if (pick) { setTid(String(pick.id)); setRound(""); setPage(1); }
+                }}
+                className={cn("flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                  on ? DIV_STYLE[d].on : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                {!on && <span className={cn("size-2 rounded-full", DIV_STYLE[d].dot)} />}
+                {CATEGORY[d]}
+                <span className={cn("rounded px-1.5 text-[11px] tabular-nums", on ? "bg-black/20" : "bg-secondary")}>{list.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-wrap gap-3">
-        <div className="min-w-48 flex-1">
+        <div className="min-w-48 flex-[2]">
           <Select value={tid} onChange={(e) => { setTid(e.target.value); setRound(""); setPage(1); }}>
-            {tournaments.map((t) => (
-              <option key={t.id} value={t.id}>{t.name || "(no name)"}{CATEGORY[t.category] ? ` · ${CATEGORY[t.category]}` : ""}{t.active ? " · Active" : ""}{t.record ? "" : " · Stats off"}</option>
+            {tournaments.filter((t) => divOf(t) === div).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name || "(no name)"}{` · ${t.games || 0} games`}{t.active ? " · ● Recording" : ""}{t.record ? "" : " · Stats off"}
+              </option>
             ))}
           </Select>
         </div>
