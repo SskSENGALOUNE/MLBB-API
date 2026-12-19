@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Radio, Bookmark, Trash2, Pencil, Trophy, User, Swords, Tv } from "lucide-react";
+import { Radio, Bookmark, Trash2, Pencil, Trophy, User, Swords, Tv, Flame, ListOrdered, Star, PanelBottom, Crosshair, Repeat } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,12 +10,12 @@ import { CopyId } from "@/components/CopyId";
 import { useToast } from "@/components/ui/toast";
 import { OverlayPreview } from "@/components/OverlayPreview";
 import { SceneFields } from "@/components/OverlayDialog";
-import { OBS_PATH, SCENES, showOverlay, useOverlayState, usePreview } from "@/lib/overlay";
+import { OBS_PATH, SCENES, LOOP_INTERVALS, showOverlay, playLoop, useOverlayState, usePreview } from "@/lib/overlay";
 
 const DIVISION = { men: "Men", women: "Women", mixed: "Mixed" };
 const divOf = (t) => (t && DIVISION[t.category] ? t.category : "mixed");
 const DIV_ON = { men: "border-sky-500 bg-sky-500 text-white", women: "border-pink-500 bg-pink-500 text-white", mixed: "border-primary bg-primary text-primary-foreground" };
-const SCENE_ICON = { top5: Trophy, player: User, h2h: Swords };
+const SCENE_ICON = { top5: Trophy, player: User, h2h: Swords, duel: Crosshair, heroes: Flame, standings: ListOrdered, allstar: Star, lower: PanelBottom };
 // Start on the tournament last viewed on the Stats page
 const lastStatsTid = () => { try { return JSON.parse(localStorage.getItem("stats.view"))?.tid; } catch { return null; } };
 
@@ -54,7 +54,30 @@ export default function Overlay() {
     const pick = list.find((t) => t.active) || [...list].sort((a, b) => (b.games || 0) - (a.games || 0))[0];
     if (pick) setCfg((c) => ({ ...c, tournament_id: pick.id, round: "" }));
   }
-  const setScene = (scene) => setCfg((c) => ({ ...c, scene, metric: c.metric || "kills", game_id: c.game_id || "", teams: c.teams || ["", ""] }));
+  // keep what was picked for other scenes, so switching back and forth loses nothing
+  // (two-team scenes start with the top 2 teams, Lane Duel with Mid)
+  const setScene = (scene) => setCfg((c) => ({
+    ...c, scene, metric: c.metric || "kills", game_id: c.game_id || "",
+    teams: c.teams?.[0] && c.teams?.[1] ? c.teams : [data.teams[0]?.short || "", data.teams[1]?.short || ""],
+    hero_kind: c.hero_kind || "both", lane: c.lane || "mid", lower_kind: c.lower_kind || "player", position: c.position || "center",
+  }));
+
+  // ---- loop: tick presets, pick seconds, play ----
+  const [picked, setPicked] = useState([]);
+  const [interval, setIntervalSecs] = useState(10);
+  const togglePick = (id) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  async function startLoop() {
+    setBusy(true);
+    try { await playLoop(picked, interval); toast.ok(`Loop on air · ${picked.length} presets every ${interval}s`); }
+    catch (err) { toast.error(err.message); }
+    finally { setBusy(false); }
+  }
+  async function renamePreset(p) {
+    const name = window.prompt("Preset name", p.name);
+    if (name == null) return;
+    try { await api(`/api/overlay/presets/${p.id}`, { method: "POST", body: { name } }); reload(); }
+    catch (err) { toast.error(err.message); }
+  }
 
   async function onAir(c = cfg) {
     setBusy(true);
@@ -118,12 +141,13 @@ export default function Overlay() {
             </Step>
 
             <Step n="2" label="Scene">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {Object.entries(SCENES).map(([k, s]) => {
                   const Icon = SCENE_ICON[k];
                   return (
                     <button key={k} type="button" onClick={() => setScene(k)}
-                      className={cn("flex flex-col items-center gap-1 rounded-lg border px-2 py-3 text-sm font-medium transition-colors",
+                      title={s.hint}
+                      className={cn("flex flex-col items-center gap-1 rounded-lg border px-1 py-2.5 text-xs font-medium transition-colors",
                         cfg.scene === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-secondary")}>
                       <Icon className="size-5" />
                       {s.label}
@@ -158,6 +182,18 @@ export default function Overlay() {
           <CardTitle>Presets</CardTitle>
           <span className="text-xs text-muted-foreground">Prepared before the show · one click to go on air</span>
         </CardHeader>
+        {presets.length > 1 && (
+          <div className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm">
+            <Repeat className="size-4 text-primary" />
+            <span className="text-muted-foreground">Loop: tick 2+ presets, then</span>
+            <Select value={String(interval)} onChange={(e) => setIntervalSecs(Number(e.target.value))} className="h-8 w-32 text-xs">
+              {LOOP_INTERVALS.map((s) => <option key={s} value={String(s)}>every {s} s</option>)}
+            </Select>
+            <Button size="sm" disabled={busy || picked.length < 2} onClick={startLoop} className="ml-auto bg-red-600 text-white hover:bg-red-600/90">
+              <Repeat /> Play loop ({picked.length})
+            </Button>
+          </div>
+        )}
         <CardContent className="space-y-2">
           {presets.length === 0 && (
             <p className="py-6 text-center text-sm text-muted-foreground">No presets yet — set up a scene above and press “Save preset”</p>
@@ -165,12 +201,21 @@ export default function Overlay() {
           {presets.map((p) => {
             const Icon = SCENE_ICON[p.cfg.scene] || Tv;
             const t = tournaments.find((x) => x.id === p.cfg.tournament_id);
-            const live = state?.on && JSON.stringify(state.cfg) === JSON.stringify(p.cfg);
+            const inLoop = state?.loop?.ids?.[state.loop.index] === p.id;
+            const live = state?.on && (inLoop || (!state.loop && JSON.stringify(state.cfg) === JSON.stringify(p.cfg)));
+            const order = picked.indexOf(p.id);
             return (
               <div key={p.id} className={cn("flex items-center gap-3 rounded-lg border border-border p-2.5", live && "border-red-500/60 bg-red-500/10")}>
+                {presets.length > 1 && (
+                  <button type="button" onClick={() => togglePick(p.id)} title="Add to loop"
+                    className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold",
+                      order >= 0 ? "border-primary bg-primary text-primary-foreground" : "border-border text-transparent hover:border-primary/60")}>
+                    {order >= 0 ? order + 1 : "·"}
+                  </button>
+                )}
                 <Icon className="size-5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{p.name}</div>
+                  <button type="button" onClick={() => renamePreset(p)} title="Rename" className="block max-w-full truncate text-left text-sm font-medium hover:underline">{p.name}</button>
                   <div className="truncate text-xs text-muted-foreground">{[t?.name, p.cfg.round || "All rounds"].filter(Boolean).join(" · ")}</div>
                 </div>
                 <Button size="icon" variant="ghost" onClick={() => editPreset(p)} title="Load into the editor"><Pencil /></Button>

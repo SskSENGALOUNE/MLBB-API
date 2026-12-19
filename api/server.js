@@ -1800,11 +1800,12 @@ const statsOverlay = require("./src/statsOverlay")({
   getSettings: () => settings, saveSettings, defaultAccent: DEFAULT_ACCENT
 });
 const overlayError = (res, err) => res.status(400).json({ error: err.message });
+setInterval(() => statsOverlay.tick(), 1000).unref(); // auto-hide + preset loop
 // Public: the OBS browser source page and what it should show right now
 app.get(["/overlay/stats", "/stats-overlay"], (req, res) => res.sendFile(path.join(__dirname, "public", "stats-overlay.html")));
 app.get("/overlay-data/stats", (req, res) => res.json(statsOverlay.publicState()));
 // Admin (any logged-in user)
-app.get("/api/overlay", (req, res) => res.json({ state: statsOverlay.adminState(), presets: statsOverlay.presets(), metrics: statsOverlay.METRICS }));
+app.get("/api/overlay", (req, res) => res.json({ state: statsOverlay.adminState(), presets: statsOverlay.presets(), metrics: statsOverlay.METRICS, loopIntervals: statsOverlay.LOOP_INTERVALS }));
 app.get("/api/overlay/preview", (req, res) => {
   try { res.json({ view: statsOverlay.resolve(statsOverlay.cleanCfg(JSON.parse(String(req.query.cfg || "{}")))) }); }
   catch (err) { overlayError(res, err); }
@@ -1814,9 +1815,17 @@ app.post("/api/overlay/show", (req, res) => {
   catch (err) { overlayError(res, err); }
 });
 app.post("/api/overlay/hide", (req, res) => res.json({ state: statsOverlay.hide() }));
+app.post("/api/overlay/loop", (req, res) => {
+  try { res.json({ state: statsOverlay.playLoop(req.body?.ids, req.body?.interval) }); }
+  catch (err) { overlayError(res, err); }
+});
 app.post("/api/overlay/presets", (req, res) => {
   try { res.json({ preset: statsOverlay.savePreset(req.body?.name, req.body?.cfg), presets: statsOverlay.presets() }); }
   catch (err) { overlayError(res, err); }
+});
+app.post("/api/overlay/presets/:id", (req, res) => {
+  if (!statsOverlay.renamePreset(req.params.id, req.body?.name)) return res.status(404).json({ error: "ไม่พบ preset" });
+  res.json({ presets: statsOverlay.presets() });
 });
 app.delete("/api/overlay/presets/:id", (req, res) => {
   if (!statsOverlay.removePreset(req.params.id)) return res.status(404).json({ error: "ไม่พบ preset" });

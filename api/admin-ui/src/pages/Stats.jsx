@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trophy, Trash2, BarChart3, ChartNoAxesColumn, Tv } from "lucide-react";
+import { Trophy, Trash2, BarChart3, ChartNoAxesColumn, Tv, Swords } from "lucide-react";
 import { api } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 
@@ -124,14 +124,17 @@ function RankingCards({ players, teamLogos, onSelect, onOverlay }) {
 }
 
 // Top Pick / Top Ban as a ranked list: hero image + name, % bar of games, count
-function HeroList({ title, items, kind }) {
+function HeroList({ title, items, kind, onOverlay }) {
   const ban = kind === "ban";
   const max = Math.max(1, ...items.map((h) => (ban ? h.bans : h.picks)));
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className={ban ? "text-red-400" : "text-primary"}>{title}</CardTitle>
-        <span className="text-[11px] text-muted-foreground">{ban ? "bans · % of games" : "picks · % of games · win %"}</span>
+        <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          {ban ? "bans · % of games" : "picks · % of games · win %"}
+          {onOverlay && items.length > 0 && <OverlayBtn onClick={onOverlay} />}
+        </span>
       </CardHeader>
       <CardContent className="space-y-1">
         {items.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No data yet</p>}
@@ -561,7 +564,13 @@ export default function Stats() {
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Team ranking</CardTitle>
-            <OverlayBtn label="Team vs Team on overlay" onClick={() => toOverlay({ scene: "h2h", teams: [data.teams[0]?.short || "", data.teams[1]?.short || ""] })} />
+            <div className="flex items-center gap-1">
+              <OverlayBtn label="Standings on overlay" onClick={() => toOverlay({ scene: "standings" })} />
+              <button type="button" title="Team vs Team on overlay" onClick={() => toOverlay({ scene: "h2h", teams: [data.teams[0]?.short || "", data.teams[1]?.short || ""] })}
+                className="inline-flex items-center rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-red-500/15 hover:text-red-400">
+                <Swords className="size-4" />
+              </button>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -606,7 +615,10 @@ export default function Stats() {
       )}
               {laneLeaders.length > 0 && (
           <Card>
-            <CardHeader><CardTitle>Best per lane (KDA)</CardTitle></CardHeader>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle>Best per lane (KDA)</CardTitle>
+              <OverlayBtn label="All-Star on overlay" onClick={() => toOverlay({ scene: "allstar" })} />
+            </CardHeader>
             <CardContent className="space-y-1">
               {laneLeaders.map(({ lane, player }) => (
                 <button key={lane} type="button" onClick={() => setDetail(player)}
@@ -733,8 +745,8 @@ export default function Stats() {
       {tab === "heroes" && !loading && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <HeroList title="Top Pick" items={data.topPicks || []} kind="pick" />
-            <HeroList title="Top Ban" items={data.topBans || []} kind="ban" />
+            <HeroList title="Top Pick" items={data.topPicks || []} kind="pick" onOverlay={() => toOverlay({ scene: "heroes", hero_kind: "pick" })} />
+            <HeroList title="Top Ban" items={data.topBans || []} kind="ban" onOverlay={() => toOverlay({ scene: "heroes", hero_kind: "ban" })} />
           </div>
           {data.players.length > 0 && (
           <Card>

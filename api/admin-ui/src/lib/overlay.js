@@ -8,7 +8,16 @@ export const SCENES = {
   top5: { label: "Top 5", hint: "Leaderboard of 5 players" },
   player: { label: "Player", hint: "One player's card" },
   h2h: { label: "Team vs Team", hint: "Compare 2 teams" },
+  duel: { label: "Lane Duel", hint: "2 players, same lane" },
+  heroes: { label: "Hero Meta", hint: "Top picks / bans" },
+  standings: { label: "Standings", hint: "Team table" },
+  allstar: { label: "All-Star", hint: "Best player per lane" },
+  lower: { label: "Lower-third", hint: "Small bar at the bottom" },
 };
+export const LANES = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+export const POSITIONS = { center: "Center (full)", left: "Left (small)", right: "Right (small)" };
+export const HERO_KINDS = { both: "Picks + Bans", pick: "Top Picks", ban: "Top Bans" };
+export const LOOP_INTERVALS = [5, 8, 10, 15, 20, 30, 60];
 export const METRICS = { kills: "Top Kills", kda: "Top KDA", assists: "Top Assists", damage_avg: "Top Damage", mvp: "Top MVP" };
 export const HIDE_AFTER = [
   { v: 0, label: "Stay until HIDE" },
@@ -31,6 +40,13 @@ export async function hideOverlay() {
   return r.state;
 }
 
+// Rotate through presets until HIDE
+export async function playLoop(ids, interval) {
+  const r = await api("/api/overlay/loop", { method: "POST", body: { ids, interval } });
+  changed();
+  return r.state;
+}
+
 // Polls every 3 s (and right away after a change) while mounted
 export function useOverlayState() {
   const [data, setData] = useState({ state: null, presets: [] });
@@ -38,7 +54,7 @@ export function useOverlayState() {
     let alive = true;
     const load = () => api("/api/overlay").then((d) => alive && setData(d)).catch(() => {});
     load();
-    const i = setInterval(load, 3000);
+    const i = setInterval(load, 2000);
     window.addEventListener("overlay-changed", load);
     return () => { alive = false; clearInterval(i); window.removeEventListener("overlay-changed", load); };
   }, []);

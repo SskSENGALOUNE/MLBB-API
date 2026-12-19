@@ -59,12 +59,14 @@ function OnAirBar() {
   const toast = useToast();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!state?.on || !state.hideAt) return;
+    if (!state?.on || !(state.hideAt || state.loop)) return;
     const i = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(i);
-  }, [state?.on, state?.hideAt]);
+  }, [state?.on, state?.hideAt, state?.loop]);
   if (!state?.on) return null;
   const left = state.hideAt ? Math.max(0, Math.ceil((state.hideAt - now) / 1000)) : 0;
+  const loop = state.loop;
+  const next = loop ? Math.max(0, Math.ceil((loop.nextAt - now) / 1000)) : 0;
   async function hide() {
     try { await hideOverlay(); } catch (err) { toast.error(err.message); }
   }
@@ -72,7 +74,8 @@ function OnAirBar() {
     <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-red-500/40 bg-red-600/15 px-4 py-2 text-sm backdrop-blur md:px-8">
       <span className="inline-block size-2.5 animate-pulse rounded-full bg-red-500" />
       <span className="font-bold text-red-400">ON AIR</span>
-      <span className="min-w-0 flex-1 truncate">{state.label}</span>
+      <span className="min-w-0 flex-1 truncate">{loop ? `${loop.current || state.label}` : state.label}</span>
+      {loop && <span className="tabular-nums text-xs text-muted-foreground">Loop {loop.index + 1}/{loop.count} · next in {next}s</span>}
       {left > 0 && <span className="tabular-nums text-xs text-muted-foreground">hides in {left}s</span>}
       <Button size="sm" onClick={hide} className="bg-red-600 text-white hover:bg-red-600/90">
         <EyeOff /> HIDE

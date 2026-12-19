@@ -109,6 +109,95 @@
   .bar i:first-child { background: var(--c); }
   .bar i:last-child { background: rgba(255,255,255,.55); }
 
+  /* ---- position: smaller panel on the left / right, the game stays visible ---- */
+  #scene.pos-left .panel { left: 60px; transform: translate(0, -50%) scale(0.6); transform-origin: left center; }
+  #scene.pos-right .panel { left: auto; right: 60px; transform: translate(0, -50%) scale(0.6); transform-origin: right center; }
+
+  /* ---- Hero meta ---- */
+  .meta2 { display: grid; gap: 26px; }
+  .meta2.both { grid-template-columns: 1fr 1fr; width: 1560px; }
+  .meta2.single { grid-template-columns: 1fr; width: 960px; }
+  .hcol { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 26px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .hcol h3 { font-family: "Anton", sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .hcol h3 span { font-family: "Oswald", sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
+  .hcol.ban h3 { color: #f87171; }
+  .hrow { display: grid; grid-template-columns: 44px 92px 1fr auto; gap: 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .hrow:first-of-type { border-top: 0; }
+  .hrow .rk { font-family: "Anton", sans-serif; font-size: 40px; color: var(--muted); text-align: center; }
+  .hrow:first-of-type .rk { color: var(--c); }
+  .hrow img { width: 92px; height: 92px; border-radius: 14px; object-fit: cover; }
+  .hcol.ban .hrow img { filter: grayscale(.85); }
+  .hrow .hn { font-size: 32px; font-weight: 700; line-height: 1.1; }
+  .hrow .hb { margin-top: 8px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .hrow .hb i { display: block; height: 100%; background: var(--c); border-radius: 5px; }
+  .hcol.ban .hrow .hb i { background: #ef4444; }
+  .hrow .hv { text-align: right; font-size: 18px; color: var(--muted); }
+  .hrow .hv b { display: block; font-family: "Anton", sans-serif; font-weight: 400; font-size: 46px; color: #fff; line-height: 1; }
+  .hrow .hv em { font-style: normal; color: #4ade80; }
+
+  /* ---- Standings ---- */
+  .stand { width: 1300px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 16px 30px 20px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .srow { display: grid; grid-template-columns: 60px 64px 1fr 90px 90px 90px 230px 110px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 30px; }
+  .srow.th { border-top: 0; font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 6px 0; }
+  .srow .rk { font-family: "Anton", sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
+  .srow.top .rk { color: var(--c); }
+  .srow img { width: 56px; height: 56px; object-fit: contain; }
+  .srow .tn b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 36px; margin-right: 12px; }
+  .srow .tn span { font-size: 22px; color: var(--muted); }
+  .srow .c { text-align: center; font-family: "Anton", sans-serif; }
+  .srow .wr { display: flex; align-items: center; gap: 12px; font-family: "Anton", sans-serif; }
+  .srow .wr .bar { flex: 1; }
+  .srow .wr .bar i:first-child { background: var(--c); }
+
+  /* ---- All-star ---- */
+  .card .laneTag { position: absolute; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; font-family: "Anton", sans-serif; font-size: 34px; text-transform: uppercase; text-shadow: 0 3px 10px rgba(0,0,0,.8); }
+  .card .laneTag img { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.8)); }
+  .card.empty .photo { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 22px; }
+
+  /* ---- Lane duel ---- */
+  .duel { width: 1600px; display: grid; grid-template-columns: 420px 1fr 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .dside { position: relative; min-height: 620px; }
+  .dside img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(9,12,20,.97)); }
+  .dside .who { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: 22px; }
+  .dside .who .n { font-family: "Anton", sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dside .who .t { display: flex; align-items: center; gap: 10px; font-size: 24px; color: rgba(255,255,255,.85); }
+  .dside .who .t img { width: 40px; height: 40px; object-fit: contain; }
+  .dside .who .hs { display: flex; gap: 8px; margin-top: 12px; }
+  .dside .who .hs img { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); }
+  .dmid { padding: 30px 40px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .dmid .vs { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 64px; }
+  .dmid .vs img { width: 60px; height: 60px; }
+  .dmid .cmp .r { grid-template-columns: 110px 1fr 110px; font-size: 34px; }
+  .dmid .cmp .k { font-size: 18px; }
+  .cmp .r span.win { color: var(--c); }
+
+  /* ---- Lower-third ---- */
+  .lowerWrap { position: absolute; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; }
+  .lower { display: flex; align-items: stretch; height: 132px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.55); white-space: nowrap; }
+  .lower .tag { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 0 24px; background: var(--c); color: #0b0f19; min-width: 150px; }
+  .lower .tag img { height: 54px; width: auto; }
+  .lower .tag b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
+  .lower .tag span { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .lower .ph { width: 132px; height: 132px; object-fit: cover; object-position: top; background: rgba(255,255,255,.04); }
+  .lower .who { display: flex; flex-direction: column; justify-content: center; padding: 0 28px 0 22px; border-right: 1px solid var(--line); }
+  .lower .who .n { font-family: "Anton", sans-serif; font-size: 50px; line-height: 1.02; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  .lower .who .t { display: flex; align-items: center; gap: 8px; font-size: 22px; color: rgba(255,255,255,.8); text-transform: uppercase; }
+  .lower .who .t img { width: 30px; height: 30px; object-fit: contain; }
+  .lower .st { display: flex; flex-direction: column; justify-content: center; padding: 0 26px; border-right: 1px solid var(--line); }
+  .lower .st:last-child { border-right: 0; }
+  .lower .st .k { font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .lower .st .v { font-family: "Anton", sans-serif; font-size: 48px; line-height: 1.05; }
+  .lower .st.hl .v { color: var(--c); }
+  .lower .ld { display: flex; align-items: center; gap: 16px; padding: 0 28px 0 16px; border-right: 1px solid var(--line); }
+  .lower .ld:last-child { border-right: 0; }
+  .lower .ld .rk { font-family: "Anton", sans-serif; font-size: 52px; color: var(--muted); width: 34px; text-align: center; }
+  .lower .ld:nth-child(2) .rk { color: var(--c); }
+  .lower .ld img.p { width: 84px; height: 108px; object-fit: cover; object-position: top; border-radius: 12px; }
+  .lower .ld .n { font-size: 32px; font-weight: 700; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .lower .ld .t { font-size: 18px; color: var(--muted); text-transform: uppercase; }
+  .lower .ld .v { font-family: "Anton", sans-serif; font-size: 58px; color: var(--c); margin-left: 6px; }
+
   /* preview frame inside the admin: keep a hint of the game behind */
   body.preview { background: #0d1117; }
   body.preview #empty { display: flex; }
@@ -228,7 +317,102 @@ function h2h(v) {
     </div></div>`;
 }
 
-const RENDER = { top5, player, h2h };
+function heroes(v) {
+  const col = (list, kind) => {
+    const max = Math.max(1, ...list.map((h) => h.count));
+    const rows = list.map((h, i) => `
+      <div class="hrow"><div class="rk">${i + 1}</div>${img(h.image)}
+        <div><div class="hn name">${esc(h.name)}</div><div class="hb"><i style="width:${(h.count / max) * 100}%"></i></div></div>
+        <div class="hv"><b>${h.count}</b>${h.rate}% of games${kind === "pick" ? ` · <em>${h.win_rate}% W</em>` : ""}</div>
+      </div>`).join("");
+    return `<div class="hcol ${kind} anim" ${delay(kind === "pick" ? 1 : 2)}><h3>${kind === "pick" ? "Top Picks" : "Top Bans"}<span>${v.games} games</span></h3>${rows || `<div class="hv">No data</div>`}</div>`;
+  };
+  const both = v.kind === "both";
+  return `<div class="panel">${header(v)}<div class="meta2 ${both ? "both" : "single"}">
+    ${v.kind !== "ban" ? col(v.picks, "pick") : ""}${v.kind !== "pick" ? col(v.bans, "ban") : ""}</div></div>`;
+}
+
+function standings(v) {
+  const rows = v.teams.map((t, i) => `
+    <div class="srow ${i === 0 ? "top" : ""} anim" ${delay(i + 1)}>
+      <div class="rk">${t.rank}</div>${img(t.logo) || "<div></div>"}
+      <div class="tn"><b>${esc(t.short)}</b><span class="name">${esc(t.name !== t.short ? t.name : "")}</span></div>
+      <div class="c">${t.games}</div><div class="c">${t.wins}</div><div class="c">${t.losses}</div>
+      <div class="wr"><div class="bar"><i style="width:${t.winrate}%"></i></div>${t.winrate}%</div>
+      <div class="c">${esc(t.kills_per_game)}</div>
+    </div>`).join("");
+  return `<div class="panel">${header(v)}<div class="stand anim" ${delay(1)}>
+    <div class="srow th"><div>#</div><div></div><div>Team</div><div class="c">G</div><div class="c">W</div><div class="c">L</div><div>Win rate</div><div class="c">Kills/G</div></div>
+    ${rows}</div></div>`;
+}
+
+function allstar(v) {
+  const cards = v.lanes.map((p, i) => p.empty ? `
+    <div class="card empty anim" ${delay(i + 1)}><div class="photo">—<div class="laneTag">${laneIcon(p.lane)}${esc(p.label)}</div></div>
+      <div class="info"><div class="pname">&nbsp;</div></div></div>` : `
+    <div class="card anim" ${delay(i + 1)}>
+      <div class="photo">${img(p.photo, "p")}<div class="laneTag">${laneIcon(p.lane)}${esc(p.label)}</div>${img(p.team_logo, "tlogo")}</div>
+      <div class="info">
+        <div class="pname name">${esc(p.name)}</div>
+        <div class="meta">${esc(p.team)} · ${p.games} game${p.games === 1 ? "" : "s"}</div>
+        <div class="val"><span class="n big">${esc(p.kda)}</span><span class="d">KDA<br>${esc(p.kda_line)}</span></div>
+      </div>
+    </div>`).join("");
+  return `<div class="panel top5">${header(v)}<div class="cards">${cards}</div></div>`;
+}
+
+function duel(v) {
+  const [a, b] = v.players;
+  const side = (p, i) => `
+    <div class="dside">${img(p.photo, "p")}
+      <div class="who" style="${i ? "text-align:right" : ""}">
+        <div class="t" style="${i ? "justify-content:flex-end" : ""}">${img(p.team_logo)}${esc(p.team_name || p.team)}</div>
+        <div class="n">${esc(p.name)}</div>
+        <div class="hs" style="${i ? "justify-content:flex-end" : ""}">${p.heroes.map((h) => img(h.image, "", `title="${esc(h.name)}"`)).join("")}</div>
+      </div></div>`;
+  // lowerBetter: fewer deaths wins the row
+  const row = (label, x, y, show = (n) => n, lowerBetter = false) => {
+    const nx = parseFloat(x) || 0, ny = parseFloat(y) || 0, sum = nx + ny || 1;
+    const aWins = lowerBetter ? nx < ny : nx > ny, bWins = lowerBetter ? ny < nx : ny > nx;
+    return `<div class="cmp"><div class="k">${label}</div><div class="r"><span class="big ${aWins ? "win" : ""}">${esc(show(x))}</span>
+      <div class="bar"><i style="width:${(nx / sum) * 100}%"></i><i style="width:${(ny / sum) * 100}%"></i></div><span class="big ${bWins ? "win" : ""}">${esc(show(y))}</span></div></div>`;
+  };
+  return `<div class="panel">${header({ ...v, title: `Lane Duel ${v.lane_label}` })}
+    <div class="duel anim" ${delay(1)}>
+      ${side(a, 0)}
+      <div class="dmid">
+        <div class="vs big">${laneIcon(v.lane)} VS</div>
+        ${row("KDA", a.kda, b.kda)}
+        ${row("Kills / game", a.kills_pg, b.kills_pg)}
+        ${row("Deaths / game", a.deaths_pg, b.deaths_pg, (n) => n, true)}
+        ${row("Assists / game", a.assists_pg, b.assists_pg)}
+        ${row("Avg damage", a.damage_raw, b.damage_raw, (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n))}
+        ${row("Win rate", a.winrate, b.winrate, (n) => `${n}%`)}
+      </div>
+      ${side(b, 1)}
+    </div></div>`;
+}
+
+function lower(v) {
+  const tag = v.tournament_logo
+    ? `<div class="tag">${img(v.tournament_logo)}<span>${esc(v.round || v.division)}</span></div>`
+    : `<div class="tag"><b>${esc(v.division)}</b><span>${esc(v.round || "Player stats")}</span></div>`;
+  if (v.kind === "player") {
+    const p = v.player;
+    const st = (k, val, hl) => `<div class="st ${hl ? "hl" : ""}"><div class="k">${k}</div><div class="v">${esc(val)}</div></div>`;
+    return `<div class="lowerWrap"><div class="lower anim">${tag}${img(p.photo, "ph")}
+      <div class="who"><div class="n">${esc(p.name)}</div><div class="t">${img(p.team_logo)}${esc(p.team)}${p.lane ? ` · ${laneIcon(p.lane)}${esc(LANE[p.lane])}` : ""}</div></div>
+      ${st("KDA", p.kda, true)}${st("K / D / A", `${p.kills}/${p.deaths}/${p.assists}`)}${st("Win rate", `${p.winrate}%`)}${st("MVP", p.mvp)}${st("Games", p.games)}
+    </div></div>`;
+  }
+  const items = v.items.map((p) => `
+    <div class="ld"><div class="rk">${p.rank}</div>${img(p.photo, "p")}
+      <div><div class="n name">${esc(p.name)}</div><div class="t">${esc(p.team)}${p.lane ? ` · ${esc(LANE[p.lane])}` : ""}</div></div>
+      <div class="v">${esc(p.value)}</div></div>`).join("");
+  return `<div class="lowerWrap"><div class="lower anim"><div class="tag"><b>${esc(v.title)}</b><span>${esc(v.division)}</span></div>${items}</div></div>`;
+}
+
+const RENDER = { top5, player, h2h, heroes, standings, allstar, duel, lower };
 let shownRev = null;
 let busy = Promise.resolve();
 
@@ -236,6 +420,7 @@ function render(view) {
   sceneEl.className = "";
   if (!view) { sceneEl.innerHTML = ""; emptyEl.textContent = PREVIEW ? "Nothing to show" : ""; return; }
   emptyEl.textContent = "";
+  sceneEl.className = `pos-${view.position || "center"}`;
   document.documentElement.style.setProperty("--c", view.color || "#f2b155");
   sceneEl.innerHTML = (RENDER[view.scene] || (() => ""))(view);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
