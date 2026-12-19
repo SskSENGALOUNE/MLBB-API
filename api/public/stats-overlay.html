@@ -17,6 +17,27 @@
   #scene.bg-clear .chip, #scene.bg-clear .lower .tag { text-shadow: none; }
   #scene.bg-clear img { filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
   #scene.bg-clear .hb, #scene.bg-clear .bar { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.5); }
+  /* full: a finished broadcast graphic that covers the whole screen */
+  #scene.bg-full { --panel: rgba(255,255,255,.045); --fade: rgba(10,14,26,.92); --tile: rgba(255,255,255,.05); --shadow: 0 24px 60px rgba(0,0,0,.45); --edge: rgba(255,255,255,.1); --muted: rgba(255,255,255,.62); }
+  .bd { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .5s ease;
+    background:
+      radial-gradient(ellipse 60% 70% at 8% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%),
+      radial-gradient(ellipse 55% 65% at 100% 100%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%),
+      linear-gradient(160deg, #0b1020 0%, #070a14 55%, #0a0f1e 100%); }
+  .show .bd { opacity: 1; }
+  .leave .bd { opacity: 0; transition-duration: .35s; }
+  .bd::before { content: ""; position: absolute; inset: 0; opacity: .5;
+    background: repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.018) 46px 48px); }
+  .bd::after { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.5px) 0 0 / 28px 28px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000); mask-image: linear-gradient(90deg, transparent 40%, #000); }
+  .bd .wm { position: absolute; right: -120px; top: 50%; transform: translateY(-50%); width: 760px; height: 760px; object-fit: contain; opacity: .06; filter: grayscale(1) brightness(2); }
+  .bd .band { position: absolute; left: -60px; bottom: 74px; width: 760px; height: 10px; background: var(--c); transform: skewX(-30deg); box-shadow: 0 0 30px color-mix(in srgb, var(--c) 60%, transparent); }
+  .bd .band.b2 { bottom: 54px; width: 420px; height: 6px; opacity: .55; }
+  .bd .band.t { left: auto; right: -60px; bottom: auto; top: 64px; width: 520px; }
+  .bd .band.t.b2 { top: 84px; width: 280px; }
+  .bd .foot { position: absolute; right: 64px; bottom: 44px; font-size: 22px; letter-spacing: .3em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+  .bd .foot b { color: var(--c); font-weight: 500; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
   body { font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; color: #fff; }
@@ -454,6 +475,12 @@ function lower(v) {
   return `<div class="lowerWrap"><div class="lower anim"><div class="tag"><b>${esc(v.title)}</b><span>${esc(v.division)}</span></div>${items}</div></div>`;
 }
 
+// Full-screen graphic background: division-colour glows, stripes, tournament logo watermark
+function backdrop(v) {
+  return `<div class="bd">${img(v.tournament_logo, "wm")}<i class="band"></i><i class="band b2"></i><i class="band t"></i><i class="band t b2"></i>
+    ${v.scene === "lower" ? "" : `<div class="foot">${esc(v.tournament)}${v.division ? ` · <b>${esc(v.division)}</b>` : ""}</div>`}</div>`;
+}
+
 const RENDER = { top5, player, h2h, heroes, standings, allstar, duel, lower };
 let shownRev = null;
 let busy = Promise.resolve();
@@ -465,7 +492,7 @@ function render(view) {
   fit();
   sceneEl.className = `pos-${view.position || "center"} bg-${view.bg || "clear"}`;
   document.documentElement.style.setProperty("--c", view.color || "#f2b155");
-  sceneEl.innerHTML = (RENDER[view.scene] || (() => ""))(view);
+  sceneEl.innerHTML = (view.bg === "full" ? backdrop(view) : "") + (RENDER[view.scene] || (() => ""))(view);
   const fitted = fitText(sceneEl);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
   const imgs = [...sceneEl.querySelectorAll("img")].filter((i) => !i.complete);

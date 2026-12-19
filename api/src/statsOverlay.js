@@ -14,7 +14,7 @@ const METRICS = {
 const SCENES = ["top5", "player", "h2h", "heroes", "standings", "allstar", "duel", "lower"];
 const HIDE_AFTER = [0, 10, 15, 30, 60];
 const POSITIONS = ["center", "left", "right"];
-const BACKGROUNDS = ["clear", "glass", "solid"];
+const BACKGROUNDS = ["clear", "full", "glass", "solid"];
 const LOOP_INTERVALS = [5, 8, 10, 15, 20, 30, 60];
 const LANES = ["exp", "jungle", "mid", "roam", "gold"];
 const LANE_LABEL = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
@@ -51,6 +51,8 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     // the lower-third always sits at the bottom
     if (scene !== "lower") cfg.position = POSITIONS.includes(raw.position) ? raw.position : "center";
     cfg.bg = BACKGROUNDS.includes(raw.bg) ? raw.bg : "clear";
+    // a full-screen graphic fills the frame: always centred, and a lower-third keeps its own bar
+    if (cfg.bg === "full") { if (scene === "lower") cfg.bg = "solid"; else cfg.position = "center"; }
     if (scene === "top5") cfg.metric = METRICS[raw.metric] ? raw.metric : "kills";
     if (scene === "player") cfg.game_id = needPlayer(raw);
     if (scene === "h2h") cfg.teams = twoTeams(raw);

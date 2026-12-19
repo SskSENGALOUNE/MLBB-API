@@ -79,7 +79,7 @@ export function SceneFields({ cfg, onChange, players = [], teams = [] }) {
         </>
       )}
       {cfg.scene === "h2h" && twoTeams}
-      {cfg.scene !== "lower" && (
+      {cfg.scene !== "lower" && cfg.bg !== "full" && (
         <Field label="Position">
           <Select value={cfg.position || "center"} onChange={(e) => set({ position: e.target.value })}>
             {Object.entries(POSITIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -87,8 +87,8 @@ export function SceneFields({ cfg, onChange, players = [], teams = [] }) {
         </Field>
       )}
       <Field label="Background">
-        <Select value={cfg.bg || "clear"} onChange={(e) => set({ bg: e.target.value })}>
-          {Object.entries(BACKGROUNDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        <Select value={cfg.scene === "lower" && cfg.bg === "full" ? "solid" : cfg.bg || "clear"} onChange={(e) => set({ bg: e.target.value, ...(e.target.value === "full" ? { position: "center" } : {}) })}>
+          {Object.entries(BACKGROUNDS).filter(([k]) => !(k === "full" && cfg.scene === "lower")).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </Select>
       </Field>
       <Field label="On screen">

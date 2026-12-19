@@ -16,7 +16,7 @@ export const SCENES = {
 };
 export const LANES = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 export const POSITIONS = { center: "Center (full)", left: "Left (small)", right: "Right (small)" };
-export const BACKGROUNDS = { clear: "Transparent", glass: "Glass (see-through)", solid: "Solid (dark)" };
+export const BACKGROUNDS = { clear: "Transparent (see the game)", full: "Full-screen graphic", glass: "Glass panels", solid: "Solid panels" };
 export const HERO_KINDS = { both: "Picks + Bans", pick: "Top Picks", ban: "Top Bans" };
 export const LOOP_INTERVALS = [5, 8, 10, 15, 20, 30, 60];
 export const METRICS = { kills: "Top Kills", kda: "Top KDA", assists: "Top Assists", damage_avg: "Top Damage", mvp: "Top MVP" };
