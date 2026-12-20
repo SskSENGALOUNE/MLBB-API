@@ -7,23 +7,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet" />
 <style>
-  :root { --c: #f2b155; --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
+  /* --c = the tournament theme colour (event red), --gold = the event's second colour, as in end-match / MVP */
+  :root { --c: #e30613; --gold: #f5b335; --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
   /* panel background, chosen per scene: clear (transparent, default) / glass / solid */
   #scene { --panel: transparent; --fade: transparent; --tile: rgba(255,255,255,.06); --shadow: none; --edge: transparent; }
-  #scene.bg-glass { --panel: rgba(9, 12, 20, 0.55); --fade: rgba(9, 12, 20, 0.6); --tile: rgba(255,255,255,.06); --shadow: 0 20px 50px rgba(0,0,0,.35); --edge: rgba(255,255,255,.12); }
-  #scene.bg-solid { --panel: rgba(9, 12, 20, 0.9); --fade: rgba(9, 12, 20, 0.95); --tile: rgba(255,255,255,.04); --shadow: 0 24px 60px rgba(0,0,0,.5); --edge: rgba(255,255,255,.08); }
+  #scene.bg-glass { --panel: rgba(16, 18, 24, 0.6); --fade: rgba(16, 18, 24, 0.65); --tile: rgba(255,255,255,.06); --shadow: 0 20px 50px rgba(0,0,0,.35); --edge: rgba(255,255,255,.12); }
+  #scene.bg-solid { --panel: rgba(16, 18, 24, 0.93); --fade: rgba(16, 18, 24, 0.97); --tile: rgba(255,255,255,.04); --shadow: 0 24px 60px rgba(0,0,0,.5); --edge: rgba(255,255,255,.08); }
   /* clear: no panels, so every text gets a dark outline glow to stay readable over the game */
   #scene.bg-clear { --muted: rgba(255,255,255,.88); --line: rgba(255,255,255,.22); text-shadow: 0 2px 6px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.95), 0 0 14px rgba(0,0,0,.55); }
   #scene.bg-clear .chip, #scene.bg-clear .lower .tag { text-shadow: none; }
   #scene.bg-clear img { filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
   #scene.bg-clear .hb, #scene.bg-clear .bar { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.5); }
   /* full: a finished broadcast graphic that covers the whole screen */
-  #scene.bg-full { --panel: rgba(255,255,255,.045); --fade: rgba(10,14,26,.92); --tile: rgba(255,255,255,.05); --shadow: 0 24px 60px rgba(0,0,0,.45); --edge: rgba(255,255,255,.1); --muted: rgba(255,255,255,.62); }
+  #scene.bg-full { --panel: rgba(255,255,255,.045); --fade: rgba(14,16,21,.94); --tile: rgba(255,255,255,.05); --shadow: 0 24px 60px rgba(0,0,0,.45); --edge: rgba(255,255,255,.1); --muted: rgba(255,255,255,.62); }
   .bd { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .5s ease;
     background:
       radial-gradient(ellipse 60% 70% at 8% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%),
       radial-gradient(ellipse 55% 65% at 100% 100%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%),
-      linear-gradient(160deg, #0b1020 0%, #070a14 55%, #0a0f1e 100%); }
+      linear-gradient(160deg, #16181d 0%, #0c0d10 55%, #131418 100%); }
   .show .bd { opacity: 1; }
   .leave .bd { opacity: 0; transition-duration: .35s; }
   .bd::before { content: ""; position: absolute; inset: 0; opacity: .5;
@@ -54,12 +55,17 @@
   .leave .anim { opacity: 0; transform: translateY(-20px); transition-duration: 0.3s; }
 
   .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  /* boxed backgrounds: a theme-red top edge on every panel (hero picks: gold) */
+  #scene:not(.bg-clear) :is(.h2h .box, .spot, .hcol, .stand, .duel) { border-top: 3px solid var(--c); }
+  #scene:not(.bg-clear) .hcol.pick { border-top-color: var(--gold); }
   .head { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; }
   .head .logo { height: 86px; width: auto; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
   .head .title { font-size: 84px; line-height: 0.95; text-transform: uppercase; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
-  .head .title b { color: var(--c); font-weight: 400; }
+  .head .title b { font-weight: 400; color: var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, #fff) 0%, var(--c) 60%, color-mix(in srgb, var(--c) 88%, #000) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  #scene.bg-clear .head .title b { filter: drop-shadow(0 2px 6px rgba(0,0,0,.9)); }
   .head .sub { margin-top: 6px; display: flex; gap: 10px; align-items: center; font-size: 24px; color: rgba(255,255,255,.85); text-transform: uppercase; letter-spacing: .06em; }
-  .chip { padding: 2px 12px; border-radius: 6px; background: var(--c); color: #0b0f19; font-weight: 700; font-size: 20px; }
+  .chip { padding: 2px 12px; border-radius: 4px; background: var(--c); color: #fff; font-weight: 700; font-size: 20px; transform: skewX(-12deg); }
+  .head .sub { border-left: 4px solid var(--gold); padding-left: 12px; }
   .dot { opacity: .4; }
 
   /* ---- Top 5 ---- */
@@ -137,7 +143,7 @@
   .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(255,255,255,.08); }
   .bar i { display: block; height: 100%; }
   .bar i:first-child { background: var(--c); }
-  .bar i:last-child { background: rgba(255,255,255,.55); }
+  .bar i:last-child { background: var(--gold); }
 
   /* ---- position: smaller panel on the left / right, the game stays visible ---- */
   #scene.pos-left .panel { left: 60px; transform: translate(0, -50%) scale(0.66); transform-origin: left center; }
@@ -159,20 +165,22 @@
   .hcol { background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 22px 26px; box-shadow: var(--shadow); }
   .hcol h3 { font-family: "Anton", sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
   .hcol h3 span { font-family: "Oswald", sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
-  .hcol.ban h3 { color: #f87171; }
+  .hcol.pick h3 { color: var(--gold); }
+  .hcol.ban h3 { color: var(--c); }
   .hrow { display: grid; grid-template-columns: 44px 92px 1fr auto; gap: 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   .hrow:first-of-type { border-top: 0; }
   .hrow .rk { font-family: "Anton", sans-serif; font-size: 40px; color: var(--muted); text-align: center; }
-  .hrow:first-of-type .rk { color: var(--c); }
+  .hcol.pick .hrow:first-of-type .rk { color: var(--gold); }
+  .hcol.ban .hrow:first-of-type .rk { color: var(--c); }
   .hrow img { width: 92px; height: 92px; border-radius: 14px; object-fit: cover; }
   .hcol.ban .hrow img { filter: grayscale(.85); }
   .hrow .hn { font-size: 32px; font-weight: 700; line-height: 1.1; }
   .hrow .hb { margin-top: 8px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; }
-  .hrow .hb i { display: block; height: 100%; background: var(--c); border-radius: 5px; }
-  .hcol.ban .hrow .hb i { background: #ef4444; }
+  .hrow .hb i { display: block; height: 100%; background: var(--gold); border-radius: 5px; }
+  .hcol.ban .hrow .hb i { background: var(--c); }
   .hrow .hv { text-align: right; font-size: 18px; color: var(--muted); }
   .hrow .hv b { display: block; font-family: "Anton", sans-serif; font-weight: 400; font-size: 46px; color: #fff; line-height: 1; }
-  .hrow .hv em { font-style: normal; color: #4ade80; }
+  .hrow .hv em { font-style: normal; color: var(--gold); }
 
   /* ---- Standings ---- */
   .stand { width: 1180px; background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 30px 20px; box-shadow: var(--shadow); }
@@ -217,7 +225,7 @@
   /* ---- Lower-third ---- */
   .lowerWrap { position: absolute; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; }
   .lower { display: flex; align-items: stretch; height: 132px; background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); white-space: nowrap; }
-  .lower .tag { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 0 24px; background: var(--c); color: #0b0f19; min-width: 150px; }
+  .lower .tag { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 0 24px; background: var(--c); color: #fff; min-width: 150px; text-shadow: 0 2px 6px rgba(0,0,0,.35); }
   .lower .tag img { height: 54px; width: auto; }
   .lower .tag b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
   .lower .tag span { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
@@ -491,7 +499,7 @@ function render(view) {
   emptyEl.textContent = "";
   fit();
   sceneEl.className = `pos-${view.position || "center"} bg-${view.bg || "clear"}`;
-  document.documentElement.style.setProperty("--c", view.color || "#f2b155");
+  document.documentElement.style.setProperty("--c", view.color || "#e30613");
   sceneEl.innerHTML = (view.bg === "full" ? backdrop(view) : "") + (RENDER[view.scene] || (() => ""))(view);
   const fitted = fitText(sceneEl);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)

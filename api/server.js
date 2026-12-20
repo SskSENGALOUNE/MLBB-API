@@ -278,6 +278,8 @@ migrateTournaments();
 // `team` is a registered team ({ id, short }) or a short name
 // 8634 -> "8.6K", 950 -> "950"
 function formatGold(n) {
+  // camp.total_money is already shortened upstream (e.g. "16.1k"); Number() of that is NaN
+  if (typeof n === "string" && /^\d+(\.\d+)?k$/i.test(n)) return n.toUpperCase();
   const v = Number(n) || 0;
   return v >= 1000 ? `${(v / 1000).toFixed(1)}K` : String(v);
 }
@@ -821,12 +823,15 @@ app.get("/win_mvp", async (req, res) => {
     const camps = (postData?.data?.camp_list || []).filter(c => c.campid === 1 || c.campid === 2);
     const players = (postData?.data?.hero_list || []).filter(p => !p.judger);
     const winCampData = camps.find(c => c.campid === winCamp);
-    if (!winCampData) return res.json({ error: "no winner yet" });
 
-    const winPlayers = players
+    // Always the same array + columns, winner or not: vMix learns the columns from the first
+    // response, so an { error } object mid-game left the Title fields with nothing to bind to.
+    const winPlayers = winCampData ? players
       .filter(p => p.campid === winCamp)
-      .map(p => ({ ...p, lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "" }));
-    const team = displayTeam(winCampData.campid, winCampData.team_name, winCampData.team_simple_name, winPlayers.map(p => p.roleid));
+      .map(p => ({ ...p, lane: playerLane(p.roleid) || seatLaneFor(p.roleid) || "" })) : [];
+    const team = winCampData
+      ? displayTeam(winCampData.campid, winCampData.team_name, winCampData.team_simple_name, winPlayers.map(p => p.roleid))
+      : { name: "", short: "", logo: "" };
 
     let mvp = winPlayers.find(p => p.mvp === true);
     if (!mvp && winPlayers.length > 0) {
@@ -840,6 +845,7 @@ app.get("/win_mvp", async (req, res) => {
     }
 
     res.json([{
+      status: winCampData ? "done" : "no winner yet",
       battle_id: battleId,
       game_time,
       team_name: team.name,
@@ -853,7 +859,7 @@ app.get("/win_mvp", async (req, res) => {
       mvp_kill: mvp?.kill_num || 0,
       mvp_death: mvp?.dead_num || 0,
       mvp_assist: mvp?.assist_num || 0,
-      mvp_gold: formatGold(mvp?.total_money),
+      mvp_gold: mvp ? formatGold(mvp.total_money) : "",
       mvp_rating: mvp?.score ?? 0,
       mvp_tp: mvp?.offered_rate ?? 0,
       mvp_damage: mvp?.total_damage || 0,

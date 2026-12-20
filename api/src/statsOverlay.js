@@ -19,7 +19,6 @@ const LOOP_INTERVALS = [5, 8, 10, 15, 20, 30, 60];
 const LANES = ["exp", "jungle", "mid", "roam", "gold"];
 const LANE_LABEL = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const DIVISION = { men: "Men", women: "Women", mixed: "Mixed" };
-const DIVISION_COLOR = { men: "#38bdf8", women: "#ec4899" };
 
 // Strip the host so the overlay loads images from whichever host served it
 const local = u => String(u || "").replace(/^https?:\/\/[^/]+/, "");
@@ -118,7 +117,8 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
       round: cfg.round || "",
       division: DIVISION[category],
       category,
-      color: DIVISION_COLOR[category] || (/^#[0-9a-f]{6}$/i.test(tour.accent || "") ? tour.accent : defaultAccent)
+      // the tournament's theme colour (set in /admin/tournaments), same as the draft / end-match / MVP overlays
+      color: /^#[0-9a-f]{6}$/i.test(tour.accent || "") ? tour.accent : defaultAccent
     };
     const playerCard = p => ({
       game_id: p.game_id, name: p.name || p.game_id, team: p.team_short || "", team_logo: logos[p.team_short] || "",
