@@ -504,7 +504,8 @@ function render(view) {
   const fitted = fitText(sceneEl);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
   const imgs = [...sceneEl.querySelectorAll("img")].filter((i) => !i.complete);
-  const ready = Promise.race([Promise.all(imgs.map((i) => new Promise((r) => { i.onload = i.onerror = r; }))), new Promise((r) => setTimeout(r, 1200))]);
+  // listeners, not onload/onerror: those would replace the inline onerror that hides a broken image
+  const ready = Promise.race([Promise.all(imgs.map((i) => new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }); }))), new Promise((r) => setTimeout(r, 1200))]);
   return Promise.all([ready, fitted]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => sceneEl.classList.add("show"))));
 }
 

@@ -308,12 +308,31 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     return false;
   }
 
-  // Called every second by the server: auto-hide and the loop
+  // What is on air follows the data: a game recorded (or a name fixed) while a scene is up changes
+  // the numbers on screen. Checked every REFRESH_MS; a new rev only when the view really changed.
+  const REFRESH_MS = 5000;
+  let checkedAt = 0;
+  function refresh() {
+    const st = state();
+    if (!st.on || !st.cfg || cache.rev !== st.rev || !cache.view) return false;
+    let view;
+    try { view = resolve(st.cfg); } catch { return false; } // keep what is on screen
+    if (JSON.stringify(view) === JSON.stringify(cache.view)) return false;
+    st.rev++;
+    cache = { rev: st.rev, view };
+    return true;
+  }
+
+  // Called every second by the server: auto-hide, the loop, and live data
   function tick() {
     const st = state(), pl = loop();
     let dirty = false;
     if (pl.on && Date.now() >= pl.nextAt) { advance(); dirty = true; }
     if (!pl.on && st.on && hideAt(st) && Date.now() >= hideAt(st)) { st.on = false; st.rev++; dirty = true; }
+    if (Date.now() - checkedAt >= REFRESH_MS) {
+      checkedAt = Date.now();
+      try { if (refresh()) dirty = true; } catch { /* never break the tick */ }
+    }
     if (dirty) saveSettings();
   }
 
@@ -338,7 +357,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     publicState() {
       const st = state();
       if (!st.on || !st.cfg) return { rev: st.rev, on: false };
-      if (cache.rev !== st.rev) {
+      if (cache.rev !== st.rev || !cache.view) {
         try { cache = { rev: st.rev, view: resolve(st.cfg) }; }
         catch { cache = { rev: st.rev, view: null }; }
       }
