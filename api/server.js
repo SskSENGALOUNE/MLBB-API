@@ -189,10 +189,12 @@ function matchInfo() {
 
 // Save every player's line from one finished game, when the active tournament has recording on.
 // Safe to call repeatedly: the same game (battle id) is only stored once. Never throws.
-function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0) {
+// A game an admin deleted stays deleted unless byHand (the Record buttons).
+function recordFinishedGame(battleId, rawPlayers, winCamp, camps, gameTime = 0, byHand = false) {
   try {
     const tour = activeTournament();
     if (!tour?.id || !tour.record) return { skipped: "off" };
+    if (!byHand && store.records.wasDeleted(battleId)) return { skipped: "deleted", inserted: 0 };
 
     const mi = matchInfo();
 
@@ -1846,7 +1848,7 @@ app.delete("/api/overlay/presets/:id", (req, res) => {
 
 // Fetch one finished game's result from the MLBB API and record it in the active tournament.
 // Shared by the server's auto-recorder and /api/records/capture. Throws apiError on failure.
-async function captureGame(battleId) {
+async function captureGame(battleId, byHand = false) {
   const postRes = await axios.post(`${API_BASE}/postdata?authkey=${AUTHKEY}&battleid=${battleId}`);
   const d = postRes.data;
   if (d.code !== 0) throw apiError(`MLBB API error ${d.code}: ${d.message}`, 503);
@@ -1854,7 +1856,7 @@ async function captureGame(battleId) {
   if (!winCamp) throw apiError("เกมนี้ยังไม่จบ (ยังไม่มีผู้ชนะ)", 400);
   const camps = (d.data.camp_list || []).filter(c => c.campid === 1 || c.campid === 2).sort((a, b) => a.campid - b.campid);
   const players = (d.data.hero_list || []).filter(p => !p.judger);
-  const result = recordFinishedGame(battleId, players, winCamp, camps, d?.data?.game_time || 0);
+  const result = recordFinishedGame(battleId, players, winCamp, camps, d?.data?.game_time || 0, byHand);
   if (result.error) throw apiError(result.error, 500);
   return result;
 }
@@ -1868,7 +1870,7 @@ app.post("/api/records/capture", liveOnly, async (req, res) => {
     if (asked && !/^\d{5,25}$/.test(asked)) return res.status(400).json({ error: "Battle ID ไม่ถูกต้อง" });
     const battleId = asked || await getLatestBattleId();
     if (!battleId) return res.status(400).json({ error: "ยังไม่มีเกม (หา Battle ID ไม่ได้)" });
-    const result = await captureGame(battleId);
+    const result = await captureGame(battleId, true);
     res.json({ battle_id: battleId, inserted: result.inserted || 0, duplicate: !!result.duplicate });
   } catch (error) {
     console.error("Error in /api/records/capture:", error.message);

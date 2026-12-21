@@ -75,3 +75,15 @@ test("moving games to another round", () => {
   assert.equal(store.records.setGamesRound(tid, ["100001"], null), 1);
   assert.deepEqual(store.records.roundNames(tid), ["Grand Final"]);
 });
+
+test("a deleted game is remembered until it is recorded by hand again", () => {
+  assert.equal(store.records.wasDeleted("100004"), false);
+  assert.equal(store.records.removeGame(tid + 99, "100004"), 0); // not this tournament's game
+  assert.equal(store.records.wasDeleted("100004"), false);
+  assert.equal(store.records.removeGame(tid, "100004"), 2);
+  assert.equal(store.records.wasDeleted("100004"), true);
+  assert.equal(store.records.recordedIn("100004"), null);
+  play("100004", "AAA", ["1", 4, 0, 2, 1], "BBB", ["2", 1, 4, 1, 1], true);
+  assert.equal(store.records.wasDeleted("100004"), false);
+  assert.equal(store.records.recordedIn("100004"), tid);
+});

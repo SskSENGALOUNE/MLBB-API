@@ -154,6 +154,12 @@ const STATS_SCHEMA = `
     ban_order INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (battle_id, campid, ban_order)
   );
+
+  -- Games an admin deleted. Automatic recording skips them; recording one by hand clears the mark.
+  CREATE TABLE IF NOT EXISTS deleted_games (
+    battle_id  TEXT PRIMARY KEY,
+    deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `;
 
 // v1 kept everything per player row (tournament_id, team_short, round_name ... repeated 10x per game)
@@ -459,6 +465,9 @@ const records = {
   hasGame: (tournamentId, battleId) =>
     !!db.prepare("SELECT 1 FROM games WHERE tournament_id = ? AND battle_id = ?").get(tournamentId, String(battleId)),
 
+  // Did an admin delete this game?
+  wasDeleted: battleId => !!db.prepare("SELECT 1 FROM deleted_games WHERE battle_id = ?").get(String(battleId)),
+
   // Save one finished game: the game, its two sides and every player row. A game already saved
   // (in any tournament) is left alone. meta: round_id, round_name, match_no, game_no, game_time.
   // rows: campid, team_short, team_name, game_id, player_name, hero_id, lane, kills ... mvp, win.
@@ -473,6 +482,7 @@ const records = {
       db.prepare(`INSERT INTO games (battle_id, tournament_id, round_id, round_name, match_no, game_no, game_time, win_campid)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(bid, tournamentId, roundId, meta?.round_name || "", meta?.match_no || "",
         meta?.game_no || "", Number(meta?.game_time) || 0, winRow ? Number(winRow.campid) : null);
+      db.prepare("DELETE FROM deleted_games WHERE battle_id = ?").run(bid);
 
       const side = db.prepare(`INSERT INTO game_teams (battle_id, campid, team_id, team_short, team_name, win) VALUES (?, ?, ?, ?, ?, ?)`);
       for (const campid of [1, 2]) {
@@ -565,7 +575,8 @@ const records = {
     return db.transaction(() => {
       const n = db.prepare(`SELECT COUNT(*) n FROM player_records p JOIN games g ON g.battle_id = p.battle_id
         WHERE g.tournament_id = ? AND g.battle_id = ?`).get(tournamentId, bid).n;
-      db.prepare("DELETE FROM games WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, bid);
+      const gone = db.prepare("DELETE FROM games WHERE tournament_id = ? AND battle_id = ?").run(tournamentId, bid).changes;
+      if (gone) db.prepare("INSERT OR IGNORE INTO deleted_games (battle_id) VALUES (?)").run(bid);
       return n;
     })();
   }
