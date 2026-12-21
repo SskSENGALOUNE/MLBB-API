@@ -11,7 +11,7 @@ const METRICS = {
   damage_avg: { label: "Top Damage", unit: "Avg damage", fmt: v => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v || 0)) },
   mvp: { label: "Top MVP", unit: "MVP", fmt: v => String(v || 0) }
 };
-const SCENES = ["top5", "player", "h2h", "heroes", "standings", "allstar", "duel", "lower"];
+const SCENES = ["top5", "player", "h2h", "heroes", "standings", "allstar", "duel", "lower", "fmvp"];
 const HIDE_AFTER = [0, 10, 15, 30, 60];
 const POSITIONS = ["center", "left", "right"];
 const BACKGROUNDS = ["clear", "full", "glass", "solid"];
@@ -55,6 +55,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     if (scene === "top5") cfg.metric = METRICS[raw.metric] ? raw.metric : "kills";
     if (scene === "player") cfg.game_id = needPlayer(raw);
     if (scene === "h2h") cfg.teams = twoTeams(raw);
+    if (scene === "fmvp") { cfg.teams = twoTeams(raw); cfg.game_id = needPlayer(raw); }
     if (scene === "heroes") cfg.hero_kind = ["both", "pick", "ban"].includes(raw.hero_kind) ? raw.hero_kind : "both";
     if (scene === "duel") {
       cfg.teams = twoTeams(raw);
@@ -79,6 +80,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     switch (cfg.scene) {
       case "top5": return withDiv(METRICS[cfg.metric]?.label || "Top 5");
       case "player": return `Player · ${playerName(cfg.game_id)}`;
+      case "fmvp": return `Finals MVP · ${playerName(cfg.game_id)}`;
       case "h2h": return `${cfg.teams[0]} vs ${cfg.teams[1]}`;
       case "heroes": return withDiv(cfg.hero_kind === "pick" ? "Top Picks" : cfg.hero_kind === "ban" ? "Top Bans" : "Hero Meta");
       case "standings": return withDiv("Team Standings");
@@ -87,6 +89,67 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
       case "lower": return cfg.lower_kind === "player" ? `Lower-third · ${playerName(cfg.game_id)}` : `Lower-third · ${METRICS[cfg.metric]?.label}`;
       default: return cfg.scene;
     }
+  }
+
+  // ---- Finals MVP: one series = the games two teams played against each other in a round ----
+  const pairKey = (a, b) => [a, b].sort().join("\n");
+  // Every match-up in the games, the latest played first: { teams, wins, games (oldest first) }
+  function seriesList(games) {
+    const map = new Map();
+    for (const g of [...games].reverse()) { // agg.games is newest first
+      const [x, y] = g.teams;
+      if (!x?.short || !y?.short || x.short === y.short) continue;
+      const key = pairKey(x.short, y.short);
+      const s = map.get(key) || { teams: [x.short, y.short], wins: [0, 0], games: [] };
+      map.delete(key); map.set(key, s); // keep the order by the last game played
+      s.games.push(g);
+      const w = g.teams.find(t => t.win);
+      if (w) s.wins[s.teams.indexOf(w.short)]++;
+    }
+    return [...map.values()].reverse().map(s => (s.wins[1] > s.wins[0]
+      ? { ...s, teams: [s.teams[1], s.teams[0]], wins: [s.wins[1], s.wins[0]] } : s)); // the winner first
+  }
+  // Everyone who played the series, best first: the winning team, then game MVPs, KDA, teamfight %
+  function seriesPlayers(series, rows) {
+    const tp = new Map(rows.map(r => [`${r.battle_id}:${r.game_id}`, r.tp]));
+    const map = new Map();
+    for (const g of series.games) for (const t of g.teams) for (const p of t.players) {
+      const s = map.get(p.game_id) || { game_id: p.game_id, team_short: t.short, kills: 0, deaths: 0, assists: 0, damage: 0, mvp: 0, tps: [], lanes: {}, games: [] };
+      map.set(p.game_id, s);
+      s.name = p.name || s.name; s.photo = p.photo || s.photo || "";
+      s.kills += p.kills; s.deaths += p.deaths; s.assists += p.assists; s.damage += p.damage;
+      const mvp = !!(p.mvp && t.win); // the game names an MVP on each side; only the winning one counts here
+      s.mvp += mvp ? 1 : 0;
+      if (p.lane) s.lanes[p.lane] = (s.lanes[p.lane] || 0) + 1;
+      const v = tp.get(`${g.battle_id}:${p.game_id}`);
+      if (v != null) s.tps.push(v);
+      s.games.push({ battle_id: g.battle_id, hero: p.hero_image, hero_name: p.hero_name, win: !!t.win, mvp, k: p.kills, d: p.deaths, a: p.assists });
+    }
+    const side = p => (series.wins[0] > series.wins[1] && p.team_short === series.teams[0] ? 0 : 1);
+    return [...map.values()].map(p => ({
+      ...p, lane: Object.keys(p.lanes).sort((a, b) => p.lanes[b] - p.lanes[a])[0] || "",
+      kda: (p.kills + p.assists) / (p.deaths || 1), damage_avg: Math.round(p.damage / p.games.length),
+      tp_avg: p.tps.length ? Math.round(p.tps.reduce((s, v) => s + v, 0) / p.tps.length) : null
+    })).sort((a, b) => side(a) - side(b) || b.mvp - a.mvp || b.kda - a.kda || (b.tp_avg || 0) - (a.tp_avg || 0));
+  }
+  const findSeries = (list, [a, b]) => list.find(s => pairKey(...s.teams) === pairKey(String(a || ""), String(b || "")));
+
+  // For the admin's pickers: which match-ups there are, which games count, who to suggest
+  function finals(tournamentId, round, teams) {
+    if (!store.tournaments.get(tournamentId)) throw new Error("ไม่พบทัวร์นาเมนต์");
+    const list = seriesList(aggregateRecords(tournamentId, round).games);
+    const s = findSeries(list, teams) || list[0];
+    return {
+      matches: list.map(m => ({ teams: m.teams, wins: m.wins, games: m.games.length })),
+      series: s ? {
+        teams: s.teams, wins: s.wins,
+        games: s.games.map(g => ({ battle_id: g.battle_id, round: g.round_name, created_at: g.created_at, winner: g.teams.find(t => t.win)?.short || "" })),
+        players: seriesPlayers(s, store.records.rows(tournamentId, round)).map(p => ({
+          game_id: p.game_id, name: p.name || p.game_id, team: p.team_short, lane: p.lane, photo: local(p.photo), games: p.games.length,
+          kda: p.kda.toFixed(2), kda_line: `${p.kills}/${p.deaths}/${p.assists}`, tp: p.tp_avg, mvp: p.mvp
+        }))
+      } : null
+    };
   }
 
   // ---- what the overlay draws ----
@@ -160,6 +223,27 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
             ...playerStats(p),
             recent: p.recent.map(g => ({ win: g.win, mvp: g.mvp, hero: local(g.hero_image), k: g.kills, d: g.deaths, a: g.assists, vs: g.vs }))
           }
+        };
+      }
+
+      case "fmvp": {
+        const s = findSeries(seriesList(agg.games), cfg.teams);
+        if (!s) throw new Error(`${cfg.teams[0]} กับ ${cfg.teams[1]} ยังไม่เคยเจอกันในรอบนี้`);
+        const p = seriesPlayers(s, rows).find(x => String(x.game_id) === cfg.game_id);
+        if (!p) throw new Error("ผู้เล่นคนนี้ไม่ได้ลงแข่งในคู่นี้");
+        return {
+          ...head, title: "Finals MVP",
+          player: {
+            ...playerCard(p), team_name: teamNames[p.team_short] || p.team_short,
+            kda: p.kda.toFixed(2), kills: p.kills, deaths: p.deaths, assists: p.assists,
+            damage_avg: METRICS.damage_avg.fmt(p.damage_avg), tp: p.tp_avg, mvp: p.mvp
+          },
+          series: { teams: s.teams.map((short, i) => ({ short, logo: logos[short] || "", wins: s.wins[i] })), games: s.games.length },
+          // every game of the series, so a game the player sat out still shows as a gap
+          games: s.games.map((g, i) => {
+            const x = p.games.find(y => y.battle_id === g.battle_id);
+            return x ? { n: i + 1, hero: local(x.hero), hero_name: x.hero_name, win: x.win, mvp: x.mvp, k: x.k, d: x.d, a: x.a } : { n: i + 1, out: true };
+          })
         };
       }
 
@@ -351,7 +435,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
   return {
     METRICS: Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [k, m.label])),
     LOOP_INTERVALS,
-    cleanCfg, resolve, labelOf, tick, adminState,
+    cleanCfg, resolve, finals, labelOf, tick, adminState,
 
     // what the overlay page polls (public)
     publicState() {

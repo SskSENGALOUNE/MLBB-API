@@ -1772,7 +1772,8 @@ function aggregateRecords(tournamentId, roundName) {
       hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "",
       photo: getPlayerImage(Number(r.game_id)) || ""
     });
-    if (r.mvp) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_name: heroName(r.hero_id), hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
+    // MLBB names an MVP on each side; the game's MVP is the winning side's
+    if (r.mvp && r.win) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_name: heroName(r.hero_id), hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
   }
   // Banned heroes per game and side, in draft order
   for (const b of store.records.banRows(tournamentId, roundName)) {
@@ -1814,6 +1815,11 @@ app.get("/overlay-data/stats", (req, res) => res.json(statsOverlay.publicState()
 app.get("/api/overlay", (req, res) => res.json({ state: statsOverlay.adminState(), presets: statsOverlay.presets(), metrics: statsOverlay.METRICS, loopIntervals: statsOverlay.LOOP_INTERVALS }));
 app.get("/api/overlay/preview", (req, res) => {
   try { res.json({ view: statsOverlay.resolve(statsOverlay.cleanCfg(JSON.parse(String(req.query.cfg || "{}")))) }); }
+  catch (err) { overlayError(res, err); }
+});
+// Finals MVP: the match-ups of a round, and the games + suggested players of the chosen one
+app.get("/api/overlay/finals", (req, res) => {
+  try { res.json(statsOverlay.finals(Number(req.query.tournament_id), String(req.query.round || ""), [req.query.a, req.query.b])); }
   catch (err) { overlayError(res, err); }
 });
 app.post("/api/overlay/show", (req, res) => {
@@ -1900,6 +1906,18 @@ app.post("/api/records/games/:battleId/team", liveOnly, (req, res) => {
   const changed = store.records.setGameTeam(tournamentId, req.params.battleId, campid, team.short, team.name);
   if (!changed) return res.status(404).json({ error: "ไม่พบเกมนี้ในสถิติ" });
   res.json({ changed, short: team.short, name: team.name });
+});
+
+// Move saved games to another round. body: { tournament_id, battle_ids: [], round_id | null }
+app.post("/api/records/games/round", liveOnly, (req, res) => {
+  const tournamentId = Number(req.body?.tournament_id);
+  const ids = (Array.isArray(req.body?.battle_ids) ? req.body.battle_ids : []).map(String).filter(id => /^\d{5,25}$/.test(id));
+  const roundId = req.body?.round_id ? Number(req.body.round_id) : null;
+  if (!tournamentId || !ids.length) return res.status(400).json({ error: "เลือกเกมก่อน" });
+  if (roundId && !store.rounds.get(roundId)) return res.status(404).json({ error: "ไม่พบรอบ" });
+  const changed = store.records.setGamesRound(tournamentId, ids, roundId);
+  if (!changed) return res.status(404).json({ error: "ไม่พบเกมนี้ในสถิติ" });
+  res.json({ changed, round: roundId ? store.rounds.get(roundId).name : "" });
 });
 
 // Remove one saved game (fix a mistake / a wrong matchup)

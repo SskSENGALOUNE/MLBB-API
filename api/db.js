@@ -550,6 +550,15 @@ const records = {
       : 0;
   },
 
+  // Move recorded games to another round (roundId null = no round). Returns games changed.
+  setGamesRound(tournamentId, battleIds, roundId) {
+    const round = roundId ? rounds.get(roundId) : null;
+    if (roundId && !round) return 0;
+    const stmt = db.prepare("UPDATE games SET round_id = ?, round_name = ? WHERE tournament_id = ? AND battle_id = ?");
+    return db.transaction(() => battleIds.reduce((n, id) =>
+      n + stmt.run(round?.id ?? null, round?.name ?? "", tournamentId, String(id)).changes, 0))();
+  },
+
   // Delete one game; its sides, player rows and bans go with it. Returns player rows removed.
   removeGame(tournamentId, battleId) {
     const bid = String(battleId);

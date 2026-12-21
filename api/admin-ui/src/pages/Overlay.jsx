@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Radio, Bookmark, Trash2, Pencil, Trophy, User, Swords, Tv, Flame, ListOrdered, Star, PanelBottom, Crosshair, Repeat } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Radio, Bookmark, Trash2, Pencil, Trophy, User, Swords, Tv, Flame, ListOrdered, Star, PanelBottom, Crosshair, Repeat, Award } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
@@ -15,7 +15,7 @@ import { OBS_PATH, SCENES, LOOP_INTERVALS, showOverlay, playLoop, useOverlayStat
 const DIVISION = { men: "Men", women: "Women", mixed: "Mixed" };
 const divOf = (t) => (t && DIVISION[t.category] ? t.category : "mixed");
 const DIV_ON = { men: "border-sky-500 bg-sky-500 text-white", women: "border-pink-500 bg-pink-500 text-white", mixed: "border-primary bg-primary text-primary-foreground" };
-const SCENE_ICON = { top5: Trophy, player: User, h2h: Swords, duel: Crosshair, heroes: Flame, standings: ListOrdered, allstar: Star, lower: PanelBottom };
+const SCENE_ICON = { top5: Trophy, player: User, h2h: Swords, duel: Crosshair, heroes: Flame, standings: ListOrdered, allstar: Star, lower: PanelBottom, fmvp: Award };
 // Start on the tournament last viewed on the Stats page
 const lastStatsTid = () => { try { return JSON.parse(localStorage.getItem("stats.view"))?.tid; } catch { return null; } };
 
@@ -56,8 +56,17 @@ export default function Overlay() {
   }
   // keep what was picked for other scenes, so switching back and forth loses nothing
   // (two-team scenes start with the top 2 teams, Lane Duel with Mid)
-  const setScene = (scene) => setCfg((c) => ({
-    ...c, scene, metric: c.metric || "kills", game_id: c.game_id || "",
+  // The Finals MVP card is made for a full-screen graphic; the background comes back when leaving it
+  const bgBefore = useRef(undefined);
+  function setScene(scene) {
+    if (scene === cfg.scene) return;
+    let bg = cfg.bg;
+    if (scene === "fmvp") { bgBefore.current = cfg.bg; bg = "full"; }
+    else if (cfg.scene === "fmvp") bg = bgBefore.current;
+    pickScene(scene, bg);
+  }
+  const pickScene = (scene, bg) => setCfg((c) => ({
+    ...c, scene, bg, metric: c.metric || "kills", game_id: c.game_id || "",
     teams: c.teams?.[0] && c.teams?.[1] ? c.teams : [data.teams[0]?.short || "", data.teams[1]?.short || ""],
     hero_kind: c.hero_kind || "both", lane: c.lane || "mid", lower_kind: c.lower_kind || "player", position: c.position || "center",
   }));
@@ -141,7 +150,7 @@ export default function Overlay() {
             </Step>
 
             <Step n="2" label="Scene">
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {Object.entries(SCENES).map(([k, s]) => {
                   const Icon = SCENE_ICON[k];
                   return (

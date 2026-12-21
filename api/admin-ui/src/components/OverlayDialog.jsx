@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { OverlayPreview } from "@/components/OverlayPreview";
+import { FinalsFields } from "@/components/FinalsFields";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { METRICS, HIDE_AFTER, SCENES, LANES, POSITIONS, BACKGROUNDS, HERO_KINDS, showOverlay, usePreview } from "@/lib/overlay";
@@ -46,6 +47,7 @@ export function SceneFields({ cfg, onChange, players = [], teams = [] }) {
   );
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      {cfg.scene === "fmvp" && <FinalsFields cfg={cfg} onChange={onChange} />}
       {cfg.scene === "top5" && metricField}
       {cfg.scene === "player" && playerField}
       {cfg.scene === "heroes" && (

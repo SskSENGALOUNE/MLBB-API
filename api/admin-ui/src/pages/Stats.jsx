@@ -254,6 +254,25 @@ export default function Stats() {
   const [bfLoading, setBfLoading] = useState(false);
   const [bfOpen, setBfOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  // ---- move recorded games to another round (tick several, or from the game dialog) ----
+  const [rounds, setRounds] = useState([]);
+  const [ticked, setTicked] = useState([]); // battle ids
+  const [moveTo, setMoveTo] = useState("");
+  useEffect(() => { api("/api/rounds").then((d) => setRounds(d.rounds || [])).catch(() => {}); }, []);
+  useEffect(() => { setTicked([]); }, [tid, round]);
+  const toggleTick = (id) => setTicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  async function moveGames(battleIds, roundId) {
+    try {
+      const r = await api("/api/records/games/round", { method: "POST", body: { tournament_id: Number(tid), battle_ids: battleIds, round_id: roundId === "none" ? null : Number(roundId) } });
+      toast.ok(`${r.changed} game${r.changed === 1 ? "" : "s"} moved to ${r.round || "no round"}`);
+      setTicked([]); setMoveTo("");
+      const d = await load();
+      setGameDetail((g) => g && (d?.games.find((x) => x.battle_id === g.battle_id) || null));
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
   async function loadBattles() {
     setBfLoading(true);
     try {
@@ -783,6 +802,17 @@ export default function Stats() {
         <Card>
           <CardHeader><CardTitle>Recorded games ({data.games.length})</CardTitle></CardHeader>
           <CardContent className="space-y-5">
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm">
+                <span className="text-muted-foreground">{ticked.length ? `${ticked.length} selected · move to` : "Wrong round? Tick games, then move them to"}</span>
+                <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} className="h-8 w-40 text-xs">
+                  <option value="">— Round —</option>
+                  {rounds.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+                  <option value="none">No round</option>
+                </Select>
+                <Button size="sm" disabled={!ticked.length || !moveTo} onClick={() => moveGames(ticked, moveTo)}>Move</Button>
+              </div>
+            )}
             {groupByLaosDay(data.games).map(({ day, games }) => (
               <div key={day} className="space-y-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -796,6 +826,12 @@ export default function Stats() {
                   return (
                     <div key={g.battle_id} onClick={() => setGameDetail(g)}
                       className={cn("flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm transition-colors hover:bg-secondary/50", short ? "border-amber-500/50" : "border-border")}>
+                      {canEdit && (
+                        <button type="button" role="checkbox" aria-checked={ticked.includes(g.battle_id)} aria-label="Select game"
+                          onClick={(e) => { e.stopPropagation(); toggleTick(g.battle_id); }}
+                          className={cn("flex size-5 shrink-0 items-center justify-center rounded border text-xs font-bold",
+                            ticked.includes(g.battle_id) ? "border-primary bg-primary text-primary-foreground" : "border-border text-transparent hover:border-primary/60")}>✓</button>
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 font-medium">
                           <span className={cn(a?.win && "text-emerald-400", a && !a.registered && "text-amber-400")}>{a?.short || "?"}</span>
@@ -881,6 +917,17 @@ export default function Stats() {
           `🕒 ${fmtLaos(gameDetail.created_at)}`,
           gameDetail.game_time > 0 && `⏱ ${fmtTime(gameDetail.game_time)}`
         ].filter(Boolean).join("  ·  ") : ""}>
+        {gameDetail && canEdit && (
+          <div className="mb-4 flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Round</span>
+            <Select value={String(rounds.find((r) => r.name === gameDetail.round_name)?.id || (gameDetail.round_name ? "" : "none"))}
+              onChange={(e) => e.target.value && moveGames([gameDetail.battle_id], e.target.value)} className="h-8 w-44 text-xs">
+              {gameDetail.round_name && !rounds.some((r) => r.name === gameDetail.round_name) && <option value="">{gameDetail.round_name}</option>}
+              {rounds.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+              <option value="none">No round</option>
+            </Select>
+          </div>
+        )}
         {gameDetail && (
           <div className="grid max-h-[70vh] gap-4 overflow-y-auto md:grid-cols-2">
             {gameDetail.teams.map((t) => (

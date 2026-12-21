@@ -13,6 +13,7 @@ export const SCENES = {
   standings: { label: "Standings", hint: "Team table" },
   allstar: { label: "All-Star", hint: "Best player per lane" },
   lower: { label: "Lower-third", hint: "Small bar at the bottom" },
+  fmvp: { label: "Finals MVP", hint: "Award card for the whole final series" },
 };
 export const LANES = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 export const POSITIONS = { center: "Center (full)", left: "Left (small)", right: "Right (small)" };

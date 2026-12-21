@@ -117,6 +117,43 @@
   .g img { width: 100%; height: 100%; object-fit: cover; }
   .g b { position: absolute; left: 0; right: 0; bottom: 0; font-size: 15px; text-align: center; background: rgba(0,0,0,.7); font-weight: 700; }
 
+  /* ---- Finals MVP: the award card, gold instead of the theme red ---- */
+  .fmvp { width: 1700px; height: 880px; display: grid; grid-template-columns: 640px minmax(0, 1fr); background: var(--panel); border: 1px solid var(--edge); border-radius: 26px; overflow: hidden; box-shadow: var(--shadow); }
+  #scene:not(.bg-clear) .fmvp { border-top: 4px solid var(--gold); }
+  .fmvp .pic { position: relative; background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--gold) 55%, transparent), transparent 72%); }
+  #scene.bg-clear .fmvp .pic { border-radius: 26px; overflow: hidden; }
+  .fmvp .pic img.p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .fmvp .pic .nophoto { position: absolute; inset: 0; }
+  .fmvp .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 78%, var(--fade)), linear-gradient(transparent 78%, var(--fade)); }
+  .fmvp .pic .lane { position: absolute; z-index: 2; left: 28px; bottom: 24px; display: flex; gap: 12px; align-items: center; font-size: 30px; text-transform: uppercase; }
+  .fmvp .pic .lane img { width: 46px; height: 46px; }
+  .fmvp .body { min-width: 0; padding: 38px 54px 40px 34px; display: flex; flex-direction: column; }
+  .fmvp .ev { display: flex; align-items: center; gap: 14px; font-size: 24px; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.85); white-space: nowrap; }
+  .fmvp .ev img { height: 56px; width: auto; }
+  .fmvp .award { font-size: 128px; line-height: 1.08; text-transform: uppercase; white-space: nowrap; color: var(--gold); background: linear-gradient(180deg, #fff3cf 8%, var(--gold) 55%, #b9791a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; }
+  #scene.bg-clear .fmvp .award { filter: drop-shadow(0 3px 8px rgba(0,0,0,.9)); }
+  .fmvp .pname { font-size: 88px; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fmvp .line { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 8px; }
+  .fmvp .team { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 14px; font-size: 32px; color: rgba(255,255,255,.88); white-space: nowrap; }
+  .fmvp .team img { width: 60px; height: 60px; object-fit: contain; }
+  .fmvp .score { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); font-size: 30px; }
+  .fmvp .score img { width: 46px; height: 46px; object-fit: contain; }
+  .fmvp .score b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 44px; line-height: 1; }
+  .fmvp .score b:first-of-type { color: var(--gold); }
+  .fmvp .stats { grid-template-columns: 1fr 1.35fr 1.1fr 1fr 1fr; margin-top: 24px; }
+  .fmvp .stat { padding: 12px 16px; white-space: nowrap; }
+  .fmvp .stat .v { font-size: 46px; }
+  .fmvp .stat.hl { border-color: var(--gold); }
+  .fmvp .stat.hl .v { color: var(--gold); }
+  .fmvp .gs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 200px); gap: 14px; margin-top: auto; }
+  .fmvp .gm { text-align: center; font-size: 22px; line-height: 1.3; }
+  .fmvp .gm .h { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 3px solid rgba(255,255,255,.28); background: var(--tile); margin-bottom: 6px; }
+  .fmvp .gm.w .h { border-color: #22c55e; }
+  .fmvp .gm.out { opacity: .45; }
+  .fmvp .gm .h img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .fmvp .gm .h i { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 3px; background: rgba(0,0,0,.72); font-style: normal; font-weight: 700; font-size: 18px; text-shadow: none; }
+  .fmvp .gm .h u { position: absolute; right: 0; top: 0; padding: 1px 9px 2px; border-bottom-left-radius: 10px; background: var(--gold); color: #17120a; text-decoration: none; font-weight: 700; font-size: 16px; text-shadow: none; }
+
   /* ---- Head to head ---- */
   .h2h { width: 1640px; }
   .h2h .box { display: grid; grid-template-columns: 1fr 380px 1fr; background: var(--panel); border-radius: 26px; border: 1px solid var(--edge); overflow: hidden; box-shadow: var(--shadow); }
@@ -353,6 +390,30 @@ function player(v) {
     </div></div>`;
 }
 
+function fmvp(v) {
+  const p = v.player, [a, b] = v.series.teams;
+  const st = (k, val, hl) => `<div class="stat ${hl ? "hl" : ""}"><div class="k">${k}</div><div class="v big">${val}</div></div>`;
+  const games = v.games.map((g) => (g.out
+    ? `<div class="gm out"><div class="h"><i>GAME ${g.n}</i></div>—</div>`
+    : `<div class="gm ${g.win ? "w" : ""}"><div class="h">${img(g.hero)}${g.mvp ? "<u>MVP</u>" : ""}<i>GAME ${g.n} · ${g.win ? "WIN" : "LOSE"}</i></div>${g.k}/${g.d}/${g.a}</div>`)).join("");
+  return `<div class="panel"><div class="fmvp anim">
+    <div class="pic">${photo(p)}<div class="lane">${laneIcon(p.lane)}${esc(LANE[p.lane] || "")}</div></div>
+    <div class="body">
+      <div class="ev">${img(v.tournament_logo)}<span class="chip">${esc(v.division)}</span>${[v.tournament, v.round].filter(Boolean).map(esc).join(' <span class="dot">•</span> ')}</div>
+      <div class="award big">Finals MVP</div>
+      <div class="pname big fit">${esc(p.name)}</div>
+      <div class="line">
+        <div class="team">${img(p.team_logo)}${esc(p.team_name)}</div>
+        <div class="score">${img(a.logo)}${esc(a.short)} <b>${a.wins}</b>–<b>${b.wins}</b> ${esc(b.short)}${img(b.logo)}</div>
+      </div>
+      <div class="stats">
+        ${st("KDA", esc(p.kda), true)}${st("K / D / A", `${p.kills}/${p.deaths}/${p.assists}`)}${st("Avg damage", esc(p.damage_avg))}
+        ${st("Teamfight", p.tp == null ? "-" : `${p.tp}%`)}${st("Game MVP", `${p.mvp}<small>/ ${v.series.games}</small>`)}
+      </div>
+      <div class="gs">${games}</div>
+    </div></div></div>`;
+}
+
 function h2h(v) {
   const [a, b] = v.teams;
   const side = (t, i) => `
@@ -489,7 +550,7 @@ function backdrop(v) {
     ${v.scene === "lower" ? "" : `<div class="foot">${esc(v.tournament)}${v.division ? ` · <b>${esc(v.division)}</b>` : ""}</div>`}</div>`;
 }
 
-const RENDER = { top5, player, h2h, heroes, standings, allstar, duel, lower };
+const RENDER = { fmvp, top5, player, h2h, heroes, standings, allstar, duel, lower };
 let shownRev = null;
 let busy = Promise.resolve();
 
