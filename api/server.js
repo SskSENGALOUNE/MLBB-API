@@ -1640,6 +1640,10 @@ app.post("/api/round", liveOnly, (req, res) => {
 function aggregateRecords(tournamentId, roundName) {
   const rows = store.records.rows(tournamentId, roundName);
 
+  // MLBB names an MVP on each side of a game. Like the big leagues, one per game counts here:
+  // the winning side's.
+  const isMvp = r => !!(r.mvp && r.win);
+
   // battle → campid → team short, to name the opponent in a player's recent games
   const campTeam = new Map();
   for (const r of rows) {
@@ -1657,7 +1661,7 @@ function aggregateRecords(tournamentId, roundName) {
     }
     p.recent.push({
       battle_id: r.battle_id, created_at: r.created_at, hero_id: r.hero_id || 0,
-      kills: r.kills, deaths: r.deaths, assists: r.assists, damage: r.damage, win: !!r.win, mvp: !!r.mvp, lane: r.lane,
+      kills: r.kills, deaths: r.deaths, assists: r.assists, damage: r.damage, win: !!r.win, mvp: isMvp(r), lane: r.lane,
       vs: campTeam.get(r.battle_id)?.[r.campid === 1 ? 2 : 1] || ""
     });
     p.name = r.player_name || p.name;         // keep the most recent name/team
@@ -1666,7 +1670,7 @@ function aggregateRecords(tournamentId, roundName) {
     p.kills += r.kills; p.deaths += r.deaths; p.assists += r.assists;
     p.damage += r.damage;
     if (r.tp != null) { p.tpSum += r.tp; p.tpCount += 1; }
-    p.mvp += r.mvp; p.wins += r.win;
+    p.mvp += isMvp(r) ? 1 : 0; p.wins += r.win;
     if (r.hero_id) p.heroes[r.hero_id] = (p.heroes[r.hero_id] || 0) + 1;
     if (r.lane) p.lanes[r.lane] = (p.lanes[r.lane] || 0) + 1;
   }
@@ -1715,7 +1719,7 @@ function aggregateRecords(tournamentId, roundName) {
   const gameTimes = new Map(); // battle_id → game_time (seconds)
   let totalKills = 0, totalMvp = 0;
   for (const r of rows) {
-    totalKills += r.kills; totalMvp += r.mvp;
+    totalKills += r.kills; totalMvp += isMvp(r) ? 1 : 0;
     if (!gameTimes.has(r.battle_id)) gameTimes.set(r.battle_id, r.game_time || 0);
   }
   const durations = [...gameTimes.values()].filter(s => s > 0);
@@ -1774,8 +1778,7 @@ function aggregateRecords(tournamentId, roundName) {
       hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "",
       photo: getPlayerImage(Number(r.game_id)) || ""
     });
-    // MLBB names an MVP on each side; the game's MVP is the winning side's
-    if (r.mvp && r.win) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_name: heroName(r.hero_id), hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
+    if (isMvp(r)) g.mvp = { name: r.player_name, game_id: r.game_id, campid: r.campid, team_short: r.team_short, photo: getPlayerImage(Number(r.game_id)) || "", hero_name: heroName(r.hero_id), hero_image: r.hero_id ? getHeroImage(r.hero_id, "pick") : "" };
   }
   // Banned heroes per game and side, in draft order
   for (const b of store.records.banRows(tournamentId, roundName)) {
