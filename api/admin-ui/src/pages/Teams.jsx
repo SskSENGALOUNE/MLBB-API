@@ -184,6 +184,7 @@ export default function Teams() {
                       <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                         <CopyId id={p.game_id} />
                         {p.lane && <span>· {LANE_LABELS[p.lane] || p.lane}</span>}
+                        {(p.sub || !p.lane) && <span>· Sub</span>}
                       </div>
                     </div>
                     {t ? (
@@ -236,7 +237,7 @@ export default function Teams() {
                 || registry.players.some((p) => p.team_id === t.id && ((p.name || "").toLowerCase().includes(query) || String(p.game_id).includes(query))))
               .map((t) => {
               const teamPlayers = registry.players.filter((p) => p.team_id === t.id);
-              const starters = LANE_ORDER.filter((lane) => teamPlayers.some((p) => p.lane === lane)).length;
+              const starters = LANE_ORDER.filter((lane) => teamPlayers.some((p) => !p.sub && p.lane === lane)).length;
               return (
                 <button
                   key={t.id}

@@ -45,6 +45,8 @@ db.exec(`
     name       TEXT NOT NULL DEFAULT '',
     team_id    INTEGER REFERENCES teams (id) ON DELETE SET NULL,
     lane       TEXT NOT NULL DEFAULT '' CHECK (lane IN ('', 'exp', 'jungle', 'mid', 'roam', 'gold')),
+    -- 1 = substitute. A sub keeps their own lane; a starter is sub = 0 with a lane (one per lane per team)
+    sub        INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -91,6 +93,12 @@ if (!tournamentColNames.includes("category")) {
 const teamColNames = db.prepare("PRAGMA table_info(teams)").all().map(c => c.name);
 if (!teamColNames.includes("category")) {
   db.exec("ALTER TABLE teams ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+}
+
+// sub: before it existed, a player with no lane was the sub
+const playerColNames = db.prepare("PRAGMA table_info(players)").all().map(c => c.name);
+if (!playerColNames.includes("sub")) {
+  db.exec("ALTER TABLE players ADD COLUMN sub INTEGER NOT NULL DEFAULT 0; UPDATE players SET sub = 1 WHERE lane = '';");
 }
 
 // ---------- recorded stats (schema v2) ----------
@@ -336,39 +344,52 @@ const teams = {
 // ---------- players ----------
 const players = {
   list: () => db.prepare(`
-    SELECT p.game_id, p.name, p.team_id, p.lane, t.name AS team_name, t.short AS team_short
+    SELECT p.game_id, p.name, p.team_id, p.lane, p.sub, t.name AS team_name, t.short AS team_short
     FROM players p LEFT JOIN teams t ON t.id = p.team_id
-    ORDER BY t.name COLLATE NOCASE, p.lane = '', p.name COLLATE NOCASE`).all(),
-  get: gameId => db.prepare("SELECT game_id, name, team_id, lane FROM players WHERE game_id = ?").get(String(gameId)),
+    ORDER BY t.name COLLATE NOCASE, (p.sub = 1 OR p.lane = ''), p.name COLLATE NOCASE`).all(),
+  get: gameId => db.prepare("SELECT game_id, name, team_id, lane, sub FROM players WHERE game_id = ?").get(String(gameId)),
   lane: gameId => db.prepare("SELECT lane FROM players WHERE game_id = ?").get(String(gameId))?.lane || "",
   // Insert or update; only the fields given are changed
   upsert(gameId, fields) {
-    const current = players.get(gameId) || { name: "", team_id: null, lane: "" };
+    const current = players.get(gameId) || { name: "", team_id: null, lane: "", sub: 0 };
     const next = { ...current, ...fields };
     db.prepare(`
-      INSERT INTO players (game_id, name, team_id, lane) VALUES (?, ?, ?, ?)
+      INSERT INTO players (game_id, name, team_id, lane, sub) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (game_id) DO UPDATE SET name = excluded.name, team_id = excluded.team_id,
-        lane = excluded.lane, updated_at = datetime('now')`)
-      .run(String(gameId), next.name ?? "", next.team_id ?? null, next.lane ?? "");
+        lane = excluded.lane, sub = excluded.sub, updated_at = datetime('now')`)
+      .run(String(gameId), next.name ?? "", next.team_id ?? null, next.lane ?? "", next.sub ? 1 : 0);
     return players.get(gameId);
+  },
+  // upsert, keeping one starter per lane per team. If this player ends up starting in a lane another
+  // starter holds, that one swaps into this player's old lane when this player was a starter of the
+  // same team before (so moving a starter between lanes never leaves a hole), else becomes a sub
+  // (keeping the lane).
+  place(gameId, fields) {
+    const tx = db.transaction(() => {
+      const before = players.get(gameId);
+      const after = players.upsert(gameId, fields);
+      if (!after.team_id || !after.lane || after.sub) return after;
+      const wasStarter = before && before.team_id === after.team_id && before.lane && !before.sub && before.lane !== after.lane;
+      const others = db.prepare("SELECT game_id FROM players WHERE team_id = ? AND lane = ? AND sub = 0 AND game_id <> ?")
+        .all(after.team_id, after.lane, after.game_id);
+      others.forEach((o, i) => {
+        if (wasStarter && i === 0) db.prepare("UPDATE players SET lane = ?, updated_at = datetime('now') WHERE game_id = ?").run(before.lane, o.game_id);
+        else db.prepare("UPDATE players SET sub = 1, updated_at = datetime('now') WHERE game_id = ?").run(o.game_id);
+      });
+      return after;
+    });
+    return tx();
   },
   remove: gameId => db.prepare("DELETE FROM players WHERE game_id = ?").run(String(gameId)).changes,
   // The registered players of one team (starters first by lane order, then subs)
   byTeam: teamId => db.prepare(`
-    SELECT game_id, name, lane FROM players WHERE team_id = ?
-    ORDER BY lane = '', lane, name COLLATE NOCASE`).all(teamId),
-  // Put one player in a team's lane slot so each lane is used by at most one player (the starter).
-  // game_id null just clears whoever currently holds that lane (frees the slot). Others keep their lane.
+    SELECT game_id, name, lane, sub FROM players WHERE team_id = ?
+    ORDER BY (sub = 1 OR lane = ''), lane, name COLLATE NOCASE`).all(teamId),
+  // Put one player in a team's lane slot (see place: a starter from another lane swaps, else the
+  // one there becomes a sub). game_id null moves the lane's starter to the subs (keeping the lane).
   setLineup(teamId, lane, gameId) {
-    const tx = db.transaction(() => {
-      // Free this lane within the team
-      db.prepare("UPDATE players SET lane = '', updated_at = datetime('now') WHERE team_id = ? AND lane = ?").run(teamId, lane);
-      if (gameId) {
-        db.prepare("UPDATE players SET lane = ?, team_id = ?, updated_at = datetime('now') WHERE game_id = ?")
-          .run(lane, teamId, String(gameId));
-      }
-    });
-    tx();
+    if (gameId) players.place(gameId, { lane, team_id: teamId, sub: 0 });
+    else db.prepare("UPDATE players SET sub = 1, updated_at = datetime('now') WHERE team_id = ? AND lane = ? AND sub = 0").run(teamId, lane);
     return players.byTeam(teamId);
   }
 };

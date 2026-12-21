@@ -20,7 +20,9 @@ const DIVISIONS = [
   { key: "men", label: "Men", on: "border-sky-500 bg-sky-500 text-white", soft: "border-sky-500/40 bg-sky-500/10 text-sky-400" },
   { key: "women", label: "Women", on: "border-pink-500 bg-pink-500 text-white", soft: "border-pink-500/40 bg-pink-500/10 text-pink-400" },
 ];
-const EMPTY_PLAYER = { game_id: "", name: "", lane: "", editing: false, photoFile: null };
+const EMPTY_PLAYER = { game_id: "", name: "", lane: "", sub: false, editing: false, photoFile: null };
+// A starter has a lane and isn't marked sub; anyone else (with or without a lane) is a sub
+const isSub = (p) => !!p.sub || !p.lane;
 
 export default function TeamDetail() {
   const teamId = Number(useParams().id);
@@ -68,7 +70,7 @@ export default function TeamDetail() {
       // Save under the new ID first: the server refuses an ID already registered (any team),
       // and the old entry is removed only after that succeeded, so nothing is lost on a refusal.
       const p = await api("/api/registry/players", { method: "POST", body: {
-        game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane,
+        game_id: newId, name: pf.name, team_id: teamId, lane: pf.lane, sub: pf.sub || !pf.lane,
         mode: pf.editing && !idChanged ? "update" : "create",
         old_game_id: pf.editing ? oldId : undefined
       } });
@@ -177,19 +179,11 @@ export default function TeamDetail() {
     } catch (err) { toast.error(err.message); }
   }
 
+  // Make a player the starter of a lane (the one there before becomes a sub, keeping the lane);
+  // gameId "" moves the current starter to the subs
   async function assignLane(gameId, lane) {
     try {
-      const prev = players.find(p => p.lane === lane);
-      if (gameId) {
-        const target = players.find(p => p.game_id === gameId);
-        if (!target) return;
-        if (prev && prev.game_id !== gameId) {
-          await api("/api/registry/players", { method: "POST", body: { game_id: prev.game_id, name: prev.name, team_id: teamId, lane: "" } });
-        }
-        await api("/api/registry/players", { method: "POST", body: { game_id: target.game_id, name: target.name, team_id: teamId, lane } });
-      } else if (prev) {
-        await api("/api/registry/players", { method: "POST", body: { game_id: prev.game_id, name: prev.name, team_id: teamId, lane: "" } });
-      }
+      await api(`/api/registry/teams/${teamId}/lineup`, { method: "POST", body: { lane, game_id: gameId || null } });
       setSelectingLane(null);
       load();
     } catch (err) { toast.error(err.message); }
@@ -213,10 +207,23 @@ export default function TeamDetail() {
   if (!team) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const starters = LANE_ORDER.map(lane => {
-    const p = players.find(pl => pl.lane === lane);
+    const p = players.find(pl => !isSub(pl) && pl.lane === lane);
     return { lane, player: p || null };
   });
-  const subs = players.filter(p => !p.lane);
+  const subs = players.filter(p => !starters.some(s => s.player === p));
+  // Starters in lane order, then subs (by their lane, then name)
+  const laneRank = (p) => (LANE_ORDER.indexOf(p.lane) + 1) || 99;
+  const sortedPlayers = [...players].sort((a, b) =>
+    Number(subs.includes(a)) - Number(subs.includes(b)) || laneRank(a) - laneRank(b) || (a.name || "").localeCompare(b.name || ""));
+  // starter of the lane the add/edit form puts this player in, if it isn't them
+  const laneStarter = (lane, exceptId) => {
+    const p = starters.find(s => s.lane === lane)?.player;
+    return p && p.game_id !== exceptId ? p : null;
+  };
+  const formClash = !pf.sub && pf.lane ? laneStarter(pf.lane, pf._origId) : null;
+  // editing a starter into a taken lane swaps them; otherwise the one there moves to the subs
+  const formOrig = pf.editing ? players.find(p => p.game_id === pf._origId) : null;
+  const formSwapTo = formClash && formOrig && !isSub(formOrig) && formOrig.lane !== pf.lane ? formOrig.lane : "";
 
   return (
     <div className="space-y-6">
@@ -252,7 +259,7 @@ export default function TeamDetail() {
                 <Users className="size-3.5" />
                 <span>{players.length} players</span>
                 <span className="text-border">·</span>
-                <span>Starters {players.filter(p => p.lane).length}/5</span>
+                <span>Starters {players.filter(p => !isSub(p)).length}/5</span>
               </div>
             </div>
             <div className="flex gap-2">
@@ -311,17 +318,28 @@ export default function TeamDetail() {
                     <Button variant="ghost" size="icon" className="size-6" onClick={() => setSelectingLane(null)}><X className="size-3.5" /></Button>
                   </div>
                   <div className="grid gap-1.5 sm:grid-cols-3">
-                    {players.map(p => (
-                      <button key={p.game_id} type="button" onClick={() => assignLane(p.game_id, selectingLane)} className={cn("flex items-center gap-2.5 rounded-lg border p-2 text-left text-sm transition-colors", p.lane === selectingLane ? "border-primary bg-primary/10 font-medium" : "border-border hover:bg-secondary")}>
-                        <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-                        <span className="min-w-0 truncate">{p.name || "(no name)"}</span>
-                        {p.lane && p.lane !== selectingLane && <span className={`ml-auto inline-flex shrink-0 rounded-full border px-1.5 py-px text-[9px] font-semibold ${LANE_COLORS[p.lane]}`}>{LANE_LABELS[p.lane]}</span>}
-                        {p.lane === selectingLane && <span className="ml-auto text-[10px] text-primary">✓</span>}
-                      </button>
-                    ))}
+                    {sortedPlayers.map(p => {
+                      const here = !isSub(p) && p.lane === selectingLane;
+                      return (
+                        <button key={p.game_id} type="button" onClick={() => assignLane(p.game_id, selectingLane)} className={cn("flex items-center gap-2.5 rounded-lg border p-2 text-left text-sm transition-colors", here ? "border-primary bg-primary/10 font-medium" : "border-border hover:bg-secondary")}>
+                          <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                          <span className="min-w-0 truncate">{p.name || "(no name)"}</span>
+                          <span className="ml-auto flex shrink-0 items-center gap-1">
+                            {subs.includes(p) && <span className="rounded-full border border-border px-1.5 py-px text-[9px] font-semibold text-muted-foreground">SUB</span>}
+                            {p.lane && !here && <span className={`inline-flex rounded-full border px-1.5 py-px text-[9px] font-semibold ${LANE_COLORS[p.lane]}`}>{LANE_LABELS[p.lane]}</span>}
+                            {here && <span className="text-[10px] text-primary">✓</span>}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
+                  {laneStarter(selectingLane) && (
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      A starter from another lane swaps with {laneStarter(selectingLane).name || laneStarter(selectingLane).game_id}; a sub takes the place and {laneStarter(selectingLane).name || laneStarter(selectingLane).game_id} moves to subs
+                    </p>
+                  )}
                   {starters.find(s => s.lane === selectingLane)?.player && (
-                    <button type="button" onClick={() => assignLane("", selectingLane)} className="mt-2 text-xs text-destructive hover:underline">Remove from this lane</button>
+                    <button type="button" onClick={() => assignLane("", selectingLane)} className="mt-2 text-xs text-destructive hover:underline">Move to subs</button>
                   )}
                 </div>
               )}
@@ -329,7 +347,7 @@ export default function TeamDetail() {
           )}
           {subs.length > 0 && (
             <p className="mt-3 text-xs text-muted-foreground">
-              Subs: {subs.map(p => p.name || p.game_id).join(", ")}
+              Subs: {subs.map(p => (p.name || p.game_id) + (p.lane ? ` (${LANE_LABELS[p.lane]})` : "")).join(", ")}
             </p>
           )}
         </CardContent>
@@ -383,10 +401,40 @@ export default function TeamDetail() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Lane</Label>
-                  <Select value={pf.lane} onChange={(e) => setPf({ ...pf, lane: e.target.value })}>
-                    <option value="">— None (sub) —</option>
+                  <Select value={pf.lane} onChange={(e) => {
+                    const lane = e.target.value;
+                    // adding: start in a free lane, else join the subs (pick Starter to take the lane)
+                    setPf(pf.editing ? { ...pf, lane } : { ...pf, lane, sub: !!laneStarter(lane) });
+                  }}>
+                    <option value="">— No lane —</option>
                     {LANE_ORDER.map((l) => <option key={l} value={l}>{LANE_LABELS[l]}</option>)}
                   </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Role</Label>
+                  <div className="flex h-9 rounded-md border border-input bg-background p-0.5">
+                    {[{ sub: false, label: "Starter" }, { sub: true, label: "Sub" }].map((r) => {
+                      const on = (pf.sub || !pf.lane) === r.sub;
+                      return (
+                        <button key={r.label} type="button" disabled={!pf.lane && !r.sub}
+                          onClick={() => setPf({ ...pf, sub: r.sub })}
+                          className={cn("flex-1 rounded px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                            on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                          {r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!pf.lane && <p className="text-[11px] text-muted-foreground">Pick a lane to make this player a starter</p>}
+                  {formClash && (
+                    <p className="text-[11px] text-amber-400">
+                      {formClash.name || formClash.game_id} starts at {LANE_LABELS[pf.lane]} now and will
+                      {formSwapTo ? ` move to ${LANE_LABELS[formSwapTo]} (swap)` : " move to subs"}
+                    </p>
+                  )}
+                  {!pf.editing && pf.sub && pf.lane && laneStarter(pf.lane) && (
+                    <p className="text-[11px] text-muted-foreground">{LANE_LABELS[pf.lane]} has a starter ({laneStarter(pf.lane).name || laneStarter(pf.lane).game_id}), so this player joins the subs</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Photo</Label>
@@ -409,7 +457,7 @@ export default function TeamDetail() {
             <p className="py-6 text-center text-sm text-muted-foreground">No players yet — click "Add player"</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
-              {players.map((p) => (
+              {sortedPlayers.map((p) => (
                 <div key={p.game_id} className="group flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-secondary/40">
                   <button type="button" onClick={() => pickPhoto(p.game_id)} className="relative w-12 h-24 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary" title={p.photo ? "Change photo" : "Upload photo"}>
                     <img src={p.photo ? localUrl(p.photo) : "/images/players/_default.png"} alt="" className="size-full object-cover object-top" />
@@ -421,12 +469,13 @@ export default function TeamDetail() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{p.name || "(no name)"}</span>
                       {p.lane && <span className={`inline-flex rounded-full border px-2 py-px text-[10px] font-semibold ${LANE_COLORS[p.lane]}`}>{LANE_LABELS[p.lane]}</span>}
+                      {subs.includes(p) && <span className="inline-flex rounded-full border border-border px-2 py-px text-[10px] font-semibold text-muted-foreground">SUB</span>}
                       {p.in_room && <Badge variant="success" className="text-[10px]">LIVE</Badge>}
                     </div>
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">ID <CopyId id={p.game_id} /></p>
                   </div>
                   <div className="flex gap-1 opacity-50 transition-opacity group-hover:opacity-100">
-                    <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, _origId: p.game_id, name: p.name || "", lane: p.lane || "", editing: true, photoFile: null }); setAddOpen(true); }} title="Edit"><Pencil className="size-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="size-8" onClick={() => { setPf({ game_id: p.game_id, _origId: p.game_id, name: p.name || "", lane: p.lane || "", sub: subs.includes(p), editing: true, photoFile: null }); setAddOpen(true); }} title="Edit"><Pencil className="size-3.5" /></Button>
                     <Button variant="ghost" size="icon" className="size-8 hover:text-destructive" onClick={() => removePlayer(p)} title="Delete"><Trash2 className="size-3.5" /></Button>
                   </div>
                 </div>

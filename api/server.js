@@ -1092,7 +1092,7 @@ app.post("/api/players/:roleid", (req, res) => {
   if (!isRoleId(roleid)) return res.status(400).json({ error: "Game ID ไม่ถูกต้อง" });
   if (lane && !LANES.includes(lane)) return res.status(400).json({ error: "เลนไม่ถูกต้อง" });
   try {
-    store.players.upsert(roleid, { lane });
+    store.players.place(roleid, { lane }); // a starter moved here swaps lanes with the one there
     res.json({ roleid, lane });
   } catch (error) {
     console.error("Error in /api/players:", error.message);
@@ -1127,12 +1127,12 @@ app.get("/api/registry", (req, res) => {
 app.get("/api/registry/teams", (req, res) => {
   const teams = store.teams.list().map(t => {
     const roster = store.players.byTeam(t.id).map(p => ({
-      game_id: p.game_id, name: p.name, lane: p.lane || null,
+      game_id: p.game_id, name: p.name, lane: p.lane || null, sub: !!p.sub || !p.lane,
       photo: getPlayerImage(p.game_id, { fallback: false })
     }));
-    // Starters ordered exp → jungle → mid → roam → gold; players with no lane are subs
-    const starters = LANES.map(lane => roster.find(p => p.lane === lane)).filter(Boolean);
-    const subs = roster.filter(p => !p.lane).map(({ lane, ...rest }) => rest);
+    // Starters ordered exp → jungle → mid → roam → gold; subs keep their own lane (or none)
+    const starters = LANES.map(lane => roster.find(p => !p.sub && p.lane === lane)).filter(Boolean);
+    const subs = roster.filter(p => !starters.includes(p));
     return { id: t.id, name: t.name, short: t.short, category: t.category || "", players: t.players, logo: getTeamLogo(t), starters, subs };
   });
   res.json({ teams });
@@ -1180,6 +1180,7 @@ app.post("/api/registry/players", (req, res) => {
     fields.lane = String(req.body.lane || "");
     if (fields.lane && !LANES.includes(fields.lane)) return res.status(400).json({ error: "เลนไม่ถูกต้อง" });
   }
+  if (req.body.sub !== undefined) fields.sub = req.body.sub ? 1 : 0;
   if (req.body.team_id !== undefined) {
     fields.team_id = req.body.team_id ? Number(req.body.team_id) : null;
     if (fields.team_id && !store.teams.get(fields.team_id)) return res.status(400).json({ error: "ไม่พบทีมที่เลือก" });
@@ -1203,7 +1204,7 @@ app.post("/api/registry/players", (req, res) => {
       try { fs.renameSync(oldPhoto, newPhoto); } catch {}
     }
   }
-  res.json(store.players.upsert(gameId, fields));
+  res.json(store.players.place(gameId, fields)); // one starter per lane: see place
 });
 
 app.delete("/api/registry/players/:gameId", (req, res) => {
@@ -1215,7 +1216,7 @@ app.delete("/api/registry/players/:gameId", (req, res) => {
 });
 
 // Set a team's starter lineup: put one player in a lane slot (or clear it), keeping lanes unique per team.
-// Players with no lane are the subs. body: { lane, game_id | null }
+// The one replaced becomes a sub and keeps the lane. body: { lane, game_id | null }
 app.post("/api/registry/teams/:id/lineup", (req, res) => {
   const teamId = Number(req.params.id);
   if (!store.teams.get(teamId)) return res.status(404).json({ error: "ไม่พบทีม" });

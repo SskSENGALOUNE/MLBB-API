@@ -39,14 +39,17 @@ test("lineup: a lane is unique per team; replaced player becomes a sub", () => {
   store.players.setLineup(team.id, "mid", "2001");
   store.players.setLineup(team.id, "mid", "2002"); // bumps 2001 off mid
 
-  assert.equal(store.players.get("2001").lane, ""); // now a sub
+  assert.equal(store.players.get("2001").sub, 1); // now a sub, keeps the lane
+  assert.equal(store.players.get("2001").lane, "mid");
   assert.equal(store.players.get("2002").lane, "mid");
+  assert.equal(store.players.get("2002").sub, 0);
 
-  const starters = store.players.byTeam(team.id).filter(p => p.lane);
+  const starters = store.players.byTeam(team.id).filter(p => p.lane && !p.sub);
   assert.equal(starters.length, 1);
 
   store.players.setLineup(team.id, "mid", null); // clear the slot
-  assert.equal(store.players.get("2002").lane, "");
+  assert.equal(store.players.get("2002").sub, 1);
+  assert.equal(store.players.get("2002").lane, "mid");
 });
 
 test("lineup: clearing one lane leaves other lanes untouched", () => {
@@ -56,8 +59,9 @@ test("lineup: clearing one lane leaves other lanes untouched", () => {
   store.players.setLineup(team.id, "exp", "3001");
   store.players.setLineup(team.id, "gold", "3002");
   store.players.setLineup(team.id, "exp", null); // only exp cleared
-  assert.equal(store.players.get("3001").lane, "");
+  assert.equal(store.players.get("3001").sub, 1);
   assert.equal(store.players.get("3002").lane, "gold");
+  assert.equal(store.players.get("3002").sub, 0);
 });
 
 test("tournaments: first is active, switching and deleting keep exactly one active", () => {
@@ -73,4 +77,29 @@ test("tournaments: first is active, switching and deleting keep exactly one acti
   store.tournaments.remove(b.id); // removing the active one promotes another
   assert.ok(store.tournaments.getActive(), "there is still an active tournament");
   assert.notEqual(store.tournaments.getActive().id, b.id);
+});
+
+test("subs can have a lane; a sub made starter bumps the old starter to sub", () => {
+  const team = store.teams.save({ name: "Bench", short: "BNCH" });
+  store.players.place("4001", { name: "A", team_id: team.id, lane: "roam", sub: 0 });
+  store.players.place("4002", { name: "B", team_id: team.id, lane: "roam", sub: 1 }); // a sub claims nothing
+  assert.equal(store.players.get("4001").sub, 0);
+  assert.equal(store.players.get("4002").lane, "roam");
+
+  store.players.place("4002", { sub: 0 });
+  assert.equal(store.players.get("4001").sub, 1);
+  assert.equal(store.players.get("4001").lane, "roam");
+  assert.equal(store.players.get("4002").sub, 0);
+});
+
+test("a starter moved to another starter's lane swaps lanes with them", () => {
+  const team = store.teams.save({ name: "Swap", short: "SWP" });
+  store.players.place("5001", { team_id: team.id, lane: "exp", sub: 0 });
+  store.players.place("5002", { team_id: team.id, lane: "mid", sub: 0 });
+  store.players.setLineup(team.id, "mid", "5001");
+  assert.deepEqual([store.players.get("5001").lane, store.players.get("5001").sub], ["mid", 0]);
+  assert.deepEqual([store.players.get("5002").lane, store.players.get("5002").sub], ["exp", 0]);
+  store.players.place("5002", { lane: "mid" }); // e.g. a lane fixed on the Live page
+  assert.equal(store.players.get("5001").lane, "exp");
+  assert.equal(store.players.byTeam(team.id).filter(p => !p.sub).length, 2);
 });
