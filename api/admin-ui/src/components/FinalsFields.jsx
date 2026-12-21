@@ -17,10 +17,11 @@ export function FinalsFields({ cfg, onChange }) {
     if (!cfg.tournament_id) return;
     let alive = true;
     const q = new URLSearchParams({ tournament_id: cfg.tournament_id, round: cfg.round || "", a: a || "", b: b || "" });
+    if (cfg.match_round != null) q.set("match_round", cfg.match_round);
     api(`/api/overlay/finals?${q}`).then((d) => { if (alive) { setData(d); setError(""); } })
       .catch((err) => { if (alive) { setData(null); setError(err.message); } });
     return () => { alive = false; };
-  }, [cfg.tournament_id, cfg.round, a, b]);
+  }, [cfg.tournament_id, cfg.round, cfg.match_round, a, b]);
 
   // Follow what the server settled on: the latest match when these teams never met, and no
   // player left over from another scene or match
@@ -29,22 +30,25 @@ export function FinalsFields({ cfg, onChange }) {
     if (!series) return;
     const samePair = [...series.teams].sort().join() === [a, b].sort().join();
     const known = !cfg.game_id || series.players.some((p) => String(p.game_id) === String(cfg.game_id));
-    if (!samePair || !known) onChange({ ...cfg, teams: series.teams, game_id: known ? cfg.game_id : "" });
+    if (!samePair || !known || cfg.match_round !== series.round) onChange({ ...cfg, teams: series.teams, match_round: series.round, game_id: known ? cfg.game_id : "" });
   }, [series]);
 
   if (error) return <p className="text-sm text-destructive sm:col-span-2">{error}</p>;
   if (!data) return <p className="text-sm text-muted-foreground sm:col-span-2">Loading…</p>;
   if (!series) return <p className="text-sm text-muted-foreground sm:col-span-2">No games in this round yet</p>;
 
-  const pick = (id) => onChange({ ...cfg, teams: series.teams, game_id: String(id) });
-  const matchKey = (t) => t.join(" vs ");
+  const pick = (id) => onChange({ ...cfg, teams: series.teams, match_round: series.round, game_id: String(id) });
+  const matchKey = (m) => `${m.teams.join(" vs ")} · ${m.round}`;
   return (
     <div className="space-y-3 sm:col-span-2">
       <div className="space-y-1.5">
         <div className="text-xs font-medium text-muted-foreground">Match</div>
-        <Select value={matchKey(series.teams)} onChange={(e) => onChange({ ...cfg, teams: data.matches.find((m) => matchKey(m.teams) === e.target.value).teams, game_id: "" })}>
+        <Select value={matchKey(series)} onChange={(e) => {
+          const m = data.matches.find((x) => matchKey(x) === e.target.value);
+          onChange({ ...cfg, teams: m.teams, match_round: m.round, game_id: "" });
+        }}>
           {data.matches.map((m) => (
-            <option key={matchKey(m.teams)} value={matchKey(m.teams)}>{m.teams[0]} {m.wins[0]}–{m.wins[1]} {m.teams[1]} · {m.games} game{m.games === 1 ? "" : "s"}</option>
+            <option key={matchKey(m)} value={matchKey(m)}>{m.teams[0]} {m.wins[0]}–{m.wins[1]} {m.teams[1]} · {m.round || "No round"} · {m.games} game{m.games === 1 ? "" : "s"}</option>
           ))}
         </Select>
       </div>

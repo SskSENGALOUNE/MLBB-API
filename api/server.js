@@ -1824,7 +1824,7 @@ app.get("/api/overlay/preview", (req, res) => {
 });
 // Finals MVP: the match-ups of a round, and the games + suggested players of the chosen one
 app.get("/api/overlay/finals", (req, res) => {
-  try { res.json(statsOverlay.finals(Number(req.query.tournament_id), String(req.query.round || ""), [req.query.a, req.query.b])); }
+  try { res.json(statsOverlay.finals(Number(req.query.tournament_id), String(req.query.round || ""), [req.query.a, req.query.b], req.query.match_round)); }
   catch (err) { overlayError(res, err); }
 });
 app.post("/api/overlay/show", (req, res) => {

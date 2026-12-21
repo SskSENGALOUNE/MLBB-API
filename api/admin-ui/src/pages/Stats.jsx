@@ -214,6 +214,7 @@ export default function Stats() {
     try {
       const d = await api(`/api/records?tournament_id=${tid}${round ? `&round=${encodeURIComponent(round)}` : ""}`);
       setData(d);
+      if (round && !d.rounds.includes(round)) setRound(""); // its last game was moved or deleted
       return d;
     } catch (err) {
       toast.error(err.message);
@@ -260,7 +261,7 @@ export default function Stats() {
   const [ticked, setTicked] = useState([]); // battle ids
   const [moveTo, setMoveTo] = useState("");
   useEffect(() => { api("/api/rounds").then((d) => setRounds(d.rounds || [])).catch(() => {}); }, []);
-  useEffect(() => { setTicked([]); }, [tid, round]);
+  useEffect(() => { setTicked([]); setMoveTo(""); }, [tid, round]);
   const toggleTick = (id) => setTicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   async function moveGames(battleIds, roundId) {
     try {
@@ -803,14 +804,15 @@ export default function Stats() {
           <CardHeader><CardTitle>Recorded games ({data.games.length})</CardTitle></CardHeader>
           <CardContent className="space-y-5">
             {canEdit && (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm">
-                <span className="text-muted-foreground">{ticked.length ? `${ticked.length} selected · move to` : "Wrong round? Tick games, then move them to"}</span>
+              !ticked.length ? <p className="flex min-h-[50px] items-center text-xs text-muted-foreground">Game in the wrong round? Tick it to move it.</p> :
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-primary/60 px-3 py-2 text-sm">
+                <span className="text-muted-foreground">{ticked.length} selected · change round to</span>
                 <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} className="h-8 w-40 text-xs">
                   <option value="">— Round —</option>
                   {rounds.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
                   <option value="none">No round</option>
                 </Select>
-                <Button size="sm" disabled={!ticked.length || !moveTo} onClick={() => moveGames(ticked, moveTo)}>Move</Button>
+                <Button size="sm" disabled={!moveTo} onClick={() => moveGames(ticked, moveTo)}>Move</Button>
               </div>
             )}
             {groupByLaosDay(data.games).map(({ day, games }) => (

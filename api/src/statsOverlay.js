@@ -55,7 +55,10 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
     if (scene === "top5") cfg.metric = METRICS[raw.metric] ? raw.metric : "kills";
     if (scene === "player") cfg.game_id = needPlayer(raw);
     if (scene === "h2h") cfg.teams = twoTeams(raw);
-    if (scene === "fmvp") { cfg.teams = twoTeams(raw); cfg.game_id = needPlayer(raw); }
+    if (scene === "fmvp") {
+      cfg.teams = twoTeams(raw); cfg.game_id = needPlayer(raw);
+      if (raw.match_round != null) cfg.match_round = String(raw.match_round).slice(0, 100); // which of their matches
+    }
     if (scene === "heroes") cfg.hero_kind = ["both", "pick", "ban"].includes(raw.hero_kind) ? raw.hero_kind : "both";
     if (scene === "duel") {
       cfg.teams = twoTeams(raw);
@@ -93,14 +96,16 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
 
   // ---- Finals MVP: one series = the games two teams played against each other in a round ----
   const pairKey = (a, b) => [a, b].sort().join("\n");
-  // Every match-up in the games, the latest played first: { teams, wins, games (oldest first) }
+  // Every match-up in the games, the latest played first: { round, teams, wins, games (oldest first) }.
+  // The same two teams in another round is another match, also when All rounds is chosen.
   function seriesList(games) {
     const map = new Map();
     for (const g of [...games].reverse()) { // agg.games is newest first
       const [x, y] = g.teams;
       if (!x?.short || !y?.short || x.short === y.short) continue;
-      const key = pairKey(x.short, y.short);
-      const s = map.get(key) || { teams: [x.short, y.short], wins: [0, 0], games: [] };
+      const round = g.round_name || "";
+      const key = `${round}\n${pairKey(x.short, y.short)}`;
+      const s = map.get(key) || { round, teams: [x.short, y.short], wins: [0, 0], games: [] };
       map.delete(key); map.set(key, s); // keep the order by the last game played
       s.games.push(g);
       const w = g.teams.find(t => t.win);
@@ -132,17 +137,21 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
       tp_avg: p.tps.length ? Math.round(p.tps.reduce((s, v) => s + v, 0) / p.tps.length) : null
     })).sort((a, b) => side(a) - side(b) || b.mvp - a.mvp || b.kda - a.kda || (b.tp_avg || 0) - (a.tp_avg || 0));
   }
-  const findSeries = (list, [a, b]) => list.find(s => pairKey(...s.teams) === pairKey(String(a || ""), String(b || "")));
+  // Their match in that round, else the latest one they played
+  const findSeries = (list, [a, b], round) => {
+    const met = list.filter(s => pairKey(...s.teams) === pairKey(String(a || ""), String(b || "")));
+    return met.find(s => s.round === round) || met[0];
+  };
 
   // For the admin's pickers: which match-ups there are, which games count, who to suggest
-  function finals(tournamentId, round, teams) {
+  function finals(tournamentId, round, teams, matchRound) {
     if (!store.tournaments.get(tournamentId)) throw new Error("ไม่พบทัวร์นาเมนต์");
     const list = seriesList(aggregateRecords(tournamentId, round).games);
-    const s = findSeries(list, teams) || list[0];
+    const s = findSeries(list, teams, matchRound) || list[0];
     return {
-      matches: list.map(m => ({ teams: m.teams, wins: m.wins, games: m.games.length })),
+      matches: list.map(m => ({ round: m.round, teams: m.teams, wins: m.wins, games: m.games.length })),
       series: s ? {
-        teams: s.teams, wins: s.wins,
+        round: s.round, teams: s.teams, wins: s.wins,
         games: s.games.map(g => ({ battle_id: g.battle_id, round: g.round_name, created_at: g.created_at, winner: g.teams.find(t => t.win)?.short || "" })),
         players: seriesPlayers(s, store.records.rows(tournamentId, round)).map(p => ({
           game_id: p.game_id, name: p.name || p.game_id, team: p.team_short, lane: p.lane, photo: local(p.photo), games: p.games.length,
@@ -227,12 +236,12 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
       }
 
       case "fmvp": {
-        const s = findSeries(seriesList(agg.games), cfg.teams);
+        const s = findSeries(seriesList(agg.games), cfg.teams, cfg.match_round);
         if (!s) throw new Error(`${cfg.teams[0]} กับ ${cfg.teams[1]} ยังไม่เคยเจอกันในรอบนี้`);
         const p = seriesPlayers(s, rows).find(x => String(x.game_id) === cfg.game_id);
         if (!p) throw new Error("ผู้เล่นคนนี้ไม่ได้ลงแข่งในคู่นี้");
         return {
-          ...head, title: "Finals MVP",
+          ...head, round: s.round, title: "Finals MVP",
           player: {
             ...playerCard(p), team_name: teamNames[p.team_short] || p.team_short,
             kda: p.kda.toFixed(2), kills: p.kills, deaths: p.deaths, assists: p.assists,
