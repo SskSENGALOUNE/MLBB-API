@@ -774,6 +774,7 @@ app.get("/postdata", async (req, res) => {
           item_images: (p.equip_list || []).map(getItemImage),
           damage: p.total_damage || 0,
           damage_percent: p.damage_percent ?? null,
+          damage_taken: p.total_hurt || 0, // the API calls it total_hurt
           // Team participation: (kills + assists) / team kills, in %; the API calls it offered_rate
           tp: p.offered_rate ?? null,
           spell_id: p.skillid || 0,
@@ -1425,6 +1426,8 @@ app.use("/lwc", express.static(path.join(__dirname, "public", "lwc"))); // its p
 app.get("/winner-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "winner-overlay-lwc.html")));
 // MVP scene for the same event (the latest game's MVP, from /win_mvp)
 app.get("/mvp-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay-lwc.html")));
+// Post-game RESULT for the same event (scoreboard from /postdata)
+app.get("/result-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "result-overlay-lwc.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
