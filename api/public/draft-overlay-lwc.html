@@ -14,6 +14,7 @@
     ?bg=1       dark background, to look at it in a normal browser
     ?round=...  show this instead of the round picked on the Live page (e.g. ?round=Final%20Round)
     ?sponsor=0  hide the "PRESENTED BY unitel" box (top left)
+    ?lesf=0     hide the LESF APPROVED logo (top right)
     ?debug=1    poll status at the top
 
   Colours: Unitel blue + orange. With an event theme other than "Default" on the tournament, its primary
@@ -41,8 +42,11 @@
   }
 
   /* ---------- sponsor box, top left: PRESENTED BY + Unitel logo ---------- */
-  .sponsor { position: absolute; left: 46px; top: 47px; width: 323px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  .sponsor { position: absolute; left: 46px; top: 62px; width: 323px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   body.no-sponsor .sponsor { display: none; }
+  /* LESF APPROVED, top right, level with the sponsor box */
+  .lesf { position: absolute; right: 62px; top: 63px; width: 179px; height: auto; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .35)); }
+  body.no-lesf .lesf { display: none; }
   .sponsor .label {
     height: 41px; display: grid; place-items: center; background: #ff5f00; color: #fff;
     font: 900 27px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: .5px; padding-top: 2px;
@@ -227,6 +231,7 @@
 <body>
 <div class="stage">
   <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="/lwc/unitel.png" alt="unitel"></div></div>
+  <img class="lesf" src="/lwc/lesf-approved.png" alt="LESF APPROVED">
   <div class="bans side-1" id="bans-1"><div class="bracket"></div></div>
   <div class="bans side-2" id="bans-2"><div class="bracket"></div></div>
   <div class="rule"><div class="fill" id="timer-bar"></div></div>
@@ -257,6 +262,7 @@ const params = new URLSearchParams(location.search);
 if (params.has("bg")) document.body.classList.add("bg");
 if (params.has("debug")) document.body.classList.add("show-debug");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
+if (params.get("lesf") === "0") document.body.classList.add("no-lesf");
 
 const DEFAULT_PHOTO = "/images/players/_default.png";
 const SIDE_NAME = { 1: "BLUE", 2: "RED" };
@@ -557,11 +563,12 @@ function startDemo() {
   tick();
 }
 
-// Scale the 1920x1080 stage to the window width and pin it to the bottom
+// Scale the 1920x1080 stage to fit the window (exactly 1x in a 1920x1080 vMix input): the whole
+// picture always shows, centred across and pinned to the bottom, so nothing is cut off in a browser
 function fit() {
   const stage = document.querySelector(".stage");
-  const s = innerWidth / 1920;
-  stage.style.transform = `translate(0px, ${innerHeight - 1080 * s}px) scale(${s})`;
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${innerHeight - 1080 * s}px) scale(${s})`;
 }
 addEventListener("resize", fit);
 fit();
