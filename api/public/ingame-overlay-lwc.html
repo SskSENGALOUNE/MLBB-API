@@ -177,7 +177,7 @@
 
   /* ---------- ITEM BUILD panel (bottom) ---------- */
   .ib-bg {
-    left: 303px; top: 731px; width: 1305px; height: 349px;
+    left: 357px; top: 731px; width: 1206px; height: 349px;
     background:
       linear-gradient(rgba(20, 10, 0, .18) 2px, transparent 2px) 0 0 / 21px 21px,
       linear-gradient(90deg, rgba(20, 10, 0, .18) 2px, transparent 2px) 0 0 / 21px 21px,
@@ -201,7 +201,7 @@
   .spawn.on { display: flex; }
   .spawn i { color: var(--orange); flex: none; }
   /* gold gap per lane, in the middle of each row: the arrow points to the side that is ahead */
-  .ldiff { width: 151px; height: 55px; display: grid; place-items: center; font-size: 26px; white-space: nowrap; }
+  .ldiff { width: 130px; height: 55px; display: grid; place-items: center; font-size: 26px; white-space: nowrap; }
   .ldiff span { position: relative; }
   .ldiff b { position: absolute; top: 50%; transform: translateY(-50%); font-size: 20px; }
   .ldiff b.l { right: calc(100% + 7px); } .ldiff b.r { left: calc(100% + 7px); }
@@ -383,20 +383,20 @@ function tickPanels() {
 setInterval(tickPanels, 250);
 
 // ---------- ITEM BUILD panel ----------
-const IB_AXIS = 955.5; // the panel's own middle
-el("ib-bg items-panel", 303, 731, 1305);
-for (const side of [1, 2]) bracket([[285, 712, 17, 36], [285, 712, 35, 18]], side, "items-panel", IB_AXIS);
+const IB_AXIS = 960; // narrower than the design: items, heroes and gold pulled in towards the middle
+el("ib-bg items-panel", 357, 731, 1206);
+for (const side of [1, 2]) bracket([[339, 712, 17, 36], [339, 712, 35, 18]], side, "items-panel", IB_AXIS);
 const IB_ROWS = [752, 815, 878, 942, 1005];
-const IB_SLOTS = [320, 383, 446, 510, 573, 637];
-const ldiff = IB_ROWS.map(y => el("ldiff items-panel", 880, y, 151, 1));
+const IB_SLOTS = [374, 433, 492, 551, 610, 669];
+const ldiff = IB_ROWS.map(y => el("ldiff items-panel", 895, y, 130, 1));
 const ib = { 1: [], 2: [] };
 for (const side of [1, 2]) {
   IB_ROWS.forEach(y => {
     ib[side].push({
       slots: IB_SLOTS.map(x => el("slot items-panel", x, y, 55, side, "", IB_AXIS)),
-      hero: el("ihero items-panel", 700, y, 55, side, "", IB_AXIS),
-      lane: el("ilane items-panel", 700, y, 21, side, '<i class="mask"></i>', IB_AXIS),
-      gold: el("igold items-panel", 770, y, 95, side, '<span></span><i class="mask"></i>', IB_AXIS)
+      hero: el("ihero items-panel", 732, y, 55, side, "", IB_AXIS),
+      lane: el("ilane items-panel", 732, y, 21, side, '<i class="mask"></i>', IB_AXIS),
+      gold: el("igold items-panel", 795, y, 95, side, '<span></span><i class="mask"></i>', IB_AXIS)
     });
   });
 }
