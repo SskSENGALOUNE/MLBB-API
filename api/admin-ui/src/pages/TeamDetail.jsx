@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { CopyId } from "@/components/CopyId";
+import { useImageChange, ImageChangeDialog } from "@/components/ImageChange";
 
 const LANE_LABELS = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
 const LANE_COLORS = { exp: "bg-orange-500/15 text-orange-400 border-orange-500/30", jungle: "bg-green-500/15 text-green-400 border-green-500/30", mid: "bg-blue-500/15 text-blue-400 border-blue-500/30", roam: "bg-purple-500/15 text-purple-400 border-purple-500/30", gold: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" };
@@ -28,6 +29,8 @@ export default function TeamDetail() {
   const teamId = Number(useParams().id);
   const navigate = useNavigate();
   const toast = useToast();
+  // logo / photo changes: preview first, saved only on Save
+  const pic = useImageChange({ onError: (m) => toast.error(m) });
 
   const [team, setTeam] = useState(null);
   const [players, setPlayers] = useState([]);
@@ -106,33 +109,40 @@ export default function TeamDetail() {
     photoInput.current.click();
   }
 
-  async function onPhoto(e) {
-    const file = e.target.files[0];
-    if (!file || !uploadFor.current) return;
-    if (file.size > 10 * 1024 * 1024) return toast.error("File too large (max 10 MB)");
-    try {
-      await api(`/api/players/${uploadFor.current}/photo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok("Photo uploaded");
-      load();
-    } catch (err) { toast.error(err.message); }
+  function onPhoto(e) {
+    const gameId = uploadFor.current;
+    if (!gameId) return;
+    const p = players.find((x) => x.game_id === gameId);
+    pic.pick(e.target.files[0], {
+      title: `Change ${p?.name || "player"}'s photo?`, before: p?.photo || null, shape: "photo",
+      save: async (image) => {
+        await api(`/api/players/${gameId}/photo`, { method: "POST", body: { image } });
+        toast.ok("Photo saved");
+        load();
+      },
+    });
   }
 
-  async function onLogo(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) return toast.error("File too large (max 10 MB)");
-    try {
-      await api(`/api/registry/teams/${teamId}/logo`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok("Logo uploaded");
-      load();
-    } catch (err) { toast.error(err.message); }
+  function onLogo(e) {
+    pic.pick(e.target.files[0], {
+      title: `Change ${team?.short || team?.name || "the team"}'s logo?`, before: team?.logo || null, shape: "logo",
+      save: async (image) => {
+        await api(`/api/registry/teams/${teamId}/logo`, { method: "POST", body: { image } });
+        toast.ok("Logo saved");
+        load();
+      },
+    });
   }
 
-  async function removeLogo() {
-    try {
-      await api(`/api/registry/teams/${teamId}/logo`, { method: "DELETE" });
-      load();
-    } catch (err) { toast.error(err.message); }
+  function removeLogo() {
+    pic.remove({
+      title: `Remove ${team?.short || team?.name || "the team"}'s logo?`, before: team?.logo || null, shape: "logo",
+      save: async () => {
+        await api(`/api/registry/teams/${teamId}/logo`, { method: "DELETE" });
+        toast.ok("Logo removed");
+        load();
+      },
+    });
   }
 
   function downloadTemplate() {
@@ -270,6 +280,7 @@ export default function TeamDetail() {
           </div>
         </div>
         <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onLogo} />
+        <ImageChangeDialog pic={pic} />
         <input ref={importInput} type="file" accept=".csv,.xlsx,.xls,text/csv" hidden onChange={onImportFile} />
       </Card>
 

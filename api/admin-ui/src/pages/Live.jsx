@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, ArrowLeftRight, Upload } from "lucide-react";
-import { api, readFileAsDataUrl } from "@/lib/api";
+import { api } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useCanEdit } from "@/lib/useMe";
 import { useToast } from "@/components/ui/toast";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
 import { CopyId } from "@/components/CopyId";
+import { useImageChange, ImageChangeDialog } from "@/components/ImageChange";
 
 const STATE_LABELS = {
   init: "Lobby",
@@ -798,6 +799,7 @@ function RosterCard({ status, toast, onChange }) {
   }, [preview]);
   const photoInput = useRef(null);
   const uploadFor = useRef(null);
+  const pic = useImageChange({ onError: (m) => toast.error(m) }); // preview first, saved only on Save
   const players = status?.players || [];
   const lanes = status?.lanes || [];
   const teams = status?.teams || {};
@@ -815,22 +817,20 @@ function RosterCard({ status, toast, onChange }) {
     photoInput.current.value = "";
     photoInput.current.click();
   }
-  async function onPhoto(e) {
-    const file = e.target.files[0];
+  function onPhoto(e) {
     const roleid = uploadFor.current;
-    if (!file || !roleid) return;
-    if (file.size > 10 * 1024 * 1024)
-      return toast.error("File too large (max 10 MB)");
-    try {
-      await api(`/api/players/${roleid}/photo`, {
-        method: "POST",
-        body: { image: await readFileAsDataUrl(file) },
-      });
-      toast.ok("Photo uploaded");
-      onChange();
-    } catch (err) {
-      toast.error(err.message);
-    }
+    if (!roleid) return;
+    const p = players.find((x) => String(x.roleid) === String(roleid));
+    pic.pick(e.target.files[0], {
+      title: `Change ${p?.name || "player"}'s photo?`,
+      before: p?.photo || null,
+      shape: "photo",
+      save: async (image) => {
+        await api(`/api/players/${roleid}/photo`, { method: "POST", body: { image } });
+        toast.ok("Photo saved");
+        onChange();
+      },
+    });
   }
 
   return (
@@ -987,6 +987,7 @@ function RosterCard({ status, toast, onChange }) {
             hidden
             onChange={onPhoto}
           />
+          <ImageChangeDialog pic={pic} />
           {/* Lightbox */}
           {preview && (
             <div

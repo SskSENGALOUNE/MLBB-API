@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Check, Copy, History, ImageOff, Lock, Maximize2, Plus, Radio, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
-import { api, readFileAsDataUrl } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useCanEdit } from "@/lib/useMe";
 import { cn, localUrl } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { OverlayPreview } from "@/components/OverlayPreview";
+import { useImageChange, ImageChangeDialog } from "@/components/ImageChange";
 
 // An event's look on every overlay: colours, fonts, logo, background. Tournaments pick a theme
 // (Tournaments page); empty fields keep the overlays' built-in look.
@@ -39,6 +40,7 @@ export default function Themes() {
   const [laoFonts, setLaoFonts] = useState([]);
   // a change that shows on air right away waits for a yes: { title, text, run }
   const [confirm, setConfirm] = useState(null);
+  const pic = useImageChange({ maxMb: 20, onError: (m) => toast.error(m) });
 
   async function load(pick) {
     try {
@@ -132,34 +134,34 @@ export default function Themes() {
     }
   }
   // logo / background: uploaded right away (the theme exists already)
+  // logo / background: a preview first (current next to new); saved only on Save, Cancel keeps the old one
+  const LIVE_NOTE = "On air: the overlays on screen change within 5 seconds. You can go back with “Restore previous”.";
   function upload(kind, file) {
-    if (!file) return;
-    if (file.size > 20 * 1024 * 1024) return toast.error("File too large (max 20 MB)");
-    guard(onAir, `Change the ${kind === "logo" ? "logo" : "background"} on air?`, "The overlays on screen change within 5 seconds. You can go back with “Restore previous”.", () => doUpload(kind, file));
-  }
-  async function doUpload(kind, file) {
-    try {
-      await api(`/api/themes/${theme.id}/${kind}`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
-      toast.ok(kind === "logo" ? "Logo saved" : "Background saved");
-      const keep = form;
-      await load(theme.id);
-      setForm(keep); // keep the unsaved fields
-    } catch (err) {
-      toast.error(err.message);
-    }
+    pic.pick(file, {
+      title: kind === "logo" ? "Change the theme's logo?" : "Change the theme's background?",
+      before: kind === "logo" ? theme.logo : theme.background, shape: kind === "logo" ? "logo" : "background",
+      note: onAir ? LIVE_NOTE : null,
+      save: async (image) => {
+        await api(`/api/themes/${theme.id}/${kind}`, { method: "POST", body: { image } });
+        toast.ok(kind === "logo" ? "Logo saved" : "Background saved");
+        const keep = form;
+        await load(theme.id);
+        setForm(keep); // keep the unsaved fields
+      },
+    });
   }
   function removeImage(kind) {
-    guard(onAir, `Remove the ${kind === "logo" ? "logo" : "background"} on air?`, "The overlays on screen change within 5 seconds. You can go back with “Restore previous”.", () => doRemoveImage(kind));
-  }
-  async function doRemoveImage(kind) {
-    try {
-      await api(`/api/themes/${theme.id}/${kind}`, { method: "DELETE" });
-      const keep = form;
-      await load(theme.id);
-      setForm(keep);
-    } catch (err) {
-      toast.error(err.message);
-    }
+    pic.remove({
+      title: kind === "logo" ? "Remove the theme's logo?" : "Remove the theme's background?",
+      before: kind === "logo" ? theme.logo : theme.background, shape: kind === "logo" ? "logo" : "background",
+      note: onAir ? LIVE_NOTE : null,
+      save: async () => {
+        await api(`/api/themes/${theme.id}/${kind}`, { method: "DELETE" });
+        const keep = form;
+        await load(theme.id);
+        setForm(keep);
+      },
+    });
   }
 
   // back to the theme as it was before its last save / upload (again: redo)
@@ -312,6 +314,8 @@ export default function Themes() {
           </Card>
         )}
       </div>
+
+      <ImageChangeDialog pic={pic} />
 
       <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title} description={confirm?.text}
         footer={<><Button variant="outline" onClick={() => setConfirm(null)}>Cancel</Button>
@@ -502,7 +506,7 @@ function ThemePreview({ form, theme, tournaments, activeId }) {
         </div>,
         document.body
       )}
-      <p className="text-[11px] text-muted-foreground">Unsaved changes show here first. The logo and background are saved as soon as you upload them.</p>
+      <p className="text-[11px] text-muted-foreground">Unsaved changes show here first. A new logo or background is shown next to the current one before you save it.</p>
     </div>
   );
 }
