@@ -82,10 +82,10 @@
     background: radial-gradient(circle, #1b2333, #080c16); box-shadow: 0 0 0 3px #d6dde6, 0 0 0 5px #1f6fd1;
   }
   .tlogo.has-logo .badge { display: none; }
-  .stats { top: 15px; width: 300px; height: 30px; display: flex; justify-content: center; align-items: center; gap: 13px; }
+  .stats { top: 58px; width: 300px; height: 30px; display: flex; justify-content: center; align-items: center; gap: 13px; }
   .stat { display: flex; align-items: center; gap: 5px; font-size: 27px; line-height: 1; color: var(--blue); white-space: nowrap; }
   .stat i { display: block; color: #fff; flex: none; }
-  .tname { top: 56px; width: 300px; text-align: center; font-size: 31px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
+  .tname { top: 14px; width: 300px; text-align: center; font-size: 31px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
   .kills { top: 6px; width: 96px; text-align: center; font: 400 86px/1 "Anton", "Oswald", sans-serif; color: var(--orange); letter-spacing: 1px; }
   .event-logo { left: 889px; top: -6px; width: 142px; height: 142px; object-fit: contain; opacity: 0; transition: opacity .4s; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .5)); }
   .event-logo.loaded { opacity: 1; }
@@ -193,12 +193,12 @@ for (const side of [1, 2]) {
   el("tbox grid hud", 333, 0, 141, side, '<div class="line" style="top:11px"></div><div class="line" style="top:119px"></div>');
   bracket([[465, 42, 24, 12], [465, 54, 12, 12]], side, "hud");
   ui[side].logo = el("tlogo hud", 355, 18, 96, side, '<img alt=""><div class="badge"></div>');
-  ui[side].stats = el("stats hud", 490, 15, 300, side,
+  ui[side].stats = el("stats hud", 490, 58, 300, side, // name on top, stats under it
     `<div class="stat">${icon("turtle", 25, 24)}<span data-k="turtle">0</span></div>` +
     `<div class="stat">${icon("tower", 17, 25)}<span data-k="tower">0</span></div>` +
     `<div class="stat">${icon("lord", 21, 27)}<span data-k="lord">0</span></div>` +
     `<div class="stat">${icon("gold", 29, 26)}<span data-k="gold">0</span></div>`);
-  ui[side].name = el("tname wide hud", 490, 56, 300, side);
+  ui[side].name = el("tname wide hud", 490, 14, 300, side);
   ui[side].kills = el("kills hud", 787, 6, 96, side, "0");
   ui[side].dots = el("dots hud", 787, 105, 102, side);
 }
