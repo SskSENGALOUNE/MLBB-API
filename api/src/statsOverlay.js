@@ -25,7 +25,7 @@ const local = u => String(u || "").replace(/^https?:\/\/[^/]+/, "");
 const one = n => (Math.round(n * 10) / 10).toFixed(1);
 const fmtSecs = s => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "-");
 
-module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamLogo, tournamentLogoUrl, themeOfTournament = () => null, getSettings, saveSettings, defaultAccent }) {
+module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamLogo, tournamentLogoUrl, themeOfTournament = () => null, accentOf = null, getSettings, saveSettings, defaultAccent }) {
   // ---- config checking ----
   const twoTeams = raw => {
     const t = Array.isArray(raw.teams) ? raw.teams.map(s => String(s || "").trim()) : [];
@@ -190,8 +190,8 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
       round: cfg.round || "",
       division: DIVISION[category],
       category,
-      // the tournament's theme colour (set in /admin/tournaments), same as the draft / end-match / MVP overlays
-      color: /^#[0-9a-f]{6}$/i.test(tour.accent || "") ? tour.accent : defaultAccent
+      // the division's accent colour (its own, else the theme's primary), same as the draft overlay's frame
+      color: accentOf ? accentOf(tour) : /^#[0-9a-f]{6}$/i.test(tour.accent || "") ? tour.accent : defaultAccent
     };
     const playerCard = p => ({
       game_id: p.game_id, name: p.name || p.game_id, team: p.team_short || "", team_logo: logos[p.team_short] || "",

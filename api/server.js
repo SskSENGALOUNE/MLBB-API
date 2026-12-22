@@ -1531,10 +1531,15 @@ app.post("/api/settings", liveOnly, async (req, res) => {
 const DEFAULT_ACCENT = "#f2b155";
 // The active tournament's accent plus a translucent "dim" version, ready for the overlays' CSS variables
 function themePayload() {
-  const raw = activeTournament().accent;
-  const accent = /^#[0-9a-fA-F]{6}$/.test(raw || "") ? raw : DEFAULT_ACCENT;
+  const accent = accentOf(activeTournament());
   const r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
   return { accent, dim: `rgba(${r}, ${g}, ${b}, 0.35)` };
+}
+// A division's accent colour: its own, or (empty) its theme's primary colour, else the built-in one
+function accentOf(t) {
+  if (/^#[0-9a-fA-F]{6}$/.test(t?.accent || "")) return t.accent;
+  const primary = t?.theme_id ? store.themes.get(t.theme_id)?.primary_color : "";
+  return /^#[0-9a-fA-F]{6}$/.test(primary || "") ? primary : DEFAULT_ACCENT;
 }
 // A tournament's theme as the overlays use it (CSS variables, fonts, logo, background)
 function themeOfTournament(t) {
@@ -1575,14 +1580,14 @@ function cleanTournament(body) {
     match: String(body?.match ?? "").trim().slice(0, 10),
     game: String(body?.game ?? "").trim().slice(0, 10),
     title: String(body?.title ?? "").trim().slice(0, 40),
-    accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#f2b155",
+    accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "", // empty: follow the theme's primary colour
     record: body?.record ? 1 : 0,
     category: ["men", "women", "mixed"].includes(body?.category) ? body.category : "",
     theme_id: Number(body?.theme_id) || null // unknown or missing: unchanged (a new one: the first theme)
   };
 }
 // Add the logo URL and active flag to a tournament row for the client
-const withLogo = t => t && { ...t, logo: tournamentLogoUrl(t.id) };
+const withLogo = t => t && { ...t, logo: tournamentLogoUrl(t.id), color: accentOf(t) };
 
 app.get("/api/tournaments", (req, res) => {
   res.json({ tournaments: store.tournaments.list().map(withLogo), activeId: activeTournament().id || null });
@@ -1897,7 +1902,7 @@ app.get("/api/records", (req, res) => {
 
 // ------------------- stats overlay (/overlay/stats, controlled from the admin's Stats / Overlay pages) -------------------
 const statsOverlay = require("./src/statsOverlay")({
-  store, aggregateRecords, getTeamLogo, tournamentLogoUrl: eventLogoUrl, themeOfTournament,
+  store, aggregateRecords, getTeamLogo, tournamentLogoUrl: eventLogoUrl, themeOfTournament, accentOf,
   getSettings: () => settings, saveSettings, defaultAccent: DEFAULT_ACCENT
 });
 const overlayError = (res, err) => res.status(400).json({ error: err.message });

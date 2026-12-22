@@ -562,7 +562,9 @@ function applyTheme(theme) {
   const vars = { ...(theme?.vars || {}) };
   delete vars["--t-bg"];
   // a photo behind the full-screen graphic, darkened so the panels stay readable
-  if (theme?.background) vars["--bd-base"] = `linear-gradient(rgba(10, 11, 14, .6), rgba(10, 11, 14, .6)), url("${theme.background}") center / cover no-repeat`;
+  // the theme's "fade": a dark veil over the photo so the text stays readable
+  const fade = Number.isFinite(theme?.fade_stats) ? theme.fade_stats / 100 : 0.6;
+  if (theme?.background) vars["--bd-base"] = `linear-gradient(rgba(10, 11, 14, ${fade}), rgba(10, 11, 14, ${fade})), url("${theme.background}") center / cover no-repeat`;
   for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
   themeVarsSet = Object.keys(vars);
   let link = document.getElementById("theme-fonts");

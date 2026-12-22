@@ -48,12 +48,21 @@ test("colours, fonts and background become CSS variables", () => {
   assert.match(v.vars["--t-primary-soft"], /^#[0-9a-f]{6}$/);
   assert.match(v.vars["--t-second-deep"], /^#[0-9a-f]{6}$/);
   assert.equal(v.vars["--t-font-head"], '"Bebas Neue"');
-  assert.equal(v.vars["--t-bg"], 'url("/images/themes/theme-1-bg.jpg?v=1")');
+  // the MVP card's light veil (default 30 %) over the photo; the stats scenes get fade_stats
+  assert.equal(v.vars["--t-bg"], 'linear-gradient(rgba(238, 242, 247, 0.3), rgba(238, 242, 247, 0.3)), url("/images/themes/theme-1-bg.jpg?v=1")');
+  assert.deepEqual([v.fade_stats, v.fade_mvp], [60, 30]);
+  const faded = themeVars({ fade_stats: 0, fade_mvp: 75 }, { background: "/b.jpg" });
+  assert.deepEqual([faded.fade_stats, faded.fade_mvp], [0, 75]);
+  assert.match(faded.vars["--t-bg"], /0\.75\)\), url\("\/b\.jpg"\)$/);
   assert.equal(v.fonts_url, "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600;700&display=swap");
 });
 
 test("the form is cleaned: unknown fonts and bad colours are dropped", () => {
   assert.deepEqual(cleanTheme({ name: "  X ", primary_color: "red", secondary_color: "#ABCDEF", font_head: "Comic Sans", font_body: "Kanit" }),
-    { name: "X", primary_color: "", secondary_color: "#abcdef", font_head: "", font_body: "Kanit" });
+    { name: "X", primary_color: "", secondary_color: "#abcdef", font_head: "", font_body: "Kanit", fade_stats: 60, fade_mvp: 30 });
+  // fades: 0-90 %, in steps of 5; from the query string too
+  const f = cleanTheme({ name: "Y", fade_stats: "42", fade_mvp: 200 });
+  assert.deepEqual([f.fade_stats, f.fade_mvp], [40, 90]);
+  assert.deepEqual([cleanTheme({ fade_stats: -5 }).fade_stats, cleanTheme({ fade_stats: "x" }).fade_stats], [0, 60]);
   assert.equal(fontsUrl(["Nope"]), null);
 });

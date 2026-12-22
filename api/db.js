@@ -101,10 +101,19 @@ db.exec(`
     secondary_color TEXT NOT NULL DEFAULT '',
     font_head  TEXT NOT NULL DEFAULT '',
     font_body  TEXT NOT NULL DEFAULT '',
+    -- how much the background photo is toned down behind text, in %: dark veil on the stats
+    -- scenes, light veil on the MVP card
+    fade_stats INTEGER NOT NULL DEFAULT 60,
+    fade_mvp   INTEGER NOT NULL DEFAULT 30,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
+{
+  const themeColNames = db.prepare("PRAGMA table_info(themes)").all().map(c => c.name);
+  if (!themeColNames.includes("fade_stats")) db.exec("ALTER TABLE themes ADD COLUMN fade_stats INTEGER NOT NULL DEFAULT 60");
+  if (!themeColNames.includes("fade_mvp")) db.exec("ALTER TABLE themes ADD COLUMN fade_mvp INTEGER NOT NULL DEFAULT 30");
+}
 if (!tournamentColNames.includes("theme_id")) {
   db.exec("ALTER TABLE tournaments ADD COLUMN theme_id INTEGER REFERENCES themes (id) ON DELETE SET NULL");
 }
@@ -470,24 +479,25 @@ const tournaments = {
   }
 };
 
-const THEME_COLS = "id, name, primary_color, secondary_color, font_head, font_body, updated_at";
+const THEME_COLS = "id, name, primary_color, secondary_color, font_head, font_body, fade_stats, fade_mvp, updated_at";
 const themes = {
   list: () => db.prepare(`SELECT ${THEME_COLS},
       (SELECT COUNT(*) FROM tournaments t WHERE t.theme_id = themes.id) AS used
     FROM themes ORDER BY id`).all(),
   get: id => db.prepare(`SELECT ${THEME_COLS} FROM themes WHERE id = ?`).get(id) || null,
-  save({ id, name, primary_color, secondary_color, font_head, font_body }) {
-    const v = [name, primary_color, secondary_color, font_head, font_body];
+  save({ id, name, primary_color, secondary_color, font_head, font_body, fade_stats = 60, fade_mvp = 30 }) {
+    const v = [name, primary_color, secondary_color, font_head, font_body, fade_stats, fade_mvp];
     if (id) {
       db.prepare(`UPDATE themes SET name = ?, primary_color = ?, secondary_color = ?, font_head = ?, font_body = ?,
-        updated_at = datetime('now') WHERE id = ?`).run(...v, id);
+        fade_stats = ?, fade_mvp = ?, updated_at = datetime('now') WHERE id = ?`).run(...v, id);
       return themes.get(id);
     }
-    const info = db.prepare("INSERT INTO themes (name, primary_color, secondary_color, font_head, font_body) VALUES (?, ?, ?, ?, ?)").run(...v);
+    const info = db.prepare(`INSERT INTO themes (name, primary_color, secondary_color, font_head, font_body, fade_stats, fade_mvp)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(...v);
     return themes.get(info.lastInsertRowid);
   },
   // the tournaments using it, by name
-  usedBy: id => db.prepare("SELECT id, name, category FROM tournaments WHERE theme_id = ? ORDER BY id").all(id),
+  usedBy: id => db.prepare("SELECT id, name, category, accent FROM tournaments WHERE theme_id = ? ORDER BY id").all(id),
   // only a theme no tournament uses, and never the last one
   remove(id) {
     if (themes.usedBy(id).length || db.prepare("SELECT COUNT(*) n FROM themes").get().n <= 1) return 0;

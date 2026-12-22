@@ -15,7 +15,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 
-const EMPTY = { id: null, name: "", accent: "#f2b155", record: true, category: "", logo: null, theme_id: "" };
+// accent "" = follow the theme's primary colour
+const EMPTY = { id: null, name: "", accent: "", record: true, category: "", logo: null, theme_id: "" };
 const CATEGORY = { men: "Men", women: "Women", mixed: "Mixed" };
 // same colours as the division buttons on the Live page
 const CAT_STYLE = {
@@ -60,7 +61,7 @@ export default function Tournaments() {
   }, []);
 
   function openForm(t) {
-    setForm(t ? { id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record, category: t.category || "", logo: t.logo || null, theme_id: String(t.theme_id || "") } : { ...EMPTY, theme_id: String(themes[0]?.id || "") });
+    setForm(t ? { id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "", record: !!t.record, category: t.category || "", logo: t.logo || null, theme_id: String(t.theme_id || "") } : { ...EMPTY, theme_id: String(themes[0]?.id || "") });
     setLogoEdit(null);
     setOpen(true);
   }
@@ -68,6 +69,7 @@ export default function Tournaments() {
   async function save() {
     if (!form.name.trim()) return toast.error("Name is required");
     if (!form.category) return toast.error("Pick a division: Men / Women / Mixed");
+    if (form.accent && !isHex(form.accent)) return toast.error("Accent colour: use #rrggbb, or pick \"Theme's colour\"");
     try {
       const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record, category: form.category, theme_id: Number(form.theme_id) || undefined } });
       if (logoEdit?.dataUrl) await api(`/api/tournaments/${t.id}/logo`, { method: "POST", body: { image: logoEdit.dataUrl } });
@@ -106,6 +108,8 @@ export default function Tournaments() {
     if (file.size > 10 * 1024 * 1024) return toast.error("File too large (max 10 MB)");
     setLogoEdit({ dataUrl: await readFileAsDataUrl(file) });
   }
+  // the colour a division gets when it follows its theme
+  const themeAccent = (() => { const c = themes.find((x) => String(x.id) === String(form.theme_id))?.primary_color; return isHex(c) ? c : "#f2b155"; })();
   const dialogLogo = logoEdit?.dataUrl || (logoEdit?.remove ? null : form.logo ? localUrl(form.logo) : null);
 
   const groups = GROUPS.map(([cat, label]) => [cat, label, tournaments.filter((t) => (CATEGORY[t.category] ? t.category : "") === cat)])
@@ -141,7 +145,7 @@ export default function Tournaments() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 font-medium">
-                          <span className="inline-block size-3 shrink-0 rounded-full" title="Theme color" style={{ background: isHex(t.accent) ? t.accent : "#f2b155" }} />
+                          <span className="inline-block size-3 shrink-0 rounded-full" title={isHex(t.accent) ? "Own accent colour" : "Accent: the theme's colour"} style={{ background: t.color || "#f2b155" }} />
                           {t.name || "(no name)"}
                           {active && <Badge variant="success">Active</Badge>}
                         </div>
@@ -255,11 +259,28 @@ export default function Tournaments() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Accent colour <span className="font-normal text-muted-foreground">— this division (draft frame, stats)</span></Label>
-            <div className="flex items-center gap-3">
-              <input type="color" value={form.accent} onChange={(e) => setForm({ ...form, accent: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1" />
-              <Input value={form.accent} maxLength={7} className="w-32" onChange={(e) => setForm({ ...form, accent: e.target.value })} />
+            <Label>Accent colour <span className="font-normal text-muted-foreground">— draft frame, stats titles</span></Label>
+            <div className="flex gap-2">
+              {[["", "Theme's colour"], ["own", "Own colour"]].map(([k, label]) => {
+                const on = k === "" ? !form.accent : !!form.accent;
+                return (
+                  <button key={k} type="button" onClick={() => setForm({ ...form, accent: k === "" ? "" : (form.accent || themeAccent) })}
+                    className={cn("flex flex-1 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
+                      on ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+                    {k === "" && <span className="size-3 rounded-full ring-1 ring-white/20" style={{ background: themeAccent }} />}
+                    {label}
+                  </button>
+                );
+              })}
             </div>
+            {form.accent ? (
+              <div className="flex items-center gap-3">
+                <input type="color" value={isHex(form.accent) ? form.accent : themeAccent} onChange={(e) => setForm({ ...form, accent: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1" />
+                <Input value={form.accent} maxLength={7} className="w-32 font-mono" onChange={(e) => setForm({ ...form, accent: e.target.value.trim() || "#" })} />
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Follows the theme's primary colour: change the theme, and this division changes with it.</p>
+            )}
           </div>
           <div className="flex items-start justify-between gap-4 rounded-md border border-border p-3">
             <div>

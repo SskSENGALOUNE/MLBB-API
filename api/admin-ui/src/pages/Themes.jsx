@@ -19,7 +19,8 @@ import { OverlayPreview } from "@/components/OverlayPreview";
 const CATEGORY = { men: "Men", women: "Women", mixed: "Mixed" };
 const SAMPLE = "MVP 12/3/8  ·  ທີມລາວ  ·  ทีมไทย";
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "");
-const fields = (t) => ({ id: t.id, name: t.name || "", primary_color: t.primary_color || "", secondary_color: t.secondary_color || "", font_head: t.font_head || "", font_body: t.font_body || "" });
+const fields = (t) => ({ id: t.id, name: t.name || "", primary_color: t.primary_color || "", secondary_color: t.secondary_color || "", font_head: t.font_head || "", font_body: t.font_body || "",
+  fade_stats: t.fade_stats ?? 60, fade_mvp: t.fade_mvp ?? 30 });
 const dimOf = (hex) => (isHex(hex) ? `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")}, 0.35)` : "");
 
 export default function Themes() {
@@ -124,8 +125,9 @@ export default function Themes() {
     try {
       await api(`/api/themes/${theme.id}/${kind}`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
       toast.ok(kind === "logo" ? "Logo saved" : "Background saved");
+      const keep = form;
       await load(theme.id);
-      setForm((f) => ({ ...f })); // keep unsaved text fields
+      setForm(keep); // keep the unsaved fields
     } catch (err) {
       toast.error(err.message);
     }
@@ -133,7 +135,9 @@ export default function Themes() {
   async function removeImage(kind) {
     try {
       await api(`/api/themes/${theme.id}/${kind}`, { method: "DELETE" });
+      const keep = form;
       await load(theme.id);
+      setForm(keep);
     } catch (err) {
       toast.error(err.message);
     }
@@ -199,11 +203,19 @@ export default function Themes() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-                  <ColorField label="Primary colour" hint="left team · MVP" value={form.primary_color} fallback={defaults.primary} disabled={!canEdit}
+                  <ColorField label="Primary colour" hint="left team · MVP · the accent of divisions that follow the theme" value={form.primary_color} fallback={defaults.primary} disabled={!canEdit}
                     onChange={(v) => setForm({ ...form, primary_color: v })} />
                   <ColorField label="Secondary colour" hint="right team · gold accents" value={form.secondary_color} fallback={defaults.secondary} disabled={!canEdit}
                     onChange={(v) => setForm({ ...form, secondary_color: v })} />
                 </div>
+
+                {theme.background && (
+                  <div className="space-y-2">
+                    <Label>Background fade <span className="font-normal text-muted-foreground">— tone the photo down so the text stays readable</span></Label>
+                    <FadeField label="Stats scenes" hint="dark veil" value={form.fade_stats} disabled={!canEdit} onChange={(v) => setForm({ ...form, fade_stats: v })} />
+                    <FadeField label="MVP card" hint="light veil" value={form.fade_mvp} disabled={!canEdit} onChange={(v) => setForm({ ...form, fade_mvp: v })} />
+                  </div>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FontField label="Heading font" hint="titles and big numbers" value={form.font_head} fallback={defaults.head} fonts={fonts} disabled={!canEdit}
@@ -213,7 +225,7 @@ export default function Themes() {
                 </div>
 
                 <div className="text-xs text-muted-foreground">
-                  Used by: {theme.tournaments.length ? theme.tournaments.map((t) => t.name + (CATEGORY[t.category] ? ` (${CATEGORY[t.category]})` : "")).join(", ") : "no tournament yet"}
+                  Used by: {theme.tournaments.length ? theme.tournaments.map((t) => t.name + (CATEGORY[t.category] ? ` (${CATEGORY[t.category]}${isHex(t.accent) ? ", own accent colour" : ""})` : "")).join(", ") : "no tournament yet"}
                   {" · "}<Link to="/tournaments" className="underline hover:text-foreground">pick a theme for a tournament</Link>
                 </div>
 
@@ -279,6 +291,17 @@ function ColorField({ label, hint, value, fallback, disabled, onChange }) {
   );
 }
 
+function FadeField({ label, hint, value, disabled, onChange }) {
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span className="w-24 shrink-0">{label} <span className="block text-[11px] text-muted-foreground">{hint}</span></span>
+      <input type="range" min={0} max={90} step={5} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}
+        className="min-w-0 flex-1 accent-primary" />
+      <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{value}%</span>
+    </div>
+  );
+}
+
 function FontField({ label, hint, value, fallback, fonts, disabled, onChange, big }) {
   return (
     <div className="space-y-1.5">
@@ -296,7 +319,13 @@ function FontField({ label, hint, value, fallback, fonts, disabled, onChange, bi
 
 // The real overlays with the form's (unsaved) theme: the stats overlay with this event's data, and
 // the end-match + draft overlays in their demo mode
-const TABS = { stats: "Stats", endmatch: "End-match", draft: "Draft" };
+const TABS = { stats: "Stats", mvp: "MVP", endmatch: "End-match", draft: "Draft", hud: "HUD" };
+const FRAME_SRC = {
+  mvp: "/mvp-overlay?demo=1&themepreview=1",
+  endmatch: "/endmatch?demo=1&themepreview=1",
+  draft: "/draft-overlay-v2?demo=1&themepreview=1",
+  hud: "/ingame-hud?demo=1&themepreview=1",
+};
 function ThemePreview({ form, theme, tournaments, activeId }) {
   const [tab, setTab] = useState("stats");
   const [payload, setPayload] = useState(null);
@@ -326,22 +355,23 @@ function ThemePreview({ form, theme, tournaments, activeId }) {
       .then((d) => setView(d.view)).catch((err) => { setView(null); setError(err.message); });
   }, [tour?.id]);
 
-  const accent = isHex(tour?.accent) ? tour.accent : "#f2b155";
+  // the division's own accent, else (it follows the theme) the form's primary colour
+  const accent = isHex(tour?.accent) ? tour.accent : isHex(form.primary_color) ? form.primary_color : "#f2b155";
   const message = payload && { accent, dim: dimOf(accent), eventName: tour?.name || "", theme: { ...payload, logo: payload.logo } };
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {Object.entries(TABS).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={cn("rounded-md px-3 py-1.5 text-xs font-medium transition-colors", tab === k ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            className={cn("whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors", tab === k ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground")}>
             {label}
           </button>
         ))}
-        <span className="ml-auto truncate text-[11px] text-muted-foreground">{tab === "stats" ? `${tour?.name || ""} · Top 5` : "demo data"} · not on air</span>
-      </div>
+              </div>
+      <div className="truncate text-[11px] text-muted-foreground">{tab === "stats" ? `${tour?.name || ""} · Top 5` : "Demo data"} · not on air</div>
       {tab === "stats"
-        ? <OverlayPreview view={view && payload ? { ...view, theme: payload } : null} error={error} loading={!view && !error} label="Theme preview" />
-        : <ThemedFrame src={tab === "draft" ? "/draft-overlay-v2?demo=1&themepreview=1" : "/endmatch?demo=1&themepreview=1"} message={message} />}
+        ? <OverlayPreview view={view && payload ? { ...view, theme: payload, color: accent } : null} error={error} loading={!view && !error} label="Theme preview" />
+        : <ThemedFrame src={FRAME_SRC[tab]} message={message} />}
       <p className="text-[11px] text-muted-foreground">Unsaved changes show here first. The logo and background are saved as soon as you upload them.</p>
     </div>
   );

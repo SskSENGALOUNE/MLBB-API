@@ -29,14 +29,21 @@ function fontsUrl(families) {
 function cleanTheme(body) {
   const color = v => (isHex(String(v || "").trim()) ? String(v).trim().toLowerCase() : "");
   const font = v => (String(v || "") in FONTS ? String(v) : "");
+  // 0-90 %, in steps of 5; missing: the default
+  const fade = (v, d) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? d
+    : Math.min(90, Math.max(0, Math.round(Number(v) / 5) * 5)));
   return {
     name: String(body?.name ?? "").trim().slice(0, 60),
     primary_color: color(body?.primary_color),
     secondary_color: color(body?.secondary_color),
     font_head: font(body?.font_head),
-    font_body: font(body?.font_body)
+    font_body: font(body?.font_body),
+    fade_stats: fade(body?.fade_stats, 60),
+    fade_mvp: fade(body?.fade_mvp, 30)
   };
 }
+
+const fadeOf = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.min(90, Math.max(0, Number(v))) : d);
 
 // What the overlays get: CSS variables (only those the theme sets) and the fonts stylesheet
 function themeVars(theme, { logo, background } = {}) {
@@ -57,9 +64,12 @@ function themeVars(theme, { logo, background } = {}) {
   }
   if (theme?.font_head) vars["--t-font-head"] = `"${theme.font_head}"`;
   if (theme?.font_body) vars["--t-font-body"] = `"${theme.font_body}"`;
-  if (background) vars["--t-bg"] = `url("${background}")`;
+  const fadeStats = fadeOf(theme?.fade_stats, 60), fadeMvp = fadeOf(theme?.fade_mvp, 30);
+  // the MVP card is a light design (dark text): a light veil over the photo
+  if (background) vars["--t-bg"] = `linear-gradient(rgba(238, 242, 247, ${fadeMvp / 100}), rgba(238, 242, 247, ${fadeMvp / 100})), url("${background}")`;
   return {
     id: theme?.id || null, name: theme?.name || "",
+    fade_stats: fadeStats, fade_mvp: fadeMvp,
     vars, fonts_url: fontsUrl([theme?.font_head, theme?.font_body]),
     logo: logo || null, background: background || null
   };

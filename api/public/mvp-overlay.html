@@ -648,6 +648,22 @@
         );
       }
 
+      // ?demo=1: a sample player, never the server (the admin's theme preview uses it)
+      function demoData() {
+        const items = [2001, 2101, 1001, 1101, 1201, 1301];
+        return {
+          battle_id: "demo", match_info: { match: "1", game: "3" },
+          teams: [{
+            campid: 1, name: "TEAM ALPHA", short: "ALP", is_win: true, logo: null,
+            players: [{
+              name: "Yawi", lane: "jungle", mvp: true, kill: 8, death: 2, assist: 6, damage: 98450, tp: "72%",
+              hero_image: "/images/pick/46.png", player_image: "/images/players/demo.png",
+              spell_image: "/images/spells/20020.png",
+              item_images: items.map((id) => `/images/items/${id}.png`), items: items.map(String)
+            }]
+          }]
+        };
+      }
       const dataUrl =
         "/postdata" +
         (params.get("battleid")
@@ -685,11 +701,19 @@
       }
       addEventListener("resize", fit);
       fit();
-      document.fonts.ready.then(() => {
+      const fitTitle = () => {
         fitText(document.querySelector(".t1"), 310, 120);
         fitText(document.querySelector(".t2"), 175, 80);
-      });
-      poll();
+        fitText($("name"), 78, 40);
+      };
+      document.fonts.ready.then(fitTitle);
+      // a theme font comes in later: fit again once it has loaded
+      addEventListener("themechange", () => [300, 1500].forEach((ms) => setTimeout(() => document.fonts.ready.then(fitTitle), ms)));
+      if (params.get("demo") === "1") {
+        const data = demoData();
+        setMatchGame(data.match_info);
+        render(data);
+      } else poll();
     </script>
   </body>
 </html>
