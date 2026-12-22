@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Winner — Unitel Legendary Winter Clash</title>
+<!--
+  Full-screen WINNER scene for UNITEL LEGENDARY WINTER CLASH 2026 (1920x1080, for a vMix Web Browser input).
+  Shows the team that won the latest finished game (from /win_mvp: name + logo set in /admin > Teams).
+  Top: the tournament's logo (/event-logo.png) | PRESENTED BY unitel.
+
+  URL options:
+    ?demo=1      a sample team, no game needed
+    ?team=NAME   show this name instead (the logo still comes from the game, unless ?logo=URL)
+    ?bg=0        no background picture (transparent), to put over your own background in vMix
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,900&family=Anton&family=Oswald:wght@700&family=Noto+Sans+Lao:wght@700&family=Noto+Sans+Thai:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --blue: #37c1ff; --orange: #ff5f00; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { background: #000814; }
+  body.no-bg { background: transparent; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+    background: url("/lwc/winner-bg.jpg") center / cover no-repeat;
+    font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 700; color: #fff;
+  }
+  body.no-bg .stage { background: none; }
+
+  /* ---------- top: event logo | PRESENTED BY unitel ---------- */
+  .event-logo {
+    /* sized for the LWC logo file (1024 px square with empty space around it) to match the design */
+    position: absolute; left: 774px; top: 19px; width: 142px; height: 142px; object-fit: contain;
+    opacity: 0; transition: opacity .4s;
+  }
+  .event-logo.loaded { opacity: 1; }
+  .divider { position: absolute; left: 960px; top: 44px; width: 3px; height: 99px; background: #fff; }
+  .sponsor { position: absolute; left: 999px; top: 44px; width: 206px; }
+  .sponsor .label {
+    height: 27px; display: grid; place-items: center; background: var(--orange); color: #fff;
+    font: 900 16px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: .3px; padding-top: 1px;
+  }
+  .sponsor .box { height: 72px; display: grid; place-items: center; background: #00040f; }
+  .sponsor .box img { width: 124px; height: auto; display: block; }
+
+  /* ---------- WINNER ---------- */
+  .word {
+    position: absolute; left: 0; right: 0; top: 0; text-align: center; white-space: nowrap;
+    color: var(--blue); font: 400 520px/1 "Anton", "Oswald", sans-serif; letter-spacing: 0;
+  }
+  .word span { display: inline-block; transform-origin: 50% 0; }
+
+  /* ---------- team logo ---------- */
+  .logo {
+    position: absolute; left: 846px; top: 566px; width: 228px; height: 228px; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle, #1b2333, #080c16);
+    box-shadow: 0 0 0 5px #d6dde6, 0 0 0 9px #8fa3b8, 0 0 0 12px #1f6fd1, 0 10px 30px rgba(0, 0, 0, .6);
+    display: grid; place-items: center;
+  }
+  .logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+  .logo.has-logo img { display: block; }
+  /* a team logo already has its own frame: show the file as it is */
+  .logo.has-logo { background: none; box-shadow: none; overflow: visible; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .6)); }
+  .logo .badge { font-size: 72px; letter-spacing: 2px; }
+  .logo.has-logo .badge { display: none; }
+
+  /* ---------- team name in a box with corner brackets ---------- */
+  .name-box { position: absolute; left: 661px; top: 811px; width: 598px; height: 135px; }
+  .name-box .inner {
+    position: absolute; left: 19px; right: 19px; top: 19px; bottom: 18px; overflow: hidden;
+    display: grid; place-items: center; padding: 0 20px;
+    background:
+      linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 14px 14px,
+      linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 14px 14px,
+      linear-gradient(90deg, #0e1526, #1c2437);
+  }
+  .name {
+    font-size: 68px; line-height: 1; white-space: nowrap; text-transform: uppercase; padding-bottom: 4px;
+  }
+  .corner { position: absolute; width: 37px; height: 37px; border: 0 solid var(--blue); }
+  .corner.tl { left: 0; top: 0; border-left-width: 18px; border-top-width: 18px; }
+  .corner.tr { right: 0; top: 0; border-right-width: 18px; border-top-width: 18px; }
+  .corner.bl { left: 0; bottom: 0; border-left-width: 18px; border-bottom-width: 18px; }
+  .corner.br { right: 0; bottom: 0; border-right-width: 18px; border-bottom-width: 18px; }
+
+  /* ---------- entrance: plays when the page opens and again for a new winner ---------- */
+  .stage.play .word span { animation: wordIn .9s cubic-bezier(.16, 1, .3, 1) both; }
+  .stage.play .logo { animation: logoIn .8s cubic-bezier(.34, 1.56, .64, 1) .45s both; }
+  .stage.play .name-box { animation: boxIn .7s cubic-bezier(.16, 1, .3, 1) .7s both; }
+  .stage.play .name-box .inner { animation: wipe .6s cubic-bezier(.65, 0, .35, 1) .85s both; }
+  @keyframes wordIn { from { opacity: 0; transform: var(--fit) translateY(40px) scale(1.08); filter: blur(10px); } to { opacity: 1; transform: var(--fit); filter: none; } }
+  @keyframes logoIn { from { opacity: 0; transform: scale(.4) rotate(-20deg); } to { opacity: 1; transform: none; } }
+  @keyframes boxIn { from { opacity: 0; transform: scaleX(.6); } to { opacity: 1; transform: none; } }
+  @keyframes wipe { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <img class="event-logo" id="event-logo" alt="">
+  <div class="divider"></div>
+  <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="/lwc/unitel.png" alt="unitel"></div></div>
+
+  <div class="word" id="word"><span>WINNER</span></div>
+  <div class="logo" id="logo"><img alt=""><div class="badge"></div></div>
+  <div class="name-box">
+    <div class="inner"><div class="name" id="name"></div></div>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+if (params.get("bg") === "0") document.body.classList.add("no-bg");
+const POLL_MS = 4000;
+const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
+
+// Event logo: the active tournament's (its own, else its theme's)
+const ev = document.getElementById("event-logo");
+ev.onload = () => ev.classList.add("loaded");
+ev.src = "/event-logo.png";
+
+// WINNER: cap height and width as in the design (glyphs 312-706 px high, 329-1678 px across)
+function fitWord() {
+  const span = document.querySelector("#word span");
+  span.style.transform = "";
+  // measure the letters themselves with a canvas (CSS boxes include the font's line gap)
+  const ctx = document.createElement("canvas").getContext("2d");
+  const cs = getComputedStyle(span);
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = ctx.measureText(span.textContent);
+  const capH = m.actualBoundingBoxAscent;           // all capitals: height above the baseline
+  const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  const sy = 394 / capH, sx = 1349 / inkW;
+  // the letters' middle vs the box's middle (side bearings), so the ink lands at x 329-1678
+  const inkMid = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, boxMid = m.width / 2;
+  const left = (1003.5 - 960) - (inkMid - boxMid) * sx;
+  // baseline of the unscaled text, relative to the span's top
+  const baseline = (parseFloat(cs.fontSize) + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent)) / 2;
+  const top = 706 - baseline * sy;                  // put the baseline at y = 706
+  const fit = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  span.style.setProperty("--fit", fit);
+  span.style.transform = fit;
+}
+
+function fitName() {
+  const el = document.getElementById("name");
+  const max = el.parentElement.clientWidth - 40;
+  for (let size = 68; size >= 36; size -= 4) { el.style.fontSize = `${size}px`; if (el.scrollWidth <= max) return; }
+}
+
+let shownKey = null;
+function show(team) {
+  const name = (params.get("team") || team.name || "").trim();
+  const logo = params.get("logo") || localUrl(team.logo);
+  const key = `${name}|${logo}`;
+  if (key === shownKey) return;
+  shownKey = key;
+  document.getElementById("name").textContent = name;
+  fitName();
+  const box = document.getElementById("logo");
+  const img = box.querySelector("img");
+  box.querySelector(".badge").textContent = (team.short || name).slice(0, 3).toUpperCase();
+  box.classList.remove("has-logo");
+  img.onload = () => box.classList.add("has-logo");
+  img.onerror = () => box.classList.remove("has-logo");
+  if (logo) img.src = logo; else img.removeAttribute("src");
+  replay();
+}
+
+function replay() {
+  const stage = document.getElementById("stage");
+  stage.classList.remove("play");
+  void stage.offsetWidth;
+  stage.classList.add("play");
+}
+
+// The latest finished game's winner; while a game is on, keep showing the last winner
+async function poll() {
+  try {
+    const res = await fetch("/win_mvp", { cache: "no-store" });
+    const data = await res.json();
+    const row = Array.isArray(data) ? data[0] : null;
+    if (row && row.status === "done" && row.team_name) {
+      show({ name: row.team_name, short: row.team_short, logo: row.team_logo });
+    } else if (shownKey === null && params.get("team")) {
+      show({});
+    }
+  } catch (e) {
+    // keep what is on screen; try again on the next poll
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+function fit() {
+  const stage = document.getElementById("stage");
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit);
+fit();
+
+(document.fonts ? Promise.all([document.fonts.load('400 100px "Anton"'), document.fonts.load('700 100px "Oswald"')]).catch(() => {}) : Promise.resolve()).then(() => {
+  fitWord();
+  if (params.has("demo")) show({ name: "Team Aurora", short: "AUR", logo: "" });
+  else poll();
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => { fitWord(); fitName(); });
+});
+</script>
+</body>
+</html>
