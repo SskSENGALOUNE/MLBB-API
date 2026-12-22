@@ -385,7 +385,9 @@ function buildSlimVmix(data, picks, bans, view) {
     };
     const teamsWithMeta = teams.map(t => ({ ...t, state: d.state || "", game_time, roomname: d.roomname || "" }));
     // match_info: round / match / best-of from the Live page, for the in-game HUD
-    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams: teamsWithMeta, match_info: matchInfo() };
+    // seconds until the turtle / lord (re)spawns, 0 = up or not coming (LWC in-game HUD)
+    const spawn = { turtle_spawn: d.tortoise_left_time || 0, lord_spawn: d.lord_left_time || 0 };
+    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, ...spawn, teams: teamsWithMeta, match_info: matchInfo() };
   }
   // /ingamev2 — flat data for vMix (left = camp 1, right = camp 2), no nested arrays
   if (view === "ingamev2") {

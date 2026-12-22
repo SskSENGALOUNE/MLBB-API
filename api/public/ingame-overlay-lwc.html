@@ -174,14 +174,16 @@
   .igold.side-1 { justify-content: flex-end; }
   .igold.side-2 { flex-direction: row-reverse; justify-content: flex-end; }
   .igold i { width: 28px; height: 25px; color: #fff; flex: none; --m: url("/lwc/icon-gold.png"); }
-  /* ITEM BUILD as a tab on the panel's top edge (the middle of the panel shows the lane gold gaps) */
-  .ib-title {
-    left: 835px; top: 697px; width: 241px; height: 36px; text-align: center; background: #10171f;
-    border-top: 3px solid var(--orange); font: 400 27px/33px "Anton", "Oswald", sans-serif; letter-spacing: 1px; color: var(--orange);
-  }
+  /* turtle / lord respawn countdowns, either side of the game time (hidden when up) */
+  .spawn { top: 131px; width: 96px; height: 34px; background: rgba(10, 20, 34, .92); border-bottom: 3px solid var(--orange);
+    display: none; align-items: center; justify-content: center; gap: 7px; font-size: 22px; line-height: 1; }
+  .spawn.on { display: flex; }
+  .spawn i { color: var(--orange); flex: none; }
   /* gold gap per lane, in the middle of each row: the arrow points to the side that is ahead */
-  .ldiff { width: 151px; height: 55px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 26px; white-space: nowrap; }
-  .ldiff b { font-size: 20px; }
+  .ldiff { width: 151px; height: 55px; display: grid; place-items: center; font-size: 26px; white-space: nowrap; }
+  .ldiff span { position: relative; }
+  .ldiff b { position: absolute; top: 50%; transform: translateY(-50%); font-size: 20px; }
+  .ldiff b.l { right: calc(100% + 7px); } .ldiff b.r { left: calc(100% + 7px); }
   .ldiff .l { color: var(--blue); } .ldiff .r { color: var(--orange); }
   .ldiff.even { color: rgba(255, 255, 255, .45); }
   /* team gold lead, under the leading team's gold */
@@ -265,6 +267,20 @@ evLogo.src = "/event-logo.png";
 stage.appendChild(evLogo);
 for (const side of [1, 2]) bracket([[899, 118, 7, 22], [899, 118, 18, 7], [899, 156, 7, 22], [899, 171, 18, 7]], side, "hud");
 el("timer grid hud", 906, 127, 107, 1, '<b id="time">00:00</b>');
+const spawnEl = {
+  turtle: el("spawn hud", 795, 131, 96, 1, `${icon("turtle", 22, 21)}<span></span>`),
+  lord: el("spawn hud", 795, 131, 96, 2, `${icon("lord", 18, 23)}<span></span>`)
+};
+let spawnState = { at: 0, turtle: 0, lord: 0 };
+function tickSpawn() {
+  const gone = (Date.now() - spawnState.at) / 1000;
+  for (const k of ["turtle", "lord"]) {
+    const left = Math.ceil((spawnState[k] || 0) - gone);
+    spawnEl[k].classList.toggle("on", left > 0);
+    if (left > 0) setText(spawnEl[k].querySelector("span"), `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}`);
+  }
+}
+setInterval(tickSpawn, 250);
 
 // top right
 el("info hud", 1587, 0, 333);
@@ -341,7 +357,6 @@ setInterval(tickPanels, 250);
 const IB_AXIS = 955.5; // the panel's own middle
 el("ib-bg items-panel", 303, 731, 1305);
 for (const side of [1, 2]) bracket([[285, 712, 17, 36], [285, 712, 35, 18]], side, "items-panel", IB_AXIS);
-el("ib-title items-panel", 835, 697, 241, 1, "ITEM BUILD");
 const IB_ROWS = [752, 815, 878, 942, 1005];
 const IB_SLOTS = [320, 383, 446, 510, 573, 637];
 const ldiff = IB_ROWS.map(y => el("ldiff items-panel", 880, y, 151, 1));
@@ -397,6 +412,8 @@ function render(d) {
   const teams = d.teams || [];
   const mi = d.match_info || {};
   setText(document.getElementById("time"), d.game_time || "00:00");
+  spawnState = { at: Date.now(), turtle: Number(d.turtle_spawn) || 0, lord: Number(d.lord_spawn) || 0 };
+  tickSpawn();
   for (const side of [1, 2]) {
     const t = teams.find(x => x.campid === side) || teams[side - 1] || {};
     const u = ui[side];
@@ -464,7 +481,7 @@ function render(d) {
     if (!a || !b || (!a.name && !a.hero_id) || (!b.name && !b.hero_id)) { e.innerHTML = ""; return; }
     const d = goldOf(a) - goldOf(b);
     e.classList.toggle("even", Math.abs(d) < 100);
-    const html = Math.abs(d) < 100 ? "-" : d > 0 ? `<b class="l">◀</b><span>${gap(d)}</span>` : `<span>${gap(d)}</span><b class="r">▶</b>`;
+    const html = Math.abs(d) < 100 ? "-" : d > 0 ? `<span>${gap(d)}<b class="l">◀</b></span>` : `<span>${gap(d)}<b class="r">▶</b></span>`;
     if (e.dataset.h !== html) { e.dataset.h = html; e.innerHTML = html; }
   });
 
@@ -542,6 +559,7 @@ function demo() {
       }))
     }));
     render({ game_time: `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`, teams,
+      turtle_spawn: 60 - (sec % 60), lord_spawn: sec % 90 < 80 ? 85 - (sec % 90) : 0,
       match_info: { title: "Online Qualified", round: "Online Qualified", match: "1", game: "2", bo: 3, caster: "NO, MOLOGO" } });
   };
   tick();
