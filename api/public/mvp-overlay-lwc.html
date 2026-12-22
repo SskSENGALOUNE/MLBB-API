@@ -48,30 +48,32 @@
   }
   .hero.card-mode .ambient { display: block; }
   .hero img.card {
-    left: 429px; top: 36px; width: 262px; height: 430px; object-fit: cover; object-position: center top;
+    left: 447px; top: 74px; width: 227px; height: 372px; object-fit: cover; object-position: center top;
     border: 3px solid rgba(255, 255, 255, .85);
     box-shadow: 0 0 0 6px rgba(55, 193, 255, .55), 0 0 40px 8px rgba(55, 193, 255, .45), 0 20px 40px rgba(0, 0, 0, .6);
   }
   /* the player's photo (cut-out PNG) */
   .hero img.photo { left: 300px; bottom: 0; height: 1000px; width: auto; filter: drop-shadow(0 0 30px rgba(0, 0, 0, .6)); }
-  /* KDA / rating / teamfight, under the hero name */
-  .stats { position: absolute; left: 1123px; top: 556px; display: flex; gap: 12px; }
-  .stat {
-    width: 170px; height: 114px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    background: linear-gradient(180deg, rgba(10, 22, 44, .88), rgba(4, 10, 24, .92));
-    border-bottom: 4px solid var(--blue); box-shadow: 0 8px 20px rgba(0, 0, 0, .45);
+  /* KDA / rating / teamfight, under the hero name: an orange bar with corner brackets like the name bar */
+  .stats-box { position: absolute; left: 1123px; top: 526px; width: 634px; height: 140px; --bw: 13px; --leg: 28px; }
+  .stats-box .orange { left: var(--bw); right: var(--bw); top: var(--bw); bottom: var(--bw); display: flex; background-size: 26px 26px, 26px 26px, auto; }
+  .stat { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; }
+  .stat + .stat { border-left: 2px solid rgba(110, 35, 0, .45); }
+  .stat.kda { flex: 1.5; }
+  .stat .v {
+    font: 400 50px/1 "Anton", "Oswald", sans-serif; white-space: nowrap; color: #fff;
+    transform: skewX(-12deg); text-shadow: 0 3px 0 rgba(120, 35, 0, .35);
   }
-  .stat.kda { width: 270px; }
-  .stat .v { font: 400 54px/1 "Anton", "Oswald", sans-serif; white-space: nowrap; color: #fff; }
-  .stat .v .sep { color: rgba(255, 255, 255, .45); margin: 0 .12em; }
+  .stat .v .sep { color: rgba(255, 255, 255, .6); margin: 0 .12em; }
   .stat .k {
-    font: 900 15px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: 1.5px; color: #ff7a1a;
+    font: 900 14px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: 1.5px; color: #fff; opacity: .9;
+    transform: skewX(-12deg);
   }
 
   /* hero name, centred under the picture, above the items */
   .hero-name {
-    position: absolute; left: 1140px; width: 600px; top: 478px; text-align: center; white-space: nowrap;
-    font: 400 56px/1 "Anton", "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 2px;
+    position: absolute; left: 1140px; width: 600px; top: 458px; text-align: center; white-space: nowrap;
+    font: 400 50px/1 "Anton", "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 2px;
     transform: skewX(-10deg); color: #fff;
     text-shadow: 0 0 14px rgba(55, 193, 255, .85), 0 3px 0 rgba(0, 0, 0, .45);
   }
@@ -104,11 +106,11 @@
     margin-right: -.3em; /* the last letter's spacing */ transform: skewX(-12deg); padding-bottom: 6px;
     text-shadow: 0 3px 0 rgba(120, 35, 0, .35);
   }
-  .corner { position: absolute; width: 36px; height: 36px; border: 0 solid var(--blue); }
-  .corner.tl { left: 0; top: 0; border-left-width: 18px; border-top-width: 18px; }
-  .corner.tr { right: 0; top: 0; border-right-width: 18px; border-top-width: 18px; }
-  .corner.bl { left: 0; bottom: 0; border-left-width: 18px; border-bottom-width: 18px; }
-  .corner.br { right: 0; bottom: 0; border-right-width: 18px; border-bottom-width: 18px; }
+  .corner { position: absolute; width: var(--leg, 36px); height: var(--leg, 36px); border: 0 solid var(--blue); }
+  .corner.tl { left: 0; top: 0; border-left-width: var(--bw, 18px); border-top-width: var(--bw, 18px); }
+  .corner.tr { right: 0; top: 0; border-right-width: var(--bw, 18px); border-top-width: var(--bw, 18px); }
+  .corner.bl { left: 0; bottom: 0; border-left-width: var(--bw, 18px); border-bottom-width: var(--bw, 18px); }
+  .corner.br { right: 0; bottom: 0; border-right-width: var(--bw, 18px); border-bottom-width: var(--bw, 18px); }
 
   /* ---------- PRESENTED BY unitel ---------- */
   .sponsor { position: absolute; left: 259px; top: 846px; width: 395px; }
@@ -133,7 +135,7 @@
   .stage.play .hero { animation: heroIn 1.1s cubic-bezier(.16, 1, .3, 1) both; }
   .stage.play .hero-name { animation: nameUp .6s cubic-bezier(.16, 1, .3, 1) .55s both; }
   @keyframes nameUp { from { opacity: 0; transform: skewX(-10deg) translateY(24px); } to { opacity: 1; transform: skewX(-10deg); } }
-  .stage.play .stats { animation: fadeUp .6s cubic-bezier(.16, 1, .3, 1) .65s both; }
+  .stage.play .stats-box { animation: fadeUp .6s cubic-bezier(.16, 1, .3, 1) .65s both; }
   .stage.play .word { animation: wordIn .9s cubic-bezier(.16, 1, .3, 1) .15s both; }
   .stage.play .name-box { animation: slideIn .7s cubic-bezier(.16, 1, .3, 1) .5s both; }
   .stage.play .sponsor { animation: fadeUp .6s ease .7s both; }
@@ -150,10 +152,13 @@
 <div class="stage" id="stage">
   <div class="hero" id="hero"><div class="ambient"></div><img class="splash" alt=""><img class="card" alt=""><img class="photo" alt=""></div>
   <div class="hero-name" id="hero-name"></div>
-  <div class="stats" id="stats">
-    <div class="stat kda"><div class="v" id="kda"></div><div class="k">K / D / A</div></div>
-    <div class="stat"><div class="v" id="rating"></div><div class="k">RATING</div></div>
-    <div class="stat"><div class="v" id="tp"></div><div class="k">TEAMFIGHT</div></div>
+  <div class="stats-box" id="stats">
+    <div class="orange">
+      <div class="stat kda"><div class="v" id="kda"></div><div class="k">K / D / A</div></div>
+      <div class="stat"><div class="v" id="rating"></div><div class="k">RATING</div></div>
+      <div class="stat"><div class="v" id="tp"></div><div class="k">TEAMFIGHT</div></div>
+    </div>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
   </div>
 
   <div class="word" id="word"><span>MVP</span></div>
@@ -268,7 +273,7 @@ function show(p) {
   const kda = document.getElementById("kda");
   kda.innerHTML = [p.k, p.d, p.a].map(n => Number(n) || 0).join('<span class="sep">/</span>');
   kda.style.fontSize = "";
-  for (let size = 54; size > 30 && kda.scrollWidth > kda.parentElement.clientWidth - 24; size -= 3) kda.style.fontSize = `${size}px`;
+  for (let size = 50; size > 28 && kda.scrollWidth > kda.parentElement.clientWidth - 24; size -= 3) kda.style.fontSize = `${size}px`;
   // post-game rating is a decimal (e.g. 12.4); teamfight is a whole percent
   document.getElementById("rating").textContent = Number.isFinite(Number(p.rating)) && p.rating !== "" ? Number(p.rating).toFixed(1) : "-";
   document.getElementById("tp").textContent = Number.isFinite(Number(p.tp)) && p.tp !== "" ? `${Math.round(Number(p.tp))}%` : "-";
