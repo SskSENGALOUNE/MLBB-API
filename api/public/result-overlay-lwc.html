@@ -79,7 +79,7 @@
   .right { text-align: right; }
 
   /* ---------- middle ---------- */
-  .round-title { font-size: 38px; line-height: 1; white-space: nowrap; text-align: center; text-transform: uppercase; }
+  .round-title { width: 600px; font-size: 38px; line-height: 1; white-space: nowrap; text-align: center; text-transform: uppercase; }
   .round-title .g { color: var(--blue); margin-left: .35em; }
   .legend-box { width: 26px; height: 26px; }
   .legend { font-size: 21px; line-height: 26px; white-space: nowrap; }
@@ -91,24 +91,34 @@
   .time-box .t { font: 400 92px/1 "Anton", "Oswald", sans-serif; letter-spacing: 1px; }
   /* both teams' MVPs, under the game time */
   .mvp-box {
-    left: 739px; top: 452px; width: 445px; height: 113px; overflow: hidden;
+    left: 680px; top: 462px; width: 560px; height: 108px; overflow: hidden;
     background:
       linear-gradient(rgba(55, 193, 255, .12) 1px, transparent 1px) 0 0 / 22px 22px,
       linear-gradient(90deg, rgba(55, 193, 255, .12) 1px, transparent 1px) 0 0 / 22px 22px,
       linear-gradient(180deg, #1c3550, #0d1a2c);
+    box-shadow: inset 0 0 0 2px rgba(255, 106, 0, .55);
   }
-  .mvp-box::after { content: ""; position: absolute; left: 222px; top: 14px; bottom: 14px; width: 2px; background: rgba(55, 193, 255, .35); }
-  .mface { width: 84px; height: 84px; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+  /* orange MVP block in the middle */
+  .mvp-badge {
+    left: 910px; top: 462px; width: 100px; height: 108px; background: var(--orange); color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    box-shadow: 0 0 22px rgba(255, 106, 0, .6);
+  }
+  .mvp-badge svg { width: 34px; height: 24px; }
+  .mvp-badge b { font: 400 44px/1 "Anton", "Oswald", sans-serif; letter-spacing: 1px; }
+  .mface { width: 88px; height: 88px; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 3px var(--orange); }
   .mface img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; display: block; }
-  .mtext { width: 116px; display: flex; flex-direction: column; gap: 5px; }
+  .mtext { width: 112px; display: flex; flex-direction: column; gap: 6px; }
   .mtext.side-2 { align-items: flex-end; text-align: right; }
-  .mtag { font: 900 12px/1 "Archivo", "Arial Black", sans-serif; letter-spacing: 1px; padding: 4px 6px 3px; white-space: nowrap; }
+  .mtag { align-self: flex-start; font: 900 13px/1 "Archivo", "Arial Black", sans-serif; letter-spacing: 1px; padding: 4px 6px 3px; white-space: nowrap; }
+  .mtext.side-2 .mtag { align-self: flex-end; }
   .mtag.win { background: var(--blue); color: var(--navy); }
-  .mtag.lose { background: var(--orange); color: #fff; }
-  .mname { font-size: 26px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; max-width: 116px; overflow: hidden; }
-  .mkda { font-size: 20px; line-height: 1; color: var(--blue); white-space: nowrap; }
-  /* small MVP tag on the MVPs' pictures in the player rows */
-  .row-tag { font: 900 11px/1 "Archivo", "Arial Black", sans-serif; letter-spacing: 1px; padding: 3px 5px 2px; background: var(--orange); color: #fff; display: none; }
+  .mtag.lose { background: #fff; color: var(--navy); }
+  .mname { font-size: 30px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; max-width: 112px; overflow: hidden; }
+  .mkda { font-size: 22px; line-height: 1; color: var(--blue); white-space: nowrap; }
+  /* the MVPs in the player rows: orange frame + MVP tag on the picture */
+  .hero.is-mvp { box-shadow: 0 0 0 4px var(--orange), 0 0 20px rgba(255, 106, 0, .7); }
+  .row-tag { font: 400 20px/1 "Anton", "Oswald", sans-serif; letter-spacing: 1px; padding: 3px 8px 2px; background: var(--orange); color: #fff; display: none; text-align: center; }
   .row-tag.on { display: block; }
   .tv { width: 200px; font-size: 62px; line-height: 1; white-space: nowrap; }
   .ticon { color: var(--orange); }
@@ -161,18 +171,19 @@ evLogo.src = "/event-logo.png";
 stage.appendChild(evLogo);
 
 // Middle: round title, legend, game time, MVPs, team totals, tagline
-el("round-title mid", 739, 252, 445, 1, '<span id="round-a"></span><span class="g" id="round-b"></span>');
+el("round-title mid", 660, 252, 600, 1, '<span id="round-a"></span><span class="g" id="round-b"></span>');
 el("legend-box mid", 739, 302, 26, 1).style.background = "var(--blue)";
 el("legend-box mid", 739, 302, 26, 2).style.background = "var(--peach)";
 el("legend mid", 773, 302, 120, 1, "DMG DEALT");
 el("legend mid right", 773, 302, 120, 2, "DMG TAKEN");
 const timeBox = el("time-box mid", 739, 339, 445, 1, '<div class="label">GAME<br>TIME</div><div class="t" id="time">--:--</div>');
-el("mvp-box mid", 739, 452, 445, 1);
+el("mvp-box mid", 680, 462, 560, 1);
+el("mvp-badge mid", 910, 462, 100, 1, '<svg viewBox="0 0 34 24" fill="#fff"><path d="M2 6l8 7 7-11 7 11 8-7-3 16H5z"/></svg><b>MVP</b>');
 const mvpUi = {};
 for (const side of [1, 2]) {
   mvpUi[side] = {
-    face: el("mface mid", 753, 466, 84, side),
-    text: el("mtext mid", 847, 470, 116, side, '<div class="mtag"></div><div class="mname"></div><div class="mkda"></div>')
+    face: el("mface mid", 692, 472, 88, side),
+    text: el("mtext mid", 792, 476, 112, side, '<div class="mtag"></div><div class="mname"></div><div class="mkda"></div>')
   };
 }
 const STAT_ROWS = [
@@ -196,7 +207,7 @@ for (const side of [1, 2]) {
   ROW_TOP.forEach((y, i) => {
     const r = {};
     r.hero = el("hero row-item", 58, y, 108, side);
-    r.tag = el("row-tag row-item", 58, y, 34, side, "MVP");
+    r.tag = el("row-tag row-item", 58, y + 80, 108, side, "MVP");
     r.items = [];
     for (const [k, [x, dy]] of [[172, 0], [230, 0], [287, 0], [172, 56], [230, 56], [287, 56]].entries()) {
       r.items.push(el("item row-item", x, y + dy, 52, side));
@@ -262,6 +273,7 @@ function render(d) {
       const p = players[i] || {};
       r.hero.innerHTML = img(localUrl(p.hero_image));
       r.tag.classList.toggle("on", !!p.mvp && !!p.name);
+      r.hero.classList.toggle("is-mvp", !!p.mvp && !!p.name);
       r.items.forEach((it, k) => { it.innerHTML = img(localUrl((p.item_images || [])[k])); });
       r.chip.querySelector(".g").textContent = p.name ? fmt(p.gold) : "";
       r.spell.innerHTML = img(localUrl(p.spell_image));
@@ -295,7 +307,7 @@ function render(d) {
     tag.className = `mtag ${anyWin && !t.is_win ? "lose" : "win"}`;
     const nm = u.text.querySelector(".mname");
     nm.textContent = m.name || "";
-    shrink(nm, 26, 16);
+    shrink(nm, 30, 16);
     u.text.querySelector(".mkda").textContent = m.name ? `${m.kill || 0} / ${m.death || 0} / ${m.assist || 0}` : "";
   }
 
