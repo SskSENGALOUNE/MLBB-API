@@ -105,6 +105,10 @@ db.exec(`
     -- scenes, light veil on the MVP card
     fade_stats INTEGER NOT NULL DEFAULT 60,
     fade_mvp   INTEGER NOT NULL DEFAULT 30,
+    -- the built-in look (the first theme): read-only, so today's look is always there to go back to
+    locked     INTEGER NOT NULL DEFAULT 0,
+    -- the fields before the last change (JSON), for "Restore previous"
+    previous   TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -113,13 +117,18 @@ db.exec(`
   const themeColNames = db.prepare("PRAGMA table_info(themes)").all().map(c => c.name);
   if (!themeColNames.includes("fade_stats")) db.exec("ALTER TABLE themes ADD COLUMN fade_stats INTEGER NOT NULL DEFAULT 60");
   if (!themeColNames.includes("fade_mvp")) db.exec("ALTER TABLE themes ADD COLUMN fade_mvp INTEGER NOT NULL DEFAULT 30");
+  if (!themeColNames.includes("previous")) db.exec("ALTER TABLE themes ADD COLUMN previous TEXT NOT NULL DEFAULT ''");
+  if (!themeColNames.includes("locked")) {
+    db.exec("ALTER TABLE themes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0");
+    db.exec("UPDATE themes SET locked = 1 WHERE id = (SELECT MIN(id) FROM themes) AND name = 'Default'");
+  }
 }
 if (!tournamentColNames.includes("theme_id")) {
   db.exec("ALTER TABLE tournaments ADD COLUMN theme_id INTEGER REFERENCES themes (id) ON DELETE SET NULL");
 }
 // Every tournament has a theme: the first one, made from today's look (all defaults)
 if (!db.prepare("SELECT 1 FROM themes LIMIT 1").get()) {
-  db.prepare("INSERT INTO themes (name) VALUES ('Default')").run();
+  db.prepare("INSERT INTO themes (name, locked) VALUES ('Default', 1)").run();
 }
 db.prepare("UPDATE tournaments SET theme_id = (SELECT MIN(id) FROM themes) WHERE theme_id IS NULL").run();
 
@@ -430,6 +439,8 @@ const players = {
 // ---------- tournaments ----------
 const tournamentCols = "id, name, bo, match, game, title, accent, active, record, category, theme_id";
 const tournaments = {
+  // only the theme (the Themes page's "Use for" buttons)
+  setTheme: (id, themeId) => db.prepare("UPDATE tournaments SET theme_id = ? WHERE id = ?").run(themeId, id).changes,
   // games = recorded games (distinct battles) in this tournament's stats
   list: () => db.prepare(`SELECT ${tournamentCols},
       (SELECT COUNT(*) FROM games g WHERE g.tournament_id = tournaments.id) AS games
@@ -479,7 +490,7 @@ const tournaments = {
   }
 };
 
-const THEME_COLS = "id, name, primary_color, secondary_color, font_head, font_body, fade_stats, fade_mvp, updated_at";
+const THEME_COLS = "id, name, primary_color, secondary_color, font_head, font_body, fade_stats, fade_mvp, locked, previous <> '' AS has_previous, updated_at";
 const themes = {
   list: () => db.prepare(`SELECT ${THEME_COLS},
       (SELECT COUNT(*) FROM tournaments t WHERE t.theme_id = themes.id) AS used
@@ -503,7 +514,13 @@ const themes = {
     if (themes.usedBy(id).length || db.prepare("SELECT COUNT(*) n FROM themes").get().n <= 1) return 0;
     return db.prepare("DELETE FROM themes WHERE id = ?").run(id).changes;
   },
-  touch: id => db.prepare("UPDATE themes SET updated_at = datetime('now') WHERE id = ?").run(id)
+  touch: id => db.prepare("UPDATE themes SET updated_at = datetime('now') WHERE id = ?").run(id),
+  // the fields before the last change, as saved by setPrevious (null: none)
+  previous(id) {
+    const row = db.prepare("SELECT previous FROM themes WHERE id = ?").get(id);
+    try { return row?.previous ? JSON.parse(row.previous) : null; } catch { return null; }
+  },
+  setPrevious: (id, fields) => db.prepare("UPDATE themes SET previous = ? WHERE id = ?").run(fields ? JSON.stringify(fields) : "", id)
 };
 
 const rounds = {

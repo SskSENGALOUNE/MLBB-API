@@ -90,6 +90,8 @@ module.exports = function createImages({ root, port, host }) {
   // A theme's logo (PNG) and full-screen background (JPEG): images/themes/theme-<id>-logo.png / -bg.jpg
   const THEME_DIR = path.join(IMAGES, "themes");
   const themeFilePath = (id, kind) => path.join(THEME_DIR, kind === "bg" ? `theme-${id}-bg.jpg` : `theme-${id}-logo.png`);
+  // the file before the last change, for "Restore previous"
+  const themePrevPath = (id, kind) => path.join(THEME_DIR, "prev", path.basename(themeFilePath(id, kind)));
   function themeFileUrl(id, kind) {
     if (!id) return null;
     const file = themeFilePath(id, kind);
@@ -98,7 +100,7 @@ module.exports = function createImages({ root, port, host }) {
   }
 
   return {
-    THEME_DIR, themeFilePath, themeFileUrl,
+    THEME_DIR, themeFilePath, themePrevPath, themeFileUrl,
     IMAGES, PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO,
     getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
     teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl

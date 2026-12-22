@@ -43,7 +43,7 @@
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
   body { font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; color: #fff; }
   .name { font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
-  .big { font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), sans-serif; letter-spacing: 0.01em; }
+  .big { font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; letter-spacing: 0.01em; }
 
   /* 1920x1080 stage, scaled to the window (the admin preview is a small iframe) */
   #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
@@ -103,7 +103,7 @@
   .stat { background: var(--tile); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
   .stat .k { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .stat .v { font-size: 50px; line-height: 1.05; }
-  .stat .v small { font-size: 22px; color: var(--muted); font-family: var(--t-font-body, "Oswald"), sans-serif; margin-left: 6px; }
+  .stat .v small { font-size: 22px; color: var(--muted); font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; margin-left: 6px; }
   .stat.hl { border-color: var(--c); }
   .stat.hl .v { color: var(--c); }
   .rows { display: grid; grid-template-columns: auto 1fr; gap: 18px 26px; align-items: center; margin-top: auto; }
@@ -138,7 +138,7 @@
   .fmvp .team img { width: 60px; height: 60px; object-fit: contain; }
   .fmvp .score { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); font-size: 30px; }
   .fmvp .score img { width: 46px; height: 46px; object-fit: contain; }
-  .fmvp .score b { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 44px; line-height: 1; }
+  .fmvp .score b { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 400; font-size: 44px; line-height: 1; }
   .fmvp .score b:first-of-type { color: var(--gold); }
   .fmvp .stats { grid-template-columns: 1fr 1.35fr 1.1fr 1fr 1fr; margin-top: 24px; }
   .fmvp .stat { padding: 12px 16px; white-space: nowrap; }
@@ -173,7 +173,7 @@
   .mid { background: var(--tile); border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 30px 26px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
   .vs { text-align: center; font-size: 80px; line-height: 1; color: var(--c); }
   .meet { text-align: center; font-size: 20px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  .meet b { display: block; font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 46px; color: #fff; letter-spacing: .04em; }
+  .meet b { display: block; font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 400; font-size: 46px; color: #fff; letter-spacing: .04em; }
   .cmp .k { text-align: center; font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
   .cmp .r { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; gap: 10px; font-size: 26px; }
   .cmp .r span:first-child { text-align: right; }
@@ -200,13 +200,13 @@
   .meta2.both { grid-template-columns: 1fr 1fr; width: 1560px; }
   .meta2.single { grid-template-columns: 1fr; width: 960px; }
   .hcol { background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 22px 26px; box-shadow: var(--shadow); }
-  .hcol h3 { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
-  .hcol h3 span { font-family: var(--t-font-body, "Oswald"), sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
+  .hcol h3 { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .hcol h3 span { font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
   .hcol.pick h3 { color: var(--gold); }
   .hcol.ban h3 { color: var(--c); }
   .hrow { display: grid; grid-template-columns: 44px 92px 1fr auto; gap: 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   .hrow:first-of-type { border-top: 0; }
-  .hrow .rk { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 40px; color: var(--muted); text-align: center; }
+  .hrow .rk { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 40px; color: var(--muted); text-align: center; }
   .hcol.pick .hrow:first-of-type .rk { color: var(--gold); }
   .hcol.ban .hrow:first-of-type .rk { color: var(--c); }
   .hrow img { width: 92px; height: 92px; border-radius: 14px; object-fit: cover; }
@@ -216,27 +216,27 @@
   .hrow .hb i { display: block; height: 100%; background: var(--gold); border-radius: 5px; }
   .hcol.ban .hrow .hb i { background: var(--c); }
   .hrow .hv { text-align: right; font-size: 18px; color: var(--muted); }
-  .hrow .hv b { display: block; font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 46px; color: #fff; line-height: 1; }
+  .hrow .hv b { display: block; font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 400; font-size: 46px; color: #fff; line-height: 1; }
   .hrow .hv em { font-style: normal; color: var(--gold); }
 
   /* ---- Standings ---- */
   .stand { width: 1180px; background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 30px 20px; box-shadow: var(--shadow); }
   .srow { display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) 80px 80px 80px 250px 100px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 30px; }
   .srow.th { border-top: 0; font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 6px 0; }
-  .srow .rk { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
+  .srow .rk { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
   .srow.top .rk { color: var(--c); }
   .srow img { width: 56px; height: 56px; object-fit: contain; }
-  .srow.th .c { font-family: var(--t-font-body, "Oswald"), sans-serif; }
+  .srow.th .c { font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
   .srow .tn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .srow .tn b { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 36px; margin-right: 12px; }
+  .srow .tn b { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 400; font-size: 36px; margin-right: 12px; }
   .srow .tn span { font-size: 22px; color: var(--muted); }
-  .srow .c { text-align: center; font-family: var(--t-font-head, "Anton"), sans-serif; }
-  .srow .wr { display: flex; align-items: center; gap: 12px; font-family: var(--t-font-head, "Anton"), sans-serif; }
+  .srow .c { text-align: center; font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
+  .srow .wr { display: flex; align-items: center; gap: 12px; font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
   .srow .wr .bar { flex: 1; }
   .srow .wr .bar i:first-child { background: var(--c); }
 
   /* ---- All-star ---- */
-  .card .laneTag { position: absolute; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 34px; text-transform: uppercase; text-shadow: 0 3px 10px rgba(0,0,0,.8); }
+  .card .laneTag { position: absolute; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 34px; text-transform: uppercase; text-shadow: 0 3px 10px rgba(0,0,0,.8); }
   .card .laneTag img { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.8)); }
   .card.empty .photo { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 22px; }
 
@@ -247,7 +247,7 @@
   .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, var(--fade)), linear-gradient(90deg, transparent 72%, var(--fade)); }
   .dside.r::after { background: linear-gradient(transparent 45%, var(--fade)), linear-gradient(270deg, transparent 72%, var(--fade)); }
   .dside .who { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: 22px; }
-  .dside .who .n { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dside .who .n { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dside .who .t { display: flex; align-items: center; gap: 10px; font-size: 24px; color: rgba(255,255,255,.85); }
   .dside .who .t img { width: 40px; height: 40px; object-fit: contain; }
   .dside .who .hs { display: flex; gap: 8px; margin-top: 12px; }
@@ -264,26 +264,26 @@
   .lower { display: flex; align-items: stretch; height: 132px; background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); white-space: nowrap; }
   .lower .tag { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 0 24px; background: var(--c); color: #fff; min-width: 150px; text-shadow: 0 2px 6px rgba(0,0,0,.35); }
   .lower .tag img { height: 54px; width: auto; }
-  .lower .tag b { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
+  .lower .tag b { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
   .lower .tag span { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
   .lower .ph { width: 132px; height: 132px; object-fit: cover; object-position: top; background: rgba(255,255,255,.04); }
   .lower .who { display: flex; flex-direction: column; justify-content: center; padding: 0 28px 0 22px; border-right: 1px solid var(--line); }
-  .lower .who .n { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 50px; line-height: 1.02; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  .lower .who .n { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 50px; line-height: 1.02; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
   .lower .who .t { display: flex; align-items: center; gap: 8px; font-size: 22px; color: rgba(255,255,255,.8); text-transform: uppercase; }
   .lower .who .t img { width: 30px; height: 30px; object-fit: contain; }
   .lower .st { display: flex; flex-direction: column; justify-content: center; padding: 0 26px; border-right: 1px solid var(--line); }
   .lower .st:last-child { border-right: 0; }
   .lower .st .k { font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-  .lower .st .v { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 48px; line-height: 1.05; }
+  .lower .st .v { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 48px; line-height: 1.05; }
   .lower .st.hl .v { color: var(--c); }
   .lower .ld { display: flex; align-items: center; gap: 16px; padding: 0 28px 0 16px; border-right: 1px solid var(--line); }
   .lower .ld:last-child { border-right: 0; }
-  .lower .ld .rk { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 52px; color: var(--muted); width: 34px; text-align: center; }
+  .lower .ld .rk { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 52px; color: var(--muted); width: 34px; text-align: center; }
   .lower .ld:nth-child(2) .rk { color: var(--c); }
   .lower .ld img.p { width: 84px; height: 108px; object-fit: cover; object-position: top; border-radius: 12px; }
   .lower .ld .n { font-size: 32px; font-weight: 700; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
   .lower .ld .t { font-size: 18px; color: var(--muted); text-transform: uppercase; }
-  .lower .ld .v { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 58px; color: var(--c); margin-left: 6px; }
+  .lower .ld .v { font-family: var(--t-font-head, "Anton"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-size: 58px; color: var(--c); margin-left: 6px; }
 
   /* preview frame inside the admin: keep a hint of the game behind */
   /* preview (admin iframe): stay transparent so the admin's backdrop shows through */

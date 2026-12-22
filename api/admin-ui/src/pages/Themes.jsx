@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { Copy, ImageOff, Plus, Radio, RotateCcw, Save, Trash2, Upload } from "lucide-react";
+import { Check, Copy, History, ImageOff, Lock, Maximize2, Plus, Radio, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { useCanEdit } from "@/lib/useMe";
 import { cn, localUrl } from "@/lib/utils";
@@ -35,12 +36,16 @@ export default function Themes() {
   const [form, setForm] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [laoFonts, setLaoFonts] = useState([]);
+  // a change that shows on air right away waits for a yes: { title, text, run }
+  const [confirm, setConfirm] = useState(null);
 
   async function load(pick) {
     try {
       const [th, tr] = await Promise.all([api("/api/themes"), api("/api/tournaments")]);
       setThemes(th.themes);
       setFonts(th.fonts);
+      setLaoFonts(th.laoFonts || []);
       setDefaults(th.defaults);
       setTournaments(tr.tournaments);
       setActiveId(tr.activeId);
@@ -69,6 +74,11 @@ export default function Themes() {
   const theme = themes.find((t) => t.id === selId);
   const dirty = !!theme && !!form && JSON.stringify(fields(theme)) !== JSON.stringify(form);
   const onAir = theme?.tournaments.some((t) => t.id === activeId);
+  const locked = !!theme?.locked;
+  const editable = canEdit && !locked;
+  const activeTour = tournaments.find((t) => t.id === activeId);
+  // run now, or (on air) after a yes in the dialog
+  const guard = (live, title, text, run) => (live ? setConfirm({ title, text, run }) : run());
 
   function select(id) {
     if (dirty && !window.confirm("Discard the changes to this theme?")) return;
@@ -77,8 +87,11 @@ export default function Themes() {
     setForm(t ? fields(t) : null);
   }
 
-  async function save() {
+  function save() {
     if (!form.name.trim()) return toast.error("Name is required");
+    guard(onAir, "Change the look on air?", `${activeTour?.name || "The active tournament"} uses this theme: the overlays on screen change within 5 seconds. You can go back with “Restore previous”.`, doSave);
+  }
+  async function doSave() {
     setBusy(true);
     try {
       await api("/api/themes", { method: "POST", body: form });
@@ -119,9 +132,12 @@ export default function Themes() {
     }
   }
   // logo / background: uploaded right away (the theme exists already)
-  async function upload(kind, file) {
+  function upload(kind, file) {
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) return toast.error("File too large (max 20 MB)");
+    guard(onAir, `Change the ${kind === "logo" ? "logo" : "background"} on air?`, "The overlays on screen change within 5 seconds. You can go back with “Restore previous”.", () => doUpload(kind, file));
+  }
+  async function doUpload(kind, file) {
     try {
       await api(`/api/themes/${theme.id}/${kind}`, { method: "POST", body: { image: await readFileAsDataUrl(file) } });
       toast.ok(kind === "logo" ? "Logo saved" : "Background saved");
@@ -132,7 +148,10 @@ export default function Themes() {
       toast.error(err.message);
     }
   }
-  async function removeImage(kind) {
+  function removeImage(kind) {
+    guard(onAir, `Remove the ${kind === "logo" ? "logo" : "background"} on air?`, "The overlays on screen change within 5 seconds. You can go back with “Restore previous”.", () => doRemoveImage(kind));
+  }
+  async function doRemoveImage(kind) {
     try {
       await api(`/api/themes/${theme.id}/${kind}`, { method: "DELETE" });
       const keep = form;
@@ -143,11 +162,45 @@ export default function Themes() {
     }
   }
 
+  // back to the theme as it was before its last save / upload (again: redo)
+  function restore() {
+    const run = async () => {
+      try {
+        await api(`/api/themes/${theme.id}/restore`, { method: "POST" });
+        toast.ok(onAir ? "Restored — on air within 5 seconds" : "Restored the previous version");
+        await load(theme.id);
+      } catch (err) {
+        toast.error(err.message);
+      }
+    };
+    if (dirty && !window.confirm("Discard the unsaved changes and restore the previous version?")) return;
+    guard(true, "Restore the previous version?", onAir
+      ? "Colours, fonts, logo and background go back to how they were before the last change — on air within 5 seconds. Press it again to undo."
+      : "Colours, fonts, logo and background go back to how they were before the last change. Press it again to undo.", run);
+  }
+  // a division switches to this theme
+  function switchTo(t) {
+    const run = async () => {
+      try {
+        await api(`/api/tournaments/${t.id}/theme`, { method: "POST", body: { theme_id: theme.id } });
+        toast.ok(`${CATEGORY[t.category] || t.name} now uses ${theme.name}`);
+        const keep = form;
+        await load(theme.id);
+        setForm(keep);
+        window.dispatchEvent(new Event("active-tour"));
+      } catch (err) {
+        toast.error(err.message);
+      }
+    };
+    guard(t.id === activeId, `Switch ${CATEGORY[t.category] || t.name} to “${theme.name}” on air?`,
+      `${t.name} is the active tournament: the overlays on screen take this theme within 5 seconds.`, run);
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Themes"
-        description="How an event looks on the overlays. Each tournament picks its theme on the Tournaments page."
+        description="How an event looks on the overlays: make a theme, then press “Use for” on the divisions that wear it."
         actions={canEdit && <Button onClick={create}><Plus /> New theme</Button>}
       />
 
@@ -164,6 +217,7 @@ export default function Themes() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
                   {t.name || "(no name)"}
+                  {!!t.locked && <Lock className="size-3 shrink-0 text-muted-foreground" title="Built-in look, read-only" />}
                   {t.tournaments.some((x) => x.id === activeId) && <Radio className="size-3.5 shrink-0 text-red-500" title="Active tournament uses it" />}
                 </div>
                 <div className="mt-1 flex items-center gap-1">
@@ -184,72 +238,117 @@ export default function Themes() {
           <Card>
             <CardContent className="grid gap-6 pt-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
               <div className="space-y-4">
-                {onAir && (
+                {locked ? (
+                  <div className="flex items-start gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                    <Lock className="mt-0.5 size-3.5 shrink-0" />
+                    <span>The built-in look, kept as it is so you can always go back to it. To make an event's theme,
+                      {canEdit ? <> <button type="button" className="font-medium text-foreground underline" onClick={copy}>copy it</button> or press New theme.</> : " copy it."}</span>
+                  </div>
+                ) : onAir && (
                   <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                    The active tournament uses this theme: saving changes the overlays on screen within 5 seconds.
-                    To prepare the next look, <button type="button" className="underline" onClick={copy} disabled={!canEdit}>copy it</button> and switch the tournament when ready.
+                    On air: the active tournament uses this theme, so changes show on screen within 5 seconds (you are asked first).
+                    To prepare the next look, <button type="button" className="underline" onClick={copy} disabled={!canEdit}>copy it</button> and switch when ready.
                   </p>
                 )}
                 <div className="space-y-1.5">
                   <Label>Name</Label>
-                  <Input value={form.name} maxLength={60} disabled={!canEdit} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                  <Input value={form.name} maxLength={60} disabled={!editable} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                 </div>
 
+                <UseFor theme={theme} tournaments={tournaments} activeId={activeId} disabled={!canEdit} onUse={switchTo} />
+
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <ImageField label="Logo" hint="PNG with a transparent background" url={theme.logo} contain disabled={!canEdit}
+                  <ImageField label="Logo" hint="PNG with a transparent background" url={theme.logo} contain disabled={!editable}
                     onPick={(f) => upload("logo", f)} onRemove={() => removeImage("logo")} />
-                  <ImageField label="Background" hint="1920×1080 photo · full-screen graphics and the MVP card" url={theme.background} disabled={!canEdit}
+                  <ImageField label="Background" hint="1920×1080 photo · full-screen graphics and the MVP card" url={theme.background} disabled={!editable}
                     onPick={(f) => upload("background", f)} onRemove={() => removeImage("background")} />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-                  <ColorField label="Primary colour" hint="left team · MVP · the accent of divisions that follow the theme" value={form.primary_color} fallback={defaults.primary} disabled={!canEdit}
+                  <ColorField label="Primary colour" hint="left team · MVP · the accent of divisions that follow the theme" value={form.primary_color} fallback={defaults.primary} disabled={!editable}
                     onChange={(v) => setForm({ ...form, primary_color: v })} />
-                  <ColorField label="Secondary colour" hint="right team · gold accents" value={form.secondary_color} fallback={defaults.secondary} disabled={!canEdit}
+                  <ColorField label="Secondary colour" hint="right team · gold accents" value={form.secondary_color} fallback={defaults.secondary} disabled={!editable}
                     onChange={(v) => setForm({ ...form, secondary_color: v })} />
                 </div>
 
                 {theme.background && (
                   <div className="space-y-2">
                     <Label>Background fade <span className="font-normal text-muted-foreground">— tone the photo down so the text stays readable</span></Label>
-                    <FadeField label="Stats scenes" hint="dark veil" value={form.fade_stats} disabled={!canEdit} onChange={(v) => setForm({ ...form, fade_stats: v })} />
-                    <FadeField label="MVP card" hint="light veil" value={form.fade_mvp} disabled={!canEdit} onChange={(v) => setForm({ ...form, fade_mvp: v })} />
+                    <FadeField label="Stats scenes" hint="dark veil" value={form.fade_stats} disabled={!editable} onChange={(v) => setForm({ ...form, fade_stats: v })} />
+                    <FadeField label="MVP card" hint="light veil" value={form.fade_mvp} disabled={!editable} onChange={(v) => setForm({ ...form, fade_mvp: v })} />
                   </div>
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <FontField label="Heading font" hint="titles and big numbers" value={form.font_head} fallback={defaults.head} fonts={fonts} disabled={!canEdit}
+                  <FontField label="Heading font" hint="titles and big numbers" value={form.font_head} fallback={defaults.head} fonts={fonts} laoFonts={laoFonts} disabled={!editable}
                     onChange={(v) => setForm({ ...form, font_head: v })} big />
-                  <FontField label="Text font" hint="names and everything else" value={form.font_body} fallback={defaults.body} fonts={fonts} disabled={!canEdit}
+                  <FontField label="Text font" hint="names and everything else" value={form.font_body} fallback={defaults.body} fonts={fonts} laoFonts={laoFonts} disabled={!editable}
                     onChange={(v) => setForm({ ...form, font_body: v })} />
                 </div>
 
-                <div className="text-xs text-muted-foreground">
-                  Used by: {theme.tournaments.length ? theme.tournaments.map((t) => t.name + (CATEGORY[t.category] ? ` (${CATEGORY[t.category]}${isHex(t.accent) ? ", own accent colour" : ""})` : "")).join(", ") : "no tournament yet"}
-                  {" · "}<Link to="/tournaments" className="underline hover:text-foreground">pick a theme for a tournament</Link>
-                </div>
-
                 {canEdit && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                    <Button onClick={save} disabled={busy || !dirty}><Save /> Save</Button>
-                    {dirty && <Button variant="ghost" onClick={() => setForm(fields(theme))}><RotateCcw /> Undo changes</Button>}
+                  <div className={cn("sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center gap-2 border-t border-border bg-card/95 px-2 py-3 backdrop-blur",
+                    dirty && "border-primary/40")}>
+                    {editable && <Button onClick={save} disabled={busy || !dirty}><Save /> Save</Button>}
+                    {dirty && <Button variant="ghost" onClick={() => setForm(fields(theme))}><RotateCcw /> Undo</Button>}
+                    {dirty && <span className="text-xs text-amber-300">Unsaved changes</span>}
+                    {editable && !dirty && !!theme.has_previous && (
+                      <Button variant="ghost" size="sm" onClick={restore} title="Back to how it was before the last save or upload"><History /> Restore previous</Button>
+                    )}
                     <span className="flex-1" />
                     <Button variant="outline" size="sm" onClick={copy}><Copy /> Copy</Button>
-                    <Button variant="outline" size="sm" onClick={() => setToDelete(theme)} disabled={theme.tournaments.length > 0 || themes.length <= 1}
-                      title={theme.tournaments.length ? "Tournaments use it" : "Delete"}><Trash2 /></Button>
+                    {!locked && (
+                      <Button variant="outline" size="sm" onClick={() => setToDelete(theme)} disabled={theme.tournaments.length > 0 || themes.length <= 1}
+                        title={theme.tournaments.length ? "Divisions use it: switch them to another theme first" : "Delete"}><Trash2 /></Button>
+                    )}
                   </div>
                 )}
               </div>
 
-              <ThemePreview form={form} theme={theme} tournaments={tournaments} activeId={activeId} />
+              <div className="xl:sticky xl:top-4 xl:self-start">
+                <ThemePreview form={form} theme={theme} tournaments={tournaments} activeId={activeId} />
+              </div>
             </CardContent>
           </Card>
         )}
       </div>
 
+      <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title} description={confirm?.text}
+        footer={<><Button variant="outline" onClick={() => setConfirm(null)}>Cancel</Button>
+          <Button onClick={() => { const run = confirm.run; setConfirm(null); run(); }}>Yes, go ahead</Button></>} />
+
       <Dialog open={!!toDelete} onClose={() => setToDelete(null)} title={`Delete ${toDelete?.name || ""}?`}
         description="Its logo and background are deleted too."
         footer={<><Button variant="outline" onClick={() => setToDelete(null)}>Cancel</Button><Button variant="destructive" onClick={remove}>Delete</Button></>} />
+    </div>
+  );
+}
+
+// The divisions: those wearing this theme are ticked; press another one to switch it to this theme
+function UseFor({ theme, tournaments, activeId, disabled, onUse }) {
+  return (
+    <div className="space-y-1.5">
+      <Label>Use for</Label>
+      {tournaments.length ? (
+        <div className="flex flex-wrap gap-2">
+          {tournaments.map((t) => {
+            const on = t.theme_id === theme.id;
+            return (
+              <button key={t.id} type="button" disabled={disabled || on} onClick={() => onUse(t)}
+                title={on ? "Uses this theme (pick another theme there to switch it)" : `Switch to ${theme.name}`}
+                className={cn("flex max-w-full items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  on ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground enabled:hover:border-primary/60 enabled:hover:text-foreground")}>
+                {on ? <Check className="size-3.5 shrink-0 text-primary" /> : <span className="size-3.5 shrink-0 rounded-sm border border-current opacity-60" />}
+                <span className="truncate">{CATEGORY[t.category] ? `${CATEGORY[t.category]} · ` : ""}{t.name || "(no name)"}</span>
+                {t.id === activeId && <Radio className="size-3 shrink-0 text-red-500" title="Active tournament" />}
+                {on && isHex(t.accent) && <span className="size-2.5 shrink-0 rounded-full ring-1 ring-white/20" title="Own accent colour (Tournaments page)" style={{ background: t.accent }} />}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">No tournament yet: <Link to="/tournaments" className="underline">add one</Link>.</p>
+      )}
     </div>
   );
 }
@@ -302,15 +401,22 @@ function FadeField({ label, hint, value, disabled, onChange }) {
   );
 }
 
-function FontField({ label, hint, value, fallback, fonts, disabled, onChange, big }) {
+function FontField({ label, hint, value, fallback, fonts, laoFonts = [], disabled, onChange, big }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
       <Select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         <option value="">{fallback} (default)</option>
-        {fonts.filter((f) => f !== fallback).map((f) => <option key={f} value={f}>{f}</option>)}
+        <optgroup label="Latin (Lao names in Noto Sans Lao)">
+          {fonts.filter((f) => f !== fallback && !laoFonts.includes(f)).map((f) => <option key={f} value={f}>{f}</option>)}
+        </optgroup>
+        {laoFonts.length > 0 && (
+          <optgroup label="With Lao letters">
+            {laoFonts.map((f) => <option key={f} value={f}>{f}</option>)}
+          </optgroup>
+        )}
       </Select>
-      <div className={cn("truncate rounded-md bg-secondary/40 px-2 py-1", big ? "text-xl" : "text-sm")}
+      <div className={cn("break-words rounded-md bg-secondary/40 px-2 py-1 leading-snug", big ? "text-xl" : "text-sm")}
         style={{ fontFamily: `"${value || fallback}", "Noto Sans Lao", "Noto Sans Thai", sans-serif` }}>{SAMPLE}</div>
       <div className="text-[11px] text-muted-foreground">{hint}</div>
     </div>
@@ -331,13 +437,16 @@ function ThemePreview({ form, theme, tournaments, activeId }) {
   const [payload, setPayload] = useState(null);
   const [view, setView] = useState(null);
   const [error, setError] = useState("");
+  const [pickId, setPickId] = useState(""); // the division to preview ("" = the best guess)
+  const [full, setFull] = useState(false);
 
   // a tournament that uses this theme (with games, for the stats), else the active one
-  const tour = useMemo(() => {
+  const auto = useMemo(() => {
     const mine = tournaments.filter((t) => t.theme_id === theme.id);
     return mine.find((t) => t.id === activeId && t.games) || mine.find((t) => t.games) || mine[0]
       || tournaments.find((t) => t.id === activeId) || tournaments[0];
   }, [tournaments, theme.id, activeId]);
+  const tour = tournaments.find((t) => String(t.id) === pickId) || auto;
 
   // theme variables for the form as it is (debounced)
   const key = JSON.stringify(form) + theme.updated_at + (theme.logo || "") + (theme.background || "");
@@ -368,17 +477,47 @@ function ThemePreview({ form, theme, tournaments, activeId }) {
           </button>
         ))}
               </div>
-      <div className="truncate text-[11px] text-muted-foreground">{tab === "stats" ? `${tour?.name || ""} · Top 5` : "Demo data"} · not on air</div>
+      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        {tournaments.length > 1 && (
+          <select value={pickId || String(tour?.id || "")} onChange={(e) => setPickId(e.target.value)} title="Division to preview (its accent colour; its stats on the Stats tab)"
+            className="h-7 min-w-0 max-w-[60%] truncate rounded-md border border-input bg-background px-1.5 text-[11px] text-foreground">
+            {tournaments.map((t) => <option key={t.id} value={String(t.id)}>{CATEGORY[t.category] ? `${CATEGORY[t.category]} · ` : ""}{t.name || "(no name)"}{t.theme_id === theme.id ? "" : " (other theme)"}</option>)}
+          </select>
+        )}
+        <span className="truncate">{tab === "stats" ? "Top 5 · real stats" : "Demo data"} · not on air</span>
+      </div>
       {tab === "stats"
         ? <OverlayPreview view={view && payload ? { ...view, theme: payload, color: accent } : null} error={error} loading={!view && !error} label="Theme preview" />
-        : <ThemedFrame src={FRAME_SRC[tab]} message={message} />}
+        : <ThemedFrame src={FRAME_SRC[tab]} message={message} onFull={() => setFull(true)} />}
+      {full && tab !== "stats" && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6" onMouseDown={(e) => e.target === e.currentTarget && setFull(false)}>
+          <EscClose onClose={() => setFull(false)} />
+          <div className="w-full" style={{ maxWidth: "calc((100vh - 6rem) * 16 / 9)" }}>
+            <div className="mb-2 flex items-center justify-between text-sm text-white/80">
+              <span>{TABS[tab]} · {theme.name} · demo data · not on air</span>
+              <Button variant="ghost" size="icon" onClick={() => setFull(false)} title="Close (Esc)"><X /></Button>
+            </div>
+            <ThemedFrame src={FRAME_SRC[tab]} message={message} />
+          </div>
+        </div>,
+        document.body
+      )}
       <p className="text-[11px] text-muted-foreground">Unsaved changes show here first. The logo and background are saved as soon as you upload them.</p>
     </div>
   );
 }
 
 // An overlay page at 1920x1080, scaled to the box, with the theme sent in by postMessage
-function ThemedFrame({ src, message }) {
+function EscClose({ onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return null;
+}
+
+function ThemedFrame({ src, message, onFull }) {
   const box = useRef(null);
   const frame = useRef(null);
   const [scale, setScale] = useState(0.3);
@@ -402,6 +541,12 @@ function ThemedFrame({ src, message }) {
       style={{ background: "radial-gradient(ellipse at 30% 20%, #3b5f3a 0%, #24402a 35%, #142217 70%), #142217" }}>
       <iframe ref={frame} key={src} src={src} title="Overlay preview" style={{ width: 1920, height: 1080, transform: `scale(${scale})`, transformOrigin: "0 0", colorScheme: "normal" }}
         className="pointer-events-none absolute left-0 top-0 border-0" />
+      {onFull && (
+        <button type="button" onClick={onFull} title="Preview full screen"
+          className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-[11px] font-medium text-white opacity-80 hover:opacity-100">
+          <Maximize2 className="size-3.5" /> Full screen
+        </button>
+      )}
     </div>
   );
 }

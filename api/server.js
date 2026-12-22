@@ -33,10 +33,10 @@ const API_BASE = process.env.MLBB_API_BASE || "https://esportsdata-sg.mobilelege
 const {
   getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
   teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl,
-  THEME_DIR, themeFilePath, themeFileUrl,
+  THEME_DIR, themeFilePath, themePrevPath, themeFileUrl,
   PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO
 } = require("./src/images")({ root: __dirname, port: PORT, host: process.env.PUBLIC_BASE_URL });
-const { FONTS, DEFAULT_FONTS, cleanTheme, themeVars } = require("./src/themes");
+const { FONTS, LAO_FONTS, DEFAULT_FONTS, cleanTheme, themeVars } = require("./src/themes");
 // Only re-check which battle is latest every few seconds, so each vMix poll costs one API call instead of two
 const BATTLE_LIST_TTL = 5000;
 
@@ -1088,11 +1088,13 @@ app.delete("/api/tournaments/:id/logo", (req, res) => {
 app.post(["/api/themes/:id/logo", "/api/themes/:id/background"], liveOnly, express.json({ limit: "25mb" }), async (req, res) => {
   const id = Number(req.params.id);
   if (!store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  if (store.themes.get(id).locked) return res.status(403).json({ error: LOCKED_THEME });
   const match = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(req.body?.image || "");
   if (!match) return res.status(400).json({ error: "รองรับเฉพาะไฟล์ PNG, JPG หรือ WEBP" });
   try {
     const image = await Jimp.read(Buffer.from(match[2], "base64"));
     fs.mkdirSync(THEME_DIR, { recursive: true });
+    snapshotTheme(id);
     if (req.path.endsWith("/logo")) {
       if (image.width > 1024 || image.height > 1024) image.scaleToFit({ w: 1024, h: 1024 });
       fs.writeFileSync(themeFilePath(id, "logo"), await image.getBuffer("image/png"));
@@ -1587,7 +1589,7 @@ function cleanTournament(body) {
   };
 }
 // Add the logo URL and active flag to a tournament row for the client
-const withLogo = t => t && { ...t, logo: tournamentLogoUrl(t.id), color: accentOf(t) };
+const withLogo = t => t && { ...t, logo: tournamentLogoUrl(t.id), theme_logo: themeFileUrl(t.theme_id, "logo"), color: accentOf(t) };
 
 app.get("/api/tournaments", (req, res) => {
   res.json({ tournaments: store.tournaments.list().map(withLogo), activeId: activeTournament().id || null });
@@ -1603,6 +1605,14 @@ app.post("/api/tournaments", liveOnly, (req, res) => {
   res.json(withLogo(t));
 });
 
+// Only the theme (the Themes page's "Use for" buttons)
+app.post("/api/tournaments/:id/theme", liveOnly, (req, res) => {
+  const id = Number(req.params.id), themeId = Number(req.body?.theme_id);
+  if (!store.tournaments.get(id)) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
+  if (!store.themes.get(themeId)) return res.status(404).json({ error: "ไม่พบธีม" });
+  store.tournaments.setTheme(id, themeId);
+  res.json(withLogo(store.tournaments.get(id)));
+});
 app.post("/api/tournaments/:id/active", liveOnly, (req, res) => {
   const id = Number(req.params.id);
   if (!store.tournaments.get(id)) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
@@ -1634,12 +1644,27 @@ app.delete("/api/tournaments/:id", liveOnly, async (req, res) => {
 });
 
 // ------------------- themes (how an event looks on the overlays; tournaments pick one) -------------------
+const LOCKED_THEME = "ธีม Default แก้ไม่ได้ (เป็นหน้าตาเดิมไว้กลับมาใช้) — กด Copy แล้วแก้ที่ธีมใหม่";
+const THEME_FIELDS = ["name", "primary_color", "secondary_color", "font_head", "font_body", "fade_stats", "fade_mvp"];
+const THEME_FILES = ["logo", "bg"];
+const themeFields = th => Object.fromEntries(THEME_FIELDS.map(k => [k, th[k]]));
+// Keep the theme as it is now (fields + logo/background files), for "Restore previous"
+function snapshotTheme(id) {
+  const th = store.themes.get(id);
+  if (!th) return;
+  fs.mkdirSync(path.dirname(themePrevPath(id, "bg")), { recursive: true });
+  for (const kind of THEME_FILES) {
+    if (fs.existsSync(themeFilePath(id, kind))) fs.copyFileSync(themeFilePath(id, kind), themePrevPath(id, kind));
+    else fs.rmSync(themePrevPath(id, kind), { force: true });
+  }
+  store.themes.setPrevious(id, themeFields(th));
+}
 const themeRow = th => th && {
   ...th, logo: themeFileUrl(th.id, "logo"), background: themeFileUrl(th.id, "bg"),
   tournaments: store.themes.usedBy(th.id)
 };
 app.get("/api/themes", (req, res) => {
-  res.json({ themes: store.themes.list().map(themeRow), fonts: Object.keys(FONTS), defaults: { ...DEFAULT_FONTS, primary: "#e4141b", secondary: "#f5b335" } });
+  res.json({ themes: store.themes.list().map(themeRow), fonts: Object.keys(FONTS), laoFonts: LAO_FONTS, defaults: { ...DEFAULT_FONTS, primary: "#e4141b", secondary: "#f5b335" } });
 });
 // What the overlays would get from unsaved form values (the admin's preview); logo + background as saved
 app.get("/api/themes/preview", (req, res) => {
@@ -1649,15 +1674,38 @@ app.get("/api/themes/preview", (req, res) => {
 app.post("/api/themes", liveOnly, (req, res) => {
   const id = req.body?.id ? Number(req.body.id) : null;
   if (id && !store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  if (id && store.themes.get(id).locked) return res.status(403).json({ error: LOCKED_THEME });
   const fields = cleanTheme(req.body);
   if (!fields.name) return res.status(400).json({ error: "ต้องใส่ชื่อธีม" });
+  if (id) snapshotTheme(id);
   res.json(themeRow(store.themes.save({ id, ...fields })));
+});
+// Back to how the theme was before its last change (fields and pictures); again = redo
+app.post("/api/themes/:id/restore", liveOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const th = store.themes.get(id);
+  if (!th) return res.status(404).json({ error: "ไม่พบธีม" });
+  if (th.locked) return res.status(403).json({ error: LOCKED_THEME });
+  const prev = store.themes.previous(id);
+  if (!prev) return res.status(400).json({ error: "ยังไม่มีเวอร์ชันก่อนหน้า" });
+  // swap the files: current -> .swap, previous -> current, .swap -> previous
+  for (const kind of THEME_FILES) {
+    const cur = themeFilePath(id, kind), old = themePrevPath(id, kind), tmp = old + ".swap";
+    fs.rmSync(tmp, { force: true });
+    if (fs.existsSync(cur)) fs.renameSync(cur, tmp);
+    if (fs.existsSync(old)) fs.renameSync(old, cur);
+    if (fs.existsSync(tmp)) fs.renameSync(tmp, old);
+  }
+  const now = themeFields(th);
+  store.themes.save({ id, ...cleanTheme(prev) });
+  store.themes.setPrevious(id, now);
+  res.json(themeRow(store.themes.get(id)));
 });
 // A copy with its logo and background, to start the next event from this one
 app.post("/api/themes/:id/copy", liveOnly, (req, res) => {
   const from = store.themes.get(Number(req.params.id));
   if (!from) return res.status(404).json({ error: "ไม่พบธีม" });
-  const copy = store.themes.save({ ...from, id: null, name: `${from.name} (copy)`.slice(0, 60) });
+  const copy = store.themes.save({ ...themeFields(from), id: null, name: `${from.name} (copy)`.slice(0, 60) });
   for (const kind of ["logo", "bg"]) {
     try { if (fs.existsSync(themeFilePath(from.id, kind))) fs.copyFileSync(themeFilePath(from.id, kind), themeFilePath(copy.id, kind)); } catch {}
   }
@@ -1666,13 +1714,19 @@ app.post("/api/themes/:id/copy", liveOnly, (req, res) => {
 app.delete("/api/themes/:id", liveOnly, (req, res) => {
   const id = Number(req.params.id);
   if (!store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  if (store.themes.get(id).locked) return res.status(403).json({ error: LOCKED_THEME });
   if (!store.themes.remove(id)) return res.status(400).json({ error: "ธีมนี้ยังมีทัวร์ใช้อยู่ (หรือเป็นธีมสุดท้าย) — เปลี่ยนธีมของทัวร์ก่อน" });
-  for (const kind of ["logo", "bg"]) fs.rmSync(themeFilePath(id, kind), { force: true });
+  for (const kind of THEME_FILES) {
+    fs.rmSync(themeFilePath(id, kind), { force: true });
+    fs.rmSync(themePrevPath(id, kind), { force: true });
+  }
   res.json({ removed: id });
 });
 app.delete(["/api/themes/:id/logo", "/api/themes/:id/background"], liveOnly, (req, res) => {
   const id = Number(req.params.id);
   if (!store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  if (store.themes.get(id).locked) return res.status(403).json({ error: LOCKED_THEME });
+  snapshotTheme(id);
   fs.rmSync(themeFilePath(id, req.path.endsWith("/logo") ? "logo" : "bg"), { force: true });
   store.themes.touch(id);
   res.json(themeRow(store.themes.get(id)));

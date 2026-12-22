@@ -8,8 +8,11 @@ const FONTS = {
   "Anton": "", "Bebas Neue": "", "Russo One": "", "Black Ops One": "",
   "Oswald": "wght@400;500;600;700", "Teko": "wght@400;500;600;700", "Saira Condensed": "wght@400;500;600;700",
   "Barlow Condensed": "wght@400;500;600;700", "Rajdhani": "wght@400;500;600;700", "Kanit": "wght@400;500;600;700",
-  "Chakra Petch": "wght@400;500;600;700", "Roboto Condensed": "wght@400;500;700", "Montserrat": "wght@400;500;600;700"
+  "Chakra Petch": "wght@400;500;600;700", "Roboto Condensed": "wght@400;500;700", "Montserrat": "wght@400;500;600;700",
+  // with Lao letters (the others show Lao names in Noto Sans Lao)
+  "Phetsarath": "wght@400;700", "Noto Sans Lao": "wght@400;500;600;700", "Noto Sans Lao Looped": "wght@400;500;600;700"
 };
+const LAO_FONTS = ["Phetsarath", "Noto Sans Lao", "Noto Sans Lao Looped"];
 const DEFAULT_FONTS = { head: "Anton", body: "Oswald" };
 const isHex = v => /^#[0-9a-f]{6}$/i.test(v || "");
 
@@ -75,4 +78,4 @@ function themeVars(theme, { logo, background } = {}) {
   };
 }
 
-module.exports = { FONTS, DEFAULT_FONTS, cleanTheme, themeVars, fontsUrl };
+module.exports = { FONTS, LAO_FONTS, DEFAULT_FONTS, cleanTheme, themeVars, fontsUrl };

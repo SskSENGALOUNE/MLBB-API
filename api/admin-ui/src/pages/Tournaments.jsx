@@ -110,6 +110,7 @@ export default function Tournaments() {
   }
   // the colour a division gets when it follows its theme
   const themeAccent = (() => { const c = themes.find((x) => String(x.id) === String(form.theme_id))?.primary_color; return isHex(c) ? c : "#f2b155"; })();
+  const themeLogo = themes.find((x) => String(x.id) === String(form.theme_id))?.logo || null;
   const dialogLogo = logoEdit?.dataUrl || (logoEdit?.remove ? null : form.logo ? localUrl(form.logo) : null);
 
   const groups = GROUPS.map(([cat, label]) => [cat, label, tournaments.filter((t) => (CATEGORY[t.category] ? t.category : "") === cat)])
@@ -141,7 +142,9 @@ export default function Tournaments() {
                     <CardContent className="flex items-center gap-4 py-4">
                       <button type="button" disabled={!canEdit} onClick={() => openForm(t)} title={canEdit ? "Edit / change logo" : undefined}
                         className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary enabled:hover:opacity-80">
-                        {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
+                        {t.logo ? <img src={localUrl(t.logo)} alt="" className="size-full object-contain" />
+                          : t.theme_logo ? <img src={localUrl(t.theme_logo)} alt="" title="The theme's logo" className="size-full object-contain opacity-70" />
+                          : <ImageOff className="size-5 text-muted-foreground" />}
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 font-medium">
@@ -248,7 +251,9 @@ export default function Tournaments() {
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => { fileInput.current.value = ""; fileInput.current.click(); }} title="Choose file"
                 className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-input bg-secondary hover:opacity-80">
-                {dialogLogo ? <img src={dialogLogo} alt="" className="size-full object-contain" /> : <ImageOff className="size-5 text-muted-foreground" />}
+                {dialogLogo ? <img src={dialogLogo} alt="" className="size-full object-contain" />
+                  : themeLogo ? <img src={localUrl(themeLogo)} alt="" className="size-full object-contain opacity-60" />
+                  : <ImageOff className="size-5 text-muted-foreground" />}
               </button>
               <Button type="button" variant="outline" size="sm" onClick={() => { fileInput.current.value = ""; fileInput.current.click(); }}>
                 <Upload className="size-4" /> {dialogLogo ? "Change" : "Upload"}
@@ -257,6 +262,9 @@ export default function Tournaments() {
                 <Button type="button" variant="ghost" size="sm" onClick={() => setLogoEdit(form.logo ? { remove: true } : null)}>Remove</Button>
               )}
             </div>
+            <p className="text-xs text-muted-foreground">
+              {dialogLogo ? "This division's own logo." : themeLogo ? "Using the theme's logo. Upload only if this division needs another one." : "No logo yet: add one to the theme, or upload one here."}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label>Accent colour <span className="font-normal text-muted-foreground">— draft frame, stats titles</span></Label>

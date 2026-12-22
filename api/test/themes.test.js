@@ -34,6 +34,22 @@ test("a tournament keeps its theme unless another known one is given", () => {
   assert.equal(store.themes.remove(store.themes.list()[0].id), 0); // used, and the last one
 });
 
+test("the first theme is locked; a theme keeps its previous version; a division switches theme", () => {
+  const [first] = store.themes.list();
+  assert.equal(first.locked, 1);
+  const th = store.themes.save({ name: "Event", primary_color: "#112233", secondary_color: "", font_head: "", font_body: "" });
+  assert.equal(th.locked, 0);
+  assert.equal(th.has_previous, 0);
+  assert.equal(store.themes.previous(th.id), null);
+  store.themes.setPrevious(th.id, { name: "Event", primary_color: "#445566" });
+  assert.equal(store.themes.get(th.id).has_previous, 1);
+  assert.deepEqual(store.themes.previous(th.id), { name: "Event", primary_color: "#445566" });
+  const t = store.tournaments.save({ ...T, name: "Cup 3" });
+  assert.equal(store.tournaments.setTheme(t.id, th.id), 1);
+  assert.equal(store.tournaments.get(t.id).theme_id, th.id);
+  store.tournaments.setTheme(t.id, first.id);
+});
+
 test("an empty theme gives the overlays no variables: they keep their own look", () => {
   const v = themeVars({ id: 1, name: "Default", primary_color: "", secondary_color: "", font_head: "", font_body: "" });
   assert.deepEqual(v.vars, {});
