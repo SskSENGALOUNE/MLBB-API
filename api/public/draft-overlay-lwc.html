@@ -15,6 +15,7 @@
     ?round=...  show this instead of the round picked on the Live page (e.g. ?round=Final%20Round)
     ?sponsor=0  hide the "PRESENTED BY unitel" box (top left)
     ?lesf=0     hide the LESF APPROVED logo (top right)
+    ?photo=1    show player photos while they pick (off: this event shows the logo instead)
     ?debug=1    poll status at the top
 
   Colours: Unitel blue + orange. With an event theme other than "Default" on the tournament, its primary
@@ -116,8 +117,11 @@
     position: absolute; left: 50%; top: 46%; width: 92px; height: 92px; transform: translate(-50%, -50%);
     object-fit: contain; opacity: 0; transition: opacity .4s;
   }
-  .card .wait.loaded { opacity: .18; }
-  .card.picking .wait, .card.locked .wait { opacity: 0; }
+  .card .wait.loaded { opacity: .42; }
+  .card.locked .wait { opacity: 0; }
+  /* their turn to pick: the logo full strength, bigger and pulsing (no player photos at this event) */
+  .card.picking .wait.loaded { opacity: 1; animation: logoPulse 1.2s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(55, 193, 255, .8)); }
+  body.photos .card.picking .wait { opacity: 0; animation: none; }
   /* Player photo slides up when it's their turn to pick */
   .card .photo { opacity: 0; transform: translateY(40px) scale(1.06); transition: opacity .5s ease, transform .8s cubic-bezier(.16, 1, .3, 1); }
   .card.picking .photo { opacity: 1; transform: none; }
@@ -220,6 +224,7 @@
   @keyframes blink { 50% { opacity: .25; } }
   @keyframes banPulse { 50% { box-shadow: inset 0 0 0 4px var(--blue), 0 0 22px 2px var(--blue); } }
   @keyframes glow { 50% { opacity: .35; } }
+  @keyframes logoPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1.25); } 50% { transform: translate(-50%, -50%) scale(1.42); } }
   @keyframes shine { to { transform: translateX(130%); } }
   @keyframes lockFlash { 0% { box-shadow: inset 0 0 0 0 transparent; } 30% { box-shadow: inset 0 0 0 4px var(--orange), inset 0 0 40px 4px var(--orange); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
   @keyframes lowPulse { to { background: var(--orange); } }
@@ -265,6 +270,9 @@ if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
 if (params.get("lesf") === "0") document.body.classList.add("no-lesf");
 
 const DEFAULT_PHOTO = "/images/players/_default.png";
+// No player photos at this event: the logo in the card lights up on their turn instead (?photo=1 brings them back)
+const SHOW_PHOTOS = new URLSearchParams(location.search).get("photo") === "1";
+if (SHOW_PHOTOS) document.body.classList.add("photos");
 const SIDE_NAME = { 1: "BLUE", 2: "RED" };
 const X_SVG = `<svg viewBox="0 0 62 44" fill="currentColor"><path d="M0 0h17l14 14L45 0h17L40 22l22 22H45L31 30 17 44H0l22-22z"/></svg>`;
 
@@ -486,7 +494,7 @@ function render(data) {
     slots[side].cards.forEach((slot, i) => {
       const p = players[i] || {};
       setLane(slot, p.lane || "");
-      setImage(slot.photo, p.name ? (p.player_image || DEFAULT_PHOTO) : "");
+      setImage(slot.photo, SHOW_PHOTOS && p.name ? (p.player_image || DEFAULT_PHOTO) : "");
       setHero(slot, p.hero_id || 0, p.hero_image, "locked");
       slot.el.classList.toggle("picking", !!p.picking && !p.hero_id);
       const nameEl = slot.el.querySelector(".pname");
