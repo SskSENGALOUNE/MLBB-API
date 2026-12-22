@@ -154,7 +154,12 @@ const caster = (params.get("caster") || "").trim();
 if (caster) document.body.classList.add("has-caster");
 const POLL_MS = 1000;
 const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
-const fmt = n => (typeof n === "number" || /^\d+$/.test(String(n))) ? Number(n).toLocaleString("en-US") : String(n ?? "0");
+// Gold in thousands (36.3K): it changes far less often than the exact figure, so it doesn't flicker
+const kGold = n => {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return String(n ?? "0").toUpperCase(); // already shortened by the game ("31.3k")
+  return v >= 1000 ? `${(Math.floor(v / 100) / 10).toFixed(1)}K` : String(Math.round(v));
+};
 const pad2 = n => String(n ?? 0).padStart(2, "0");
 const stage = document.getElementById("stage");
 
@@ -288,7 +293,7 @@ function render(d) {
     for (const [k, v] of Object.entries(stats)) setText(u.stats.querySelector(`[data-k="${k}"]`), pad2(v));
     // team gold = the players' gold added up (the team figure from the game is shortened, e.g. "31.3k")
     const goldSum = (t.players || []).reduce((n, p) => n + (Number(p.gold) || 0), 0);
-    setText(u.stats.querySelector('[data-k="gold"]'), goldSum ? fmt(goldSum) : fmt(t.money ?? 0));
+    setText(u.stats.querySelector('[data-k="gold"]'), kGold(goldSum || t.money || 0));
     const name = t.name || t.short || (side === 1 ? "BLUE SIDE" : "RED SIDE");
     if (u.name.dataset.full !== name) {
       u.name.dataset.full = name;
@@ -319,7 +324,7 @@ function render(d) {
         const id = ids[k] ? String(ids[k]) : "";
         if (s.dataset.id !== id) { s.dataset.id = id; s.innerHTML = id ? img(`/images/items/${id}.png`) : ""; }
       });
-      setText(row.gold.querySelector("span"), p.name || p.hero_id ? fmt(p.gold ?? 0) : "");
+      setText(row.gold.querySelector("span"), p.name || p.hero_id ? kGold(p.gold ?? 0) : "");
       row.gold.querySelector("i").style.visibility = p.name || p.hero_id ? "visible" : "hidden";
     });
   }
