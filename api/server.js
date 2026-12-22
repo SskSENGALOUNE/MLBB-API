@@ -1381,6 +1381,9 @@ app.get("/draftv2", async (req, res) => {
       event: activeTournament().name || "",
       bo: matchInfo().bo || 0,
       game: matchInfo().game || "",
+      // the round picked on the Live page (the LWC draft shows it in the centre)
+      round: matchInfo().round || "",
+      round_title: matchInfo().title || "",
       teams: camps.filter(c => c.campid === 1 || c.campid === 2).map(camp => {
         const dbTeam = displayTeam(camp.campid, camp.team_name, camp.team_simple_name, (camp.player_list || []).map(p => p.roleid));
         // Sort by pos (in-game seat 1-10) — stable order, no lane mapping needed
@@ -1414,6 +1417,8 @@ app.get("/draftv2", async (req, res) => {
   }
 });
 app.get("/draft-overlay-v2", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-v2.html")));
+// Draft for UNITEL LEGENDARY WINTER CLASH 2026 (same /draftv2 data, its own look)
+app.get("/draft-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-lwc.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));

@@ -36,6 +36,7 @@ const VMIX_LINKS = [
     items: [
       ["Draft overlay", "/draft-overlay"],
       ["Draft overlay v2", "/draft-overlay-v2"],
+      ["Draft overlay (Winter Clash)", "/draft-overlay-lwc"],
       ["End-match", "/endmatch-overlay"],
       ["Player of the Game", "/mvp-overlay"],
       ["In-game HUD", "/ingame-hud"],
@@ -51,6 +52,7 @@ const VMIX_LINKS = [
     items: [
       ["Draft overlay", "/draft-overlay?demo=1"],
       ["Draft overlay v2", "/draft-overlay-v2?demo=1"],
+      ["Draft overlay (Winter Clash)", "/draft-overlay-lwc?demo=1"],
       ["End-match", "/endmatch-overlay?demo=1"],
       ["In-game HUD", "/ingame-hud?demo=1"],
       ["Jungle intro", "/jungle-intro?demo=1"],
