@@ -125,31 +125,50 @@
   .caster .txt { position: absolute; left: 106px; top: 0; width: 226px; height: 40px; line-height: 40px; font-size: 29px; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
 
   /* ---------- player panels over the game's lists (left / right) ---------- */
-  body.no-players .prow { display: none; }
+  body.no-players .prow, body.no-players .pframe { display: none; }
+  /* the column gets the minimap's orange frame (the left one continues it) and a blue corner bracket */
+  .pframe { height: 456px; border: 0 solid var(--orange); border-bottom-width: 4px; pointer-events: none; }
+  .pframe.side-1 { border-left-width: 5px; border-right-width: 4px; }
+  .pframe.side-2 { border-right-width: 5px; border-left-width: 4px; border-top-width: 4px; }
   .prow { width: 172px; height: 89px; }
   .prow .pbg {
-    position: absolute; inset: 0;
-    background: linear-gradient(90deg, #0a1422, #102032); /* solid: the game's own list must not show through */
-    border-top: 1px solid rgba(55, 193, 255, .25);
-    transition: filter .3s;
+    position: absolute; inset: 0; transition: filter .3s;
+    /* solid: the game's own list must not show through; faint blue grid like the other LWC panels */
+    background:
+      linear-gradient(rgba(55, 193, 255, .1) 1px, transparent 1px) 0 0 / 17px 17px,
+      linear-gradient(90deg, rgba(55, 193, 255, .1) 1px, transparent 1px) 0 0 / 17px 17px,
+      linear-gradient(180deg, #16304a, #0b1626);
   }
-  .prow .pbg::before { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; background: var(--orange); }
-  .prow.side-1 .pbg::before { left: 0; } .prow.side-2 .pbg::before { right: 0; }
+  /* orange name strip on top of each row */
+  .prow .pbg::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px;
+    background:
+      linear-gradient(rgba(40, 60, 90, .22) 1px, transparent 1px) 0 0 / 11px 11px,
+      linear-gradient(90deg, rgba(40, 60, 90, .22) 1px, transparent 1px) 0 0 / 11px 11px,
+      linear-gradient(90deg, #ff6a00, #f26500 45%, #a04a18);
+  }
+  .prow.side-2 .pbg::before {
+    background:
+      linear-gradient(rgba(40, 60, 90, .22) 1px, transparent 1px) 0 0 / 11px 11px,
+      linear-gradient(90deg, rgba(40, 60, 90, .22) 1px, transparent 1px) 0 0 / 11px 11px,
+      linear-gradient(270deg, #ff6a00, #f26500 45%, #a04a18);
+  }
   .prow > .pi { position: absolute; transition: filter .3s, opacity .3s; }
-  .prow .pname { top: 3px; width: 156px; font-size: 18px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .pname { top: 1px; width: 156px; font-size: 17px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
   .prow.side-2 .pname { text-align: right; }
-  .prow .phero { top: 25px; width: 58px; height: 52px; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+  .prow .phero { top: 26px; width: 58px; height: 51px; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px var(--blue); }
   .prow .phero img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
-  .prow .plevel { top: 61px; min-width: 19px; height: 16px; padding: 0 3px; background: var(--orange); font-size: 13px; line-height: 16px; text-align: center; }
-  .prow .pkda { top: 26px; width: 88px; font-size: 21px; line-height: 22px; white-space: nowrap; }
+  .prow .plevel { top: 62px; min-width: 19px; height: 17px; padding: 0 3px; background: var(--blue); color: var(--navy); font-size: 13px; line-height: 17px; text-align: center; }
+  .prow .pkda { top: 27px; width: 88px; font-size: 22px; line-height: 22px; white-space: nowrap; }
   .prow.side-2 .pkda { text-align: right; }
-  .prow .pult { top: 54px; width: 38px; height: 22px; font-size: 13px; line-height: 22px; text-align: center; letter-spacing: .5px; background: #4a5363; color: #dfe6ee; }
-  .prow .pult.ready { background: var(--orange); color: #fff; box-shadow: 0 0 10px rgba(255, 95, 0, .7); }
-  .prow .pspell { top: 49px; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px rgba(255, 210, 150, .55); }
+  .prow .pult { top: 55px; width: 38px; height: 22px; font-size: 13px; line-height: 22px; text-align: center; letter-spacing: .5px; background: #2b3a4d; color: #9fb3c8; }
+  .prow .pult.ready { background: var(--blue); color: var(--navy); box-shadow: 0 0 10px rgba(55, 193, 255, .7); }
+  .prow .pspell { top: 50px; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px var(--blue); }
   .prow .pspell img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .prow .pspell b { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0, 0, 0, .6); font-size: 14px; }
+  .prow .pspell.cd { box-shadow: 0 0 0 2px #2b3a4d; }
   .prow .pspell.cd b { display: grid; }
-  .prow .previve { top: 25px; width: 58px; height: 52px; display: none; place-items: center; font: 400 32px/1 "Anton", "Oswald", sans-serif; text-shadow: 0 2px 6px #000; }
+  .prow .previve { top: 26px; width: 58px; height: 51px; display: none; place-items: center; font: 400 32px/1 "Anton", "Oswald", sans-serif; text-shadow: 0 2px 6px #000; }
   /* dead: the whole row goes grey until they revive; the revive countdown sits on the hero */
   .prow.dead .pbg, .prow.dead > .pi { filter: grayscale(1) brightness(.6); }
   .prow.dead > .previve { display: grid; filter: none; }
@@ -335,6 +354,13 @@ for (const side of [1, 2]) {
     r.revive.style.position = "absolute";
     prow[side].push(r);
   });
+}
+// the orange frame around each column (on top of the rows) + its blue corner bracket.
+// Left: continues the minimap frame (x 0-176). Right: flush with the screen edge (x 1748-1920).
+for (const side of [1, 2]) {
+  const f = el("pframe hud", 0, side === 1 ? 340 : 341, 176, side, "", PANEL_AXIS);
+  if (side === 2) { f.style.left = "1748px"; f.style.width = "172px"; f.style.height = "455px"; }
+  bracket([[176, 765, 15, 31], [159, 796, 32, 15]], side, "pframe hud", PANEL_AXIS);
 }
 // seconds to revive / cooldowns tick down locally between polls
 let pState = { at: 0, rows: [] };
