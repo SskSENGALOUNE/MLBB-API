@@ -331,6 +331,7 @@ function buildSlimVmix(data, picks, bans, view) {
       assist: p.assist_num ?? 0,
       items: p.equip_names || [],
       item_ids: Array.isArray(p.equip_list) ? p.equip_list : [],
+      gold: p.gold ?? p.total_money ?? 0, // the player's gold so far (live data calls it gold)
       picking: !!p.picking,
       banning: !!p.banning
     }))
@@ -373,7 +374,8 @@ function buildSlimVmix(data, picks, bans, view) {
       right_tower: c2.kill_tower ?? 0
     };
     const teamsWithMeta = teams.map(t => ({ ...t, state: d.state || "", game_time, roomname: d.roomname || "" }));
-    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams: teamsWithMeta };
+    // match_info: round / match / best-of from the Live page, for the in-game HUD
+    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, teams: teamsWithMeta, match_info: matchInfo() };
   }
   // /ingamev2 — flat data for vMix (left = camp 1, right = camp 2), no nested arrays
   if (view === "ingamev2") {
@@ -1428,6 +1430,7 @@ app.get("/winner-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "
 app.get("/mvp-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay-lwc.html")));
 // Post-game RESULT for the same event (scoreboard from /postdata)
 app.get("/result-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "result-overlay-lwc.html")));
+app.get("/ingame-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "ingame-overlay-lwc.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
