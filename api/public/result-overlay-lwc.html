@@ -69,7 +69,7 @@
   .side-2.chip { flex-direction: row-reverse; }
   .side-2.chip .g { text-align: left; }
   .spell { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px rgba(255, 210, 150, .5); }
-  .kda { width: 134px; font-size: 44px; line-height: 1; white-space: nowrap; }
+  .kda { width: 126px; font-size: 37px; line-height: 1; white-space: nowrap; }
   .lane { width: 34px; height: 36px; color: var(--orange); }
   .lane.none, .spell:empty { visibility: hidden; } /* lane unknown after the game / no spell */
   .pname { width: 205px; font-size: 36px; line-height: 1.1; white-space: nowrap; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
@@ -219,7 +219,7 @@ for (const side of [1, 2]) {
     }
     r.chip = el("chip row-item", 57, y + 114, 109, side, '<div class="coin mask"></div><div class="g"></div>');
     r.spell = el("spell row-item", 172, y + 114, 32, side);
-    r.kda = el(`kda row-item ${side === 2 ? "right" : ""}`, 210, y + 102, 134, side);
+    r.kda = el(`kda row-item ${side === 2 ? "right" : ""}`, 218, y + 108, 126, side); // under the items, not on them
     r.lane = el("lane mask row-item", 375, y + 6, 34, side);
     r.name = el(`pname row-item ${side === 2 ? "right" : ""}`, 433, y + 6, 205, side);
     r.dealtNum = el(`num row-item ${side === 1 ? "right" : ""}`, 358, y + 59, 90, side);
@@ -286,7 +286,7 @@ function render(d) {
       r.chip.querySelector(".g").textContent = p.name ? fmt(p.gold) : "";
       r.spell.innerHTML = img(localUrl(p.spell_image));
       r.kda.textContent = p.name ? `${p.kill || 0}/${p.death || 0}/${p.assist || 0}` : "";
-      shrink(r.kda, 44, 26);
+      shrink(r.kda, 37, 24);
       r.lane.style.setProperty("--m", p.lane ? `url("/images/lanes/${p.lane}.png")` : "none");
       r.lane.classList.toggle("none", !p.lane);
       r.name.textContent = p.name || "";
