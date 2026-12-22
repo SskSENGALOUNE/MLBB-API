@@ -47,16 +47,30 @@
   }
   .hero.card-mode .ambient { display: block; }
   .hero img.card {
-    left: 399px; top: 48px; width: 323px; height: 530px; object-fit: cover; object-position: center top;
+    left: 429px; top: 36px; width: 262px; height: 430px; object-fit: cover; object-position: center top;
     border: 3px solid rgba(255, 255, 255, .85);
     box-shadow: 0 0 0 6px rgba(55, 193, 255, .55), 0 0 40px 8px rgba(55, 193, 255, .45), 0 20px 40px rgba(0, 0, 0, .6);
   }
   /* the player's photo (cut-out PNG) */
   .hero img.photo { left: 300px; bottom: 0; height: 1000px; width: auto; filter: drop-shadow(0 0 30px rgba(0, 0, 0, .6)); }
+  /* KDA / rating / teamfight, under the hero name */
+  .stats { position: absolute; left: 1123px; top: 556px; display: flex; gap: 12px; }
+  .stat {
+    width: 170px; height: 114px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: linear-gradient(180deg, rgba(10, 22, 44, .88), rgba(4, 10, 24, .92));
+    border-bottom: 4px solid var(--blue); box-shadow: 0 8px 20px rgba(0, 0, 0, .45);
+  }
+  .stat.kda { width: 270px; }
+  .stat .v { font: 400 54px/1 "Anton", "Oswald", sans-serif; white-space: nowrap; color: #fff; }
+  .stat .v .sep { color: rgba(255, 255, 255, .45); margin: 0 .12em; }
+  .stat .k {
+    font: 900 15px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: 1.5px; color: #ff7a1a;
+  }
+
   /* hero name, centred under the picture, above the items */
   .hero-name {
-    position: absolute; left: 1140px; width: 600px; top: 596px; text-align: center; white-space: nowrap;
-    font: 400 66px/1 "Anton", "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 2px;
+    position: absolute; left: 1140px; width: 600px; top: 478px; text-align: center; white-space: nowrap;
+    font: 400 56px/1 "Anton", "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 2px;
     transform: skewX(-10deg); color: #fff;
     text-shadow: 0 0 14px rgba(55, 193, 255, .85), 0 3px 0 rgba(0, 0, 0, .45);
   }
@@ -118,6 +132,7 @@
   .stage.play .hero { animation: heroIn 1.1s cubic-bezier(.16, 1, .3, 1) both; }
   .stage.play .hero-name { animation: nameUp .6s cubic-bezier(.16, 1, .3, 1) .55s both; }
   @keyframes nameUp { from { opacity: 0; transform: skewX(-10deg) translateY(24px); } to { opacity: 1; transform: skewX(-10deg); } }
+  .stage.play .stats { animation: fadeUp .6s cubic-bezier(.16, 1, .3, 1) .65s both; }
   .stage.play .word { animation: wordIn .9s cubic-bezier(.16, 1, .3, 1) .15s both; }
   .stage.play .name-box { animation: slideIn .7s cubic-bezier(.16, 1, .3, 1) .5s both; }
   .stage.play .sponsor { animation: fadeUp .6s ease .7s both; }
@@ -134,6 +149,11 @@
 <div class="stage" id="stage">
   <div class="hero" id="hero"><div class="ambient"></div><img class="splash" alt=""><img class="card" alt=""><img class="photo" alt=""></div>
   <div class="hero-name" id="hero-name"></div>
+  <div class="stats" id="stats">
+    <div class="stat kda"><div class="v" id="kda"></div><div class="k">K / D / A</div></div>
+    <div class="stat"><div class="v" id="rating"></div><div class="k">RATING</div></div>
+    <div class="stat"><div class="v" id="tp"></div><div class="k">TEAMFIGHT</div></div>
+  </div>
 
   <div class="word" id="word"><span>MVP</span></div>
 
@@ -235,7 +255,7 @@ function setHero(p) {
 let shownKey = null;
 function show(p) {
   const name = (params.get("name") || p.name || "").trim();
-  const key = JSON.stringify([name, p.heroId, p.heroName, p.items, p.spell, p.photo]);
+  const key = JSON.stringify([name, p.heroId, p.heroName, p.items, p.spell, p.photo, p.k, p.d, p.a, p.rating, p.tp]);
   if (key === shownKey) return;
   shownKey = key;
   document.getElementById("name").textContent = name;
@@ -243,7 +263,14 @@ function show(p) {
   const hn = document.getElementById("hero-name");
   hn.textContent = p.heroName || "";
   hn.style.fontSize = "";
-  for (let size = 66; size > 36 && hn.scrollWidth > hn.clientWidth; size -= 4) hn.style.fontSize = `${size}px`;
+  for (let size = 56; size > 32 && hn.scrollWidth > hn.clientWidth; size -= 4) hn.style.fontSize = `${size}px`;
+  const kda = document.getElementById("kda");
+  kda.innerHTML = [p.k, p.d, p.a].map(n => Number(n) || 0).join('<span class="sep">/</span>');
+  kda.style.fontSize = "";
+  for (let size = 54; size > 30 && kda.scrollWidth > kda.parentElement.clientWidth - 24; size -= 3) kda.style.fontSize = `${size}px`;
+  // post-game rating is a decimal (e.g. 12.4); teamfight is a whole percent
+  document.getElementById("rating").textContent = Number.isFinite(Number(p.rating)) && p.rating !== "" ? Number(p.rating).toFixed(1) : "-";
+  document.getElementById("tp").textContent = Number.isFinite(Number(p.tp)) && p.tp !== "" ? `${Math.round(Number(p.tp))}%` : "-";
   setHero(p);
   setImg(document.querySelector("#spell img"), p.spell);
   slotImgs.forEach((img, i) => setImg(img, (p.items || [])[i] || ""));
@@ -258,7 +285,8 @@ async function poll() {
     const r = Array.isArray(data) ? data[0] : null;
     if (r && r.status === "done" && r.mvp_name) {
       show({
-        name: r.mvp_name, heroId: r.mvp_hero_id, heroName: r.mvp_hero_name, heroImage: localUrl(r.mvp_hero_image),
+        name: r.mvp_name, heroId: r.mvp_hero_id, heroName: r.mvp_hero_name,
+        k: r.mvp_kill, d: r.mvp_death, a: r.mvp_assist, rating: r.mvp_rating, tp: r.mvp_tp, heroImage: localUrl(r.mvp_hero_image),
         photo: localUrl(r.mvp_player_image), spell: localUrl(r.mvp_spell_image),
         items: [1, 2, 3, 4, 5, 6].map(i => localUrl(r[`mvp_item_${i}`]))
       });
@@ -285,7 +313,7 @@ fontsReady.then(() => {
   fitWord();
   if (params.has("demo")) {
     show({
-      name: "Name Player", heroId: 46, heroName: "Odette", heroImage: "/images/pick/46.png", photo: "/images/players/demo.png",
+      name: "Name Player", heroId: 46, heroName: "Odette", k: 8, d: 1, a: 12, rating: 12.4, tp: 78, heroImage: "/images/pick/46.png", photo: "/images/players/demo.png",
       spell: "/images/spells/20020.png",
       items: ["/images/items/2001.png", "/images/items/2002.png", "/images/items/2003.png", "/images/items/2004.png", "/images/items/2005.png", ""]
     });
