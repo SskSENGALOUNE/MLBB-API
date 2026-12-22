@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MVP — Unitel Legendary Winter Clash</title>
+<!--
+  Full-screen MVP scene for UNITEL LEGENDARY WINTER CLASH 2026 (1920x1080, for a vMix Web Browser input).
+  The MVP of the latest finished game's winning team (from /win_mvp): player name, hero, battle spell, 6 items.
+
+  Hero picture: a big artwork from images/splash/<hero id>.png (or .jpg) when that file is on the server,
+  else the hero's pick picture, faded into the background.
+
+  URL options:
+    ?demo=1      a sample MVP, no game needed
+    ?name=NAME   show this player name instead
+    ?photo=1     the player's photo (set in /admin) instead of the hero
+    ?bg=0        no background picture (transparent)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@125,900&family=Oswald:wght@700&family=Noto+Sans+Lao:wght@700&family=Noto+Sans+Thai:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --blue: #37c1ff; --orange: #ff6a00; --slot: #0f172a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000814; }
+  body.no-bg { background: transparent; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+    background: url("/lwc/winner-bg.jpg") center / cover no-repeat;
+    font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 700; color: #fff;
+  }
+  body.no-bg .stage { background: none; }
+
+  /* ---------- hero (right half, behind everything) ---------- */
+  .hero { position: absolute; left: 880px; top: 0; width: 1040px; height: 1080px; }
+  .hero img { position: absolute; display: none; }
+  .hero img.on { display: block; }
+  /* big artwork: fills the right side */
+  .hero img.splash { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 20%; }
+  /* the small pick picture: a tall portrait, faded out at the edges so it melts into the background */
+  .hero img.card {
+    left: 260px; top: -10px; width: 640px; height: 1050px; object-fit: cover; object-position: center 8%;
+    -webkit-mask-image: radial-gradient(ellipse 48% 52% at 50% 36%, #000 35%, rgba(0, 0, 0, .55) 62%, transparent 88%);
+    mask-image: radial-gradient(ellipse 48% 52% at 50% 36%, #000 35%, rgba(0, 0, 0, .55) 62%, transparent 88%);
+    filter: saturate(1.1) contrast(1.05) brightness(.92);
+  }
+  /* the player's photo (cut-out PNG) */
+  .hero img.photo { left: 300px; bottom: 0; height: 1000px; width: auto; filter: drop-shadow(0 0 30px rgba(0, 0, 0, .6)); }
+
+  /* ---------- MVP ---------- */
+  .word {
+    /* the letters' box before the slant: 820 x 445, slanted 10 degrees like the design */
+    position: absolute; left: 156px; top: 153px; width: 820px; height: 445px; transform: skewX(-10deg);
+    filter: drop-shadow(0 0 16px rgba(55, 193, 255, .75)) drop-shadow(0 0 2px rgba(255, 255, 255, .6));
+  }
+  .word span {
+    position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 0 0;
+    font: 400 400px/1 "Anton", "Oswald", sans-serif;
+    background: linear-gradient(180deg, #f4fbff 0%, #d9f2ff 30%, #7fd6ff 58%, var(--blue) 75%, var(--blue) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  /* ---------- player name: orange bar with corner brackets ---------- */
+  .name-box { position: absolute; left: 70px; top: 643px; width: 829px; height: 158px; }
+  .orange {
+    position: absolute; left: 18px; right: 18px; top: 18px; bottom: 18px; overflow: hidden;
+    background:
+      linear-gradient(rgba(120, 40, 0, .28) 2px, transparent 2px) 0 0 / 31px 31px,
+      linear-gradient(90deg, rgba(120, 40, 0, .28) 2px, transparent 2px) 0 0 / 31px 31px,
+      radial-gradient(ellipse 80% 120% at 30% 50%, #ff7a12, #f25c00 70%, #d94f00);
+  }
+  .name-box .orange { display: grid; place-items: center; }
+  .name {
+    font-size: 96px; line-height: 1; white-space: nowrap; text-transform: uppercase; letter-spacing: .3em;
+    margin-right: -.3em; /* the last letter's spacing */ transform: skewX(-12deg); padding-bottom: 6px;
+    text-shadow: 0 3px 0 rgba(120, 35, 0, .35);
+  }
+  .corner { position: absolute; width: 36px; height: 36px; border: 0 solid var(--blue); }
+  .corner.tl { left: 0; top: 0; border-left-width: 18px; border-top-width: 18px; }
+  .corner.tr { right: 0; top: 0; border-right-width: 18px; border-top-width: 18px; }
+  .corner.bl { left: 0; bottom: 0; border-left-width: 18px; border-bottom-width: 18px; }
+  .corner.br { right: 0; bottom: 0; border-right-width: 18px; border-bottom-width: 18px; }
+
+  /* ---------- PRESENTED BY unitel ---------- */
+  .sponsor { position: absolute; left: 259px; top: 846px; width: 395px; }
+  .sponsor .label {
+    height: 52px; display: grid; place-items: center; background: #ff5f00; color: #fff;
+    font: 900 31px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: .5px; padding-top: 2px;
+  }
+  .sponsor .box { height: 137px; display: grid; place-items: center; background: #000204; }
+  .sponsor .box img { width: 236px; height: auto; display: block; }
+
+  /* ---------- spell + 6 items ---------- */
+  .items-box { position: absolute; left: 1038px; top: 694px; width: 801px; height: 349px; }
+  .spell {
+    position: absolute; left: 1112px; top: 805px; width: 126px; height: 126px; border-radius: 50%; overflow: hidden;
+    background: var(--slot); box-shadow: 0 0 0 3px rgba(255, 210, 150, .55), 0 6px 14px rgba(0, 0, 0, .45);
+  }
+  .slot { position: absolute; width: 126px; height: 126px; background: var(--slot); overflow: hidden; }
+  .spell img, .slot img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .4s; }
+  .spell img.on, .slot img.on { opacity: 1; }
+
+  /* ---------- entrance ---------- */
+  .stage.play .hero { animation: heroIn 1.1s cubic-bezier(.16, 1, .3, 1) both; }
+  .stage.play .word { animation: wordIn .9s cubic-bezier(.16, 1, .3, 1) .15s both; }
+  .stage.play .name-box { animation: slideIn .7s cubic-bezier(.16, 1, .3, 1) .5s both; }
+  .stage.play .sponsor { animation: fadeUp .6s ease .7s both; }
+  .stage.play .items-box, .stage.play .spell, .stage.play .slot { animation: fadeUp .6s cubic-bezier(.16, 1, .3, 1) both; }
+  .stage.play .items-box { animation-delay: .6s; }
+  .stage.play .spell { animation-delay: .75s; }
+  @keyframes heroIn { from { opacity: 0; transform: translateX(80px) scale(1.05); } to { opacity: 1; transform: none; } }
+  @keyframes wordIn { from { opacity: 0; transform: skewX(-10deg) translateX(-80px); } to { opacity: 1; transform: skewX(-10deg); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="hero" id="hero"><img class="splash" alt=""><img class="card" alt=""><img class="photo" alt=""></div>
+
+  <div class="word" id="word"><span>MVP</span></div>
+
+  <div class="name-box">
+    <div class="orange"><div class="name" id="name"></div></div>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  </div>
+
+  <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="/lwc/unitel.png" alt="unitel"></div></div>
+
+  <div class="items-box">
+    <div class="orange"></div>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  </div>
+  <div class="spell" id="spell"><img alt=""></div>
+  <div id="slots"></div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+if (params.get("bg") === "0") document.body.classList.add("no-bg");
+const POLL_MS = 4000;
+const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
+
+// 6 item slots, 3 x 2 as in the design
+const SLOT_X = [1270, 1418, 1565], SLOT_Y = [735, 877];
+const slotsEl = document.getElementById("slots");
+const slotImgs = [];
+for (const y of SLOT_Y) for (const x of SLOT_X) {
+  const s = document.createElement("div");
+  s.className = "slot";
+  s.style.left = `${x}px`; s.style.top = `${y}px`;
+  s.innerHTML = '<img alt="">';
+  slotsEl.appendChild(s);
+  slotImgs.push(s.querySelector("img"));
+}
+document.querySelectorAll(".slot").forEach((s, i) => { s.style.animationDelay = `${.8 + i * .06}s`; });
+
+function setImg(img, url) {
+  img.classList.remove("on");
+  img.onload = () => img.classList.add("on");
+  img.onerror = () => img.classList.remove("on");
+  if (url) img.src = url; else img.removeAttribute("src");
+}
+
+// MVP: the letters fill their box exactly (measured with a canvas: CSS boxes include the font's line gap)
+function fitWord() {
+  const box = document.getElementById("word"), span = box.querySelector("span");
+  const cs = getComputedStyle(span);
+  const ctx = document.createElement("canvas").getContext("2d");
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = ctx.measureText(span.textContent);
+  const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, capH = m.actualBoundingBoxAscent;
+  const sx = box.clientWidth / inkW, sy = box.clientHeight / capH;
+  const size = parseFloat(cs.fontSize);
+  const baseline = (size + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent)) / 2; // in the line box
+  const x = m.actualBoundingBoxLeft * sx, y = box.clientHeight - baseline * sy;
+  span.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+}
+
+// Player name: wide letter spacing as in the design; a long name gets tighter, then smaller
+function fitName() {
+  const el = document.getElementById("name");
+  const max = el.parentElement.clientWidth - 60;
+  for (const spacing of [.3, .22, .15, .08]) {
+    el.style.letterSpacing = el.style.marginRight = "";
+    el.style.letterSpacing = `${spacing}em`; el.style.marginRight = `-${spacing}em`;
+    for (let size = 96; size >= 56; size -= 4) {
+      el.style.fontSize = `${size}px`;
+      if (el.scrollWidth <= max) return;
+      if (spacing > .08) break; // try a tighter spacing before going smaller
+    }
+  }
+}
+
+// Hero picture: big artwork when the server has one, else the pick picture (or the player's photo with ?photo=1)
+function setHero(p) {
+  const hero = document.getElementById("hero");
+  const [splash, card, photo] = ["splash", "card", "photo"].map(c => hero.querySelector(`img.${c}`));
+  for (const img of [splash, card, photo]) { img.classList.remove("on"); img.onload = img.onerror = null; }
+  if (params.has("photo") && p.photo) { setImg(photo, p.photo); return; }
+  const tries = p.heroId ? [`/images/splash/${p.heroId}.png`, `/images/splash/${p.heroId}.jpg`] : [];
+  const next = () => {
+    const url = tries.shift();
+    if (!url) { setImg(card, p.heroImage); return; }
+    splash.onload = () => splash.classList.add("on");
+    splash.onerror = next;
+    splash.src = url;
+  };
+  next();
+}
+
+let shownKey = null;
+function show(p) {
+  const name = (params.get("name") || p.name || "").trim();
+  const key = JSON.stringify([name, p.heroId, p.items, p.spell, p.photo]);
+  if (key === shownKey) return;
+  shownKey = key;
+  document.getElementById("name").textContent = name;
+  fitName();
+  setHero(p);
+  setImg(document.querySelector("#spell img"), p.spell);
+  slotImgs.forEach((img, i) => setImg(img, (p.items || [])[i] || ""));
+  const stage = document.getElementById("stage");
+  stage.classList.remove("play"); void stage.offsetWidth; stage.classList.add("play");
+}
+
+// The latest finished game's MVP; while a game is on, keep showing the last one
+async function poll() {
+  try {
+    const data = await (await fetch("/win_mvp", { cache: "no-store" })).json();
+    const r = Array.isArray(data) ? data[0] : null;
+    if (r && r.status === "done" && r.mvp_name) {
+      show({
+        name: r.mvp_name, heroId: r.mvp_hero_id, heroImage: localUrl(r.mvp_hero_image),
+        photo: localUrl(r.mvp_player_image), spell: localUrl(r.mvp_spell_image),
+        items: [1, 2, 3, 4, 5, 6].map(i => localUrl(r[`mvp_item_${i}`]))
+      });
+    }
+  } catch (e) {
+    // keep what is on screen; try again on the next poll
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+function fit() {
+  const stage = document.getElementById("stage");
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit);
+fit();
+
+const fontsReady = document.fonts
+  ? Promise.all([document.fonts.load('400 100px "Anton"'), document.fonts.load('700 100px "Oswald"')]).catch(() => {})
+  : Promise.resolve();
+fontsReady.then(() => {
+  fitWord();
+  if (params.has("demo")) {
+    show({
+      name: "Name Player", heroId: 46, heroImage: "/images/pick/46.png", photo: "/images/players/demo.png",
+      spell: "/images/spells/20020.png",
+      items: ["/images/items/2001.png", "/images/items/2002.png", "/images/items/2003.png", "/images/items/2004.png", "/images/items/2005.png", ""]
+    });
+  } else poll();
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => { fitWord(); fitName(); });
+});
+</script>
+</body>
+</html>

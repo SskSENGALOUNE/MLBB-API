@@ -1422,6 +1422,8 @@ app.get("/draft-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "p
 app.use("/lwc", express.static(path.join(__dirname, "public", "lwc"))); // its pictures (sponsor logo)
 // WINNER scene for the same event (the latest game's winning team, from /win_mvp)
 app.get("/winner-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "winner-overlay-lwc.html")));
+// MVP scene for the same event (the latest game's MVP, from /win_mvp)
+app.get("/mvp-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay-lwc.html")));
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
