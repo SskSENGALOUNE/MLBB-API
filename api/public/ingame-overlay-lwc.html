@@ -88,9 +88,24 @@
   .tlogo.has-logo .badge { display: none; }
   .stats { top: 58px; width: 300px; height: 30px; display: flex; justify-content: center; align-items: center; gap: 13px; }
   .stats.side-2 { flex-direction: row-reverse; } /* mirrored: gold sits next to the middle on both sides */
-  .stat { display: flex; align-items: center; gap: 5px; font-size: 27px; line-height: 1; color: var(--blue); white-space: nowrap; }
+  /* white on orange: blue on orange is too close in brightness to read on a stream */
+  .stat { display: flex; align-items: center; gap: 5px; font-size: 27px; line-height: 1; color: #fff; white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(60, 20, 0, .45); transform-origin: center; }
+  .stat i { opacity: .9; }
   .stat i { display: block; color: #fff; flex: none; }
   .tname { top: 14px; width: 300px; text-align: center; font-size: 31px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
+  /* moments: kills pop, an objective taken flashes, the gold lead glides to the side ahead */
+  .kills.pop { animation: killPop .7s cubic-bezier(.2, .9, .3, 1.3); }
+  @keyframes killPop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.28); text-shadow: 0 0 18px rgba(255, 140, 40, .95), 0 0 4px #fff; color: #ffb070; }
+    100% { transform: scale(1); }
+  }
+  .stat.flash { animation: statFlash 1.4s ease-out; }
+  @keyframes statFlash {
+    0%, 30% { transform: scale(1.3); filter: drop-shadow(0 0 8px #fff) brightness(1.4); }
+    100% { transform: scale(1); filter: none; }
+  }
   .kills { top: 6px; width: 96px; text-align: center; font: 400 86px/1 "Anton", "Oswald", sans-serif; color: var(--orange); letter-spacing: 1px; }
   .event-logo { left: 889px; top: -6px; width: 142px; height: 142px; object-fit: contain; opacity: 0; transition: opacity .4s; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .5)); }
   .event-logo.loaded { opacity: 1; }
@@ -112,7 +127,7 @@
   .round { left: 1590px; top: 26px; width: 150px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; font-size: 19px; line-height: 1.12; text-transform: uppercase; overflow: hidden; }
   .round span { display: block; }
-  .match { left: 1588px; top: 79px; width: 154px; text-align: center; font-size: 17px; line-height: 1.1; font-weight: 500; white-space: nowrap; text-transform: uppercase; }
+  .match { left: 1588px; top: 78px; width: 154px; text-align: center; font-size: 19px; line-height: 1.1; font-weight: 700; white-space: nowrap; text-transform: uppercase; }
   .vline { left: 1745px; top: 12px; width: 2px; height: 108px; background: var(--blue); }
   .vline::before, .vline::after { content: ""; position: absolute; left: -3px; width: 8px; height: 8px; background: var(--blue); }
   .vline::before { top: -3px; } .vline::after { bottom: -3px; }
@@ -129,7 +144,7 @@
   body.no-players .prow, body.no-players .pframe { display: none; }
   /* the column gets the minimap's orange frame (the left one continues it) and a blue corner bracket */
   .pframe { height: 456px; border: 0 solid var(--orange); border-bottom-width: 4px; pointer-events: none; }
-  .pframe.side-1 { border-left-width: 5px; border-right-width: 4px; }
+  .pframe:not(.side-2) { border-left-width: 5px; border-right-width: 4px; }
   .pframe.side-2 { border-right-width: 5px; border-left-width: 4px; border-top-width: 4px; }
   .prow { width: 172px; height: 89px; }
   .prow .pbg {
@@ -191,8 +206,11 @@
   /* the row's lane, on the hero's corner: both teams' rows line up EXP / Jungle / Mid / Roam / Gold */
   .ilane { width: 21px; height: 21px; background: rgba(8, 12, 20, .85); display: grid; place-items: center; }
   .ilane i { width: 15px; height: 15px; color: var(--orange); }
-  .igold { width: 95px; height: 55px; display: flex; align-items: center; gap: 6px; font-size: 26px; color: var(--blue); white-space: nowrap; }
-  .igold.side-1 { justify-content: flex-end; }
+  .iname { width: 95px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .8);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+  .iname:not(.side-2) { text-align: right; }
+  .igold { width: 95px; height: 38px; display: flex; align-items: center; gap: 6px; font-size: 26px; color: var(--blue); white-space: nowrap; }
+  .igold:not(.side-2) { justify-content: flex-end; }
   .igold.side-2 { flex-direction: row-reverse; justify-content: flex-end; }
   .igold i { width: 28px; height: 25px; color: #fff; flex: none; --m: url("/lwc/icon-gold.png"); }
   /* turtle / lord respawn countdowns, either side of the game time (hidden when up) */
@@ -208,10 +226,11 @@
   .ldiff .l { color: var(--blue); } .ldiff .r { color: var(--orange); }
   .ldiff.even { color: rgba(255, 255, 255, .45); }
   /* team gold lead, under the leading team's gold */
-  .glead { top: 101px; height: 23px; padding: 0 8px; font-size: 18px; line-height: 23px; white-space: nowrap; display: none; }
-  .glead.on { display: block; }
-  .glead.side-1 { background: var(--blue); color: var(--navy); }
-  .glead.side-2 { background: var(--orange); color: #fff; }
+  .glead { top: 101px; height: 23px; padding: 0 8px; font-size: 18px; line-height: 23px; white-space: nowrap; opacity: 0;
+    transition: left .8s cubic-bezier(.65, 0, .35, 1), opacity .4s, background-color .8s, color .8s; }
+  .glead.on { opacity: 1; }
+  .glead.lead-1 { background: var(--blue); color: var(--navy); }
+  .glead.lead-2 { background: var(--orange); color: #fff; }
 </style>
 </head>
 <body>
@@ -278,9 +297,10 @@ for (const side of [1, 2]) {
   ui[side].name = el("tname wide hud", 490, 14, 300, side);
   ui[side].kills = el("kills hud", 787, 6, 96, side, "0");
   ui[side].dots = el("dots hud", 787, 105, 102, side);
-  ui[side].lead = el("glead hud", 700, 101, 0, side);
-  ui[side].lead.style.width = "auto";
 }
+// one gold-lead box that glides to whichever side is ahead
+const leadEl = el("glead hud", 700, 101, 0, 1);
+leadEl.style.width = "auto";
 const evLogo = document.createElement("img");
 evLogo.className = "abs event-logo hud";
 evLogo.onload = () => evLogo.classList.add("loaded");
@@ -358,12 +378,11 @@ for (const side of [1, 2]) {
     prow[side].push(r);
   });
 }
-// the orange frame around each column (on top of the rows) + its blue corner bracket.
+// the orange frame around each column (on top of the rows).
 // Left: continues the minimap frame (x 0-176). Right: flush with the screen edge (x 1748-1920).
 for (const side of [1, 2]) {
   const f = el("pframe hud", 0, side === 1 ? 340 : 341, 176, side, "", PANEL_AXIS);
   if (side === 2) { f.style.left = "1748px"; f.style.width = "172px"; f.style.height = "455px"; }
-  bracket([[176, 765, 15, 31], [159, 796, 32, 15]], side, "pframe hud", PANEL_AXIS);
 }
 // seconds to revive / cooldowns tick down locally between polls
 let pState = { at: 0, rows: [] };
@@ -396,7 +415,8 @@ for (const side of [1, 2]) {
       slots: IB_SLOTS.map(x => el("slot items-panel", x, y, 55, side, "", IB_AXIS)),
       hero: el("ihero items-panel", 732, y, 55, side, "", IB_AXIS),
       lane: el("ilane items-panel", 732, y, 21, side, '<i class="mask"></i>', IB_AXIS),
-      gold: el("igold items-panel", 795, y, 95, side, '<span></span><i class="mask"></i>', IB_AXIS)
+      name: el("iname items-panel", 795, y + 1, 95, side, "", IB_AXIS),
+      gold: el("igold items-panel", 795, y + 17, 95, side, '<span></span><i class="mask"></i>', IB_AXIS)
     });
   });
 }
@@ -437,6 +457,9 @@ function setDots(side, score, bo) {
 function setText(e, t) { if (e.textContent !== t) e.textContent = t; }
 
 // ---------- render one /ingame response ----------
+// restart a one-shot animation class
+function replay(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
+let rendered = false; // no pops / flashes on the first picture
 function render(d) {
   const teams = d.teams || [];
   const mi = d.match_info || {};
@@ -447,7 +470,11 @@ function render(d) {
     const t = teams.find(x => x.campid === side) || teams[side - 1] || {};
     const u = ui[side];
     const stats = { turtle: t.tortoise ?? 0, tower: t.tower ?? 0, lord: t.lord ?? 0 };
-    for (const [k, v] of Object.entries(stats)) setText(u.stats.querySelector(`[data-k="${k}"]`), pad2(v));
+    for (const [k, v] of Object.entries(stats)) {
+      const e = u.stats.querySelector(`[data-k="${k}"]`);
+      if (e.textContent !== pad2(v) && Number(v) > Number(e.textContent || 0) && rendered) replay(e.parentElement, "flash");
+      setText(e, pad2(v));
+    }
     // team gold = the players' gold added up (the team figure from the game is shortened, e.g. "31.3k")
     const goldSum = (t.players || []).reduce((n, p) => n + (Number(p.gold) || 0), 0);
     setText(u.stats.querySelector('[data-k="gold"]'), kGold(goldSum || t.money || 0));
@@ -458,6 +485,7 @@ function render(d) {
       shrink(u.name, 31, 20);
       if (u.name.scrollWidth > u.name.clientWidth && t.short) { u.name.textContent = t.short; shrink(u.name, 31, 20); }
     }
+    if (rendered && Number(t.kills ?? 0) > Number(u.kills.textContent || 0)) replay(u.kills, "pop");
     setText(u.kills, pad2(t.kills ?? 0));
     const lg = u.logo, lgImg = lg.querySelector("img"), logoUrl = localUrl(t.logo);
     lg.querySelector(".badge").textContent = (t.short || t.name || "").slice(0, 3).toUpperCase();
@@ -484,6 +512,7 @@ function render(d) {
         const id = ids[k] ? String(ids[k]) : "";
         if (s.dataset.id !== id) { s.dataset.id = id; s.innerHTML = id ? img(`/images/items/${id}.png`) : ""; }
       });
+      setText(row.name, p.name || "");
       setText(row.gold.querySelector("span"), p.name || p.hero_id ? kGold(p.gold ?? 0) : "");
       row.gold.querySelector("i").style.visibility = p.name || p.hero_id ? "visible" : "hidden";
     });
@@ -493,17 +522,16 @@ function render(d) {
   const goldOf = p => Number(p && p.gold) || 0;
   const sums = [1, 2].map(n => (sideOf(n).players || []).reduce((a, p) => a + goldOf(p), 0));
   const gap = n => `${(Math.floor(Math.abs(n) / 100) / 10).toFixed(1)}K`;
-  for (const side of [1, 2]) {
-    const lead = ui[side].lead;
-    const ahead = sums[0] && sums[1] && (side === 1 ? sums[0] - sums[1] : sums[1] - sums[0]) >= 100;
-    lead.classList.toggle("on", !!ahead);
-    if (ahead) {
-      setText(lead, `+${gap(sums[0] - sums[1])}`);
-      // centred under that team's gold figure
-      const st = ui[side].stats, g = st.querySelector('[data-k="gold"]').parentElement;
-      const cx = st.offsetLeft + g.offsetLeft + g.offsetWidth / 2;
-      lead.style.left = `${Math.round(cx - lead.offsetWidth / 2)}px`;
-    }
+  const leadSide = !(sums[0] && sums[1]) || Math.abs(sums[0] - sums[1]) < 100 ? 0 : sums[0] > sums[1] ? 1 : 2;
+  leadEl.classList.toggle("on", !!leadSide);
+  if (leadSide) {
+    setText(leadEl, `+${gap(sums[0] - sums[1])}`);
+    leadEl.classList.toggle("lead-1", leadSide === 1);
+    leadEl.classList.toggle("lead-2", leadSide === 2);
+    // centred under the leading team's gold figure
+    const st = ui[leadSide].stats, g = st.querySelector('[data-k="gold"]').parentElement;
+    const cx = st.offsetLeft + g.offsetLeft + g.offsetWidth / 2;
+    leadEl.style.left = `${Math.round(cx - leadEl.offsetWidth / 2)}px`;
   }
   ldiff.forEach((e, i) => {
     const a = (sideOf(1).players || [])[i], b = (sideOf(2).players || [])[i];
@@ -545,9 +573,10 @@ function render(d) {
   const bits = [];
   if (mi.match) bits.push(`MATCH ${pad2(mi.match)}`);
   else if (mi.game) bits.push(`GAME ${mi.game}`);
-  if (mi.bo) bits.push(`BEST OF ${mi.bo}`);
+  if (mi.bo) bits.push(`BO${mi.bo}`); // short, so the line stays big enough to read
   setText(matchEl, bits.join(" | "));
-  shrink(matchEl, 17, 11);
+  shrink(matchEl, 19, 14);
+  rendered = true;
   // casters: typed on the Live page (?caster= overrides it); none = no caster bar
   const caster = (params.get("caster") ?? mi.caster ?? "").trim();
   document.body.classList.toggle("has-caster", !!caster);
@@ -577,8 +606,8 @@ function demo() {
     sec++;
     const teams = [1, 2].map(campid => ({
       campid, name: campid === 1 ? "Leon Esports" : "D Kun Nc King", short: campid === 1 ? "LEON" : "DKK", logo: "",
-      series_score: campid === 1 ? 2 : 1, kills: campid === 1 ? 6 : 9, money: campid === 1 ? 31267 + sec : 33018 + sec,
-      tower: campid === 1 ? 3 : 6, tortoise: campid === 1 ? 1 : 2, lord: campid === 1 ? 0 : 1,
+      series_score: campid === 1 ? 2 : 1, kills: (campid === 1 ? 6 : 9) + Math.floor((sec - 787 + campid * 3) / 6), money: campid === 1 ? 31267 + sec : 33018 + sec,
+      tower: (campid === 1 ? 3 : 6) + Math.floor((sec - 787) / 10), tortoise: campid === 1 ? 1 : 2, lord: campid === 1 ? 0 : 1,
       players: heroes[campid - 1].map((h, i) => ({
         name: names[campid - 1][i], hero_id: h, hero_image: `/images/pick/${h}.png`,
         item_ids: items[(i + campid) % 5], gold: i === 2 ? 7300 + Math.floor(sec / 3) : 4800 + i * 913 + campid * 377 + (campid === 1 && i === 4 ? 900 : 0) + Math.floor(sec / 3),
