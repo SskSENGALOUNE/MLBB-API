@@ -640,6 +640,8 @@ function RoundSection({ toast, scores, resetScores }) {
   const [roundId, setRoundId] = useState("");
   const [match, setMatch] = useState("");
   const [game, setGame] = useState("");
+  const [caster, setCaster] = useState("");
+  const savedCaster = useRef("");
   const init = useRef(false);
   const prevBo = useRef(null);
 
@@ -663,9 +665,11 @@ function RoundSection({ toast, scores, resetScores }) {
 
   async function load() {
     try {
-      const { rounds: rr, current } = await api("/api/rounds");
+      const { rounds: rr, current, caster: c } = await api("/api/rounds");
       setRounds(rr);
       if (!init.current) {
+        setCaster(c || "");
+        savedCaster.current = c || "";
         const cid = current?.id ? String(current.id) : "";
         setRoundId(cid);
         setMatch(cleanMatch(current?.match));
@@ -707,6 +711,19 @@ function RoundSection({ toast, scores, resetScores }) {
     const g = boChanged ? "1" : autoGame;
     setGame(g);
     await saveRound(id, match, g);
+  }
+
+  async function saveCaster() {
+    const c = caster.replace(/\s+/g, " ").trim();
+    if (c === savedCaster.current) return;
+    try {
+      await api("/api/caster", { method: "POST", body: { caster: c } });
+      savedCaster.current = c;
+      setCaster(c);
+      toast.ok(c ? "Casters saved" : "Casters cleared");
+    } catch (err) {
+      toast.error(err.message);
+    }
   }
 
   async function saveRound(rid, m, g) {
@@ -780,6 +797,24 @@ function RoundSection({ toast, scores, resetScores }) {
             )}
           </span>
         </div>
+      </div>
+      {/* casters' names for the Winter Clash in-game HUD ("CASTER ..."); empty hides the bar */}
+      <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+        <span className="flex h-full items-center border-r border-input bg-secondary px-3 text-sm font-semibold">
+          Casters
+        </span>
+        <input
+          value={caster}
+          maxLength={60}
+          placeholder="e.g. NO, MOLOGO (empty = hide)"
+          title="Shown on the in-game HUD as CASTER ..."
+          onChange={(e) => setCaster(e.target.value)}
+          onBlur={saveCaster}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          className="h-full w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
+        />
       </div>
     </div>
   );

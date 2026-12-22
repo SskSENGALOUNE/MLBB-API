@@ -185,7 +185,8 @@ function matchInfo() {
     title: r ? r.title : t.title,
     round: r ? r.name : "",
     match: settings.round?.match || t.match || "",
-    game: settings.round?.game || t.game || ""
+    game: settings.round?.game || t.game || "",
+    caster: settings.caster || "" // the casters' names, typed on the Live page (in-game HUD)
   };
 }
 
@@ -1751,7 +1752,7 @@ app.delete(["/api/themes/:id/logo", "/api/themes/:id/background"], liveOnly, (re
 
 // ------------------- rounds (stages shared across tournaments; the Live page picks the current one) -------------------
 app.get("/api/rounds", (req, res) => {
-  res.json({ rounds: store.rounds.list(), current: settings.round || { id: null, match: "", game: "" } });
+  res.json({ rounds: store.rounds.list(), current: settings.round || { id: null, match: "", game: "" }, caster: settings.caster || "" });
 });
 
 app.post("/api/rounds", liveOnly, (req, res) => {
@@ -1773,6 +1774,13 @@ app.delete("/api/rounds/:id", liveOnly, (req, res) => {
   if (!changes) return res.status(404).json({ error: "ไม่พบรอบ" });
   if (settings.round?.id === id) { settings.round = { id: null, match: "", game: "" }; saveSettings(); }
   res.json({ removed: id });
+});
+
+// The casters' names for the in-game HUD (Live page); empty hides the caster bar
+app.post("/api/caster", liveOnly, (req, res) => {
+  settings.caster = String(req.body?.caster ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  saveSettings();
+  res.json({ caster: settings.caster });
 });
 
 // The Live page sets the current round + match/game counters that feed the overlays

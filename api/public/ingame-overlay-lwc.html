@@ -14,8 +14,8 @@
   URL options:
     ?part=items      only the ITEM BUILD panel (second vMix input)
     ?part=all        HUD and ITEM BUILD panel together
-    ?caster=NAMES    the casters' names under the sponsor, shown as "CASTER NAMES" (e.g. ?caster=NO, MOLOGO);
-                     left out = no caster bar
+    ?caster=NAMES    the casters' names instead of the ones typed on the Live page (shown as "CASTER NAMES");
+                     no names anywhere = no caster bar
     ?round=TEXT      the title top right instead of the round picked on the Live page
     ?map=0           no frame around the minimap
     ?sponsor=0       no PRESENTED BY unitel
@@ -150,8 +150,6 @@ document.body.classList.add(`part-${part}`);
 if (params.get("bg") === "1") document.body.classList.add("bg");
 if (params.get("map") === "0") document.body.classList.add("no-map");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
-const caster = (params.get("caster") || "").trim();
-if (caster) document.body.classList.add("has-caster");
 const POLL_MS = 1000;
 const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
 // Gold in thousands (36.3K): it changes far less often than the exact figure, so it doesn't flicker
@@ -335,7 +333,11 @@ function render(d) {
   if (mi.bo) bits.push(`BEST OF ${mi.bo}`);
   setText(matchEl, bits.join(" | "));
   shrink(matchEl, 17, 11);
-  if (caster) { const c = casterEl.querySelector(".txt"); setText(c, `CASTER ${caster}`); shrink(c, 29, 16); }
+  // casters: typed on the Live page (?caster= overrides it); none = no caster bar
+  const caster = (params.get("caster") ?? mi.caster ?? "").trim();
+  document.body.classList.toggle("has-caster", !!caster);
+  const c = casterEl.querySelector(".txt");
+  if (caster && c.dataset.t !== caster) { c.dataset.t = caster; c.textContent = `CASTER ${caster}`; shrink(c, 29, 16); }
 }
 
 async function poll() {
@@ -368,7 +370,7 @@ function demo() {
       }))
     }));
     render({ game_time: `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`, teams,
-      match_info: { title: "Online Qualified", round: "Online Qualified", match: "1", game: "2", bo: 3 } });
+      match_info: { title: "Online Qualified", round: "Online Qualified", match: "1", game: "2", bo: 3, caster: "NO, MOLOGO" } });
   };
   tick();
   setInterval(tick, 1000);
