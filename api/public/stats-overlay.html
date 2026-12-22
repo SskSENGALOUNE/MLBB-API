@@ -288,6 +288,8 @@
   /* preview frame inside the admin: keep a hint of the game behind */
   /* preview (admin iframe): stay transparent so the admin's backdrop shows through */
   body.preview #empty { display: flex; }
+  /* export (PNG for posting): no animation, the scene as it ends up */
+  body.export *, body.export *::before, body.export *::after { transition: none !important; }
   #empty { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 40px; color: rgba(255,255,255,.35); }
 </style>
 </head>
@@ -297,6 +299,8 @@
 const params = new URLSearchParams(location.search);
 const PREVIEW = params.has("preview");
 if (PREVIEW) document.body.classList.add("preview");
+const EXPORT = PREVIEW && params.has("export"); // hidden 1920x1080 frame the admin uses to make a PNG
+if (EXPORT) document.body.classList.add("export");
 const stage = document.getElementById("stage");
 const sceneEl = document.getElementById("scene");
 const emptyEl = document.getElementById("empty");
@@ -561,7 +565,7 @@ function render(view) {
   fit();
   sceneEl.className = `pos-${view.position || "center"} bg-${view.bg || "clear"}`;
   document.documentElement.style.setProperty("--c", view.color || "#e30613");
-  sceneEl.innerHTML = (view.bg === "full" ? backdrop(view) : "") + (RENDER[view.scene] || (() => ""))(view);
+  sceneEl.innerHTML = (view.bg === "full" || EXPORT ? backdrop(view) : "") + (RENDER[view.scene] || (() => ""))(view);
   const fitted = fitText(sceneEl);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
   const imgs = [...sceneEl.querySelectorAll("img")].filter((i) => !i.complete);
@@ -583,11 +587,66 @@ function swap(view) {
   return busy;
 }
 
+// ---- PNG export: draw the stage as it is into an image (SVG foreignObject → canvas). Everything it
+// needs goes inside the SVG: this page's styles, the photos and logos, and the fonts.
+const asDataUrl = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
+const fetchData = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return asDataUrl(await r.blob()); };
+let fontCss = null;
+async function embeddedFonts() {
+  if (fontCss) return fontCss;
+  const link = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis.com"]');
+  try {
+    const css = await (await fetch(link.href)).text();
+    // only the scripts the overlay writes in; each block is "/* subset */ @font-face {...}"
+    const blocks = css.split(/(?=\/\*\s*[\w-]+\s*\*\/)/).filter((b) => /^\/\*\s*(latin|latin-ext|thai|lao)\s*\*\//.test(b));
+    fontCss = (await Promise.all(blocks.map(async (b) => {
+      const m = b.match(/url\((https:[^)]+)\)/);
+      return m ? b.replace(m[1], await fetchData(m[1]).catch(() => m[1])) : b;
+    }))).join("");
+  } catch (e) { fontCss = ""; } // no fonts: the image still comes, with fallback fonts
+  return fontCss;
+}
+async function exportPng() {
+  const clone = stage.cloneNode(true);
+  clone.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;transform:none";
+  clone.querySelector("#empty")?.remove();
+  await Promise.all([...clone.querySelectorAll("img")].map(async (i) => {
+    const src = i.getAttribute("src");
+    try { i.setAttribute("src", await fetchData(src)); } catch (e) { i.remove(); }
+  }));
+  const css = document.querySelector("style").textContent.replace(/:root\b/g, ".x-root");
+  const color = document.documentElement.style.getPropertyValue("--c");
+  const html = new XMLSerializer().serializeToString(clone);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject x="0" y="0" width="1920" height="1080">` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" class="x-root" style="position:relative;width:1920px;height:1080px;overflow:hidden;--c:${color};font-family:Oswald,'Noto Sans Lao','Noto Sans Thai',sans-serif;color:#fff">` +
+    `<style>${(await embeddedFonts()).replace(/</g, "")}${css}.x-root *{transition:none!important;animation:none!important}</style>${html}</div></foreignObject></svg>`;
+  const pic = new Image();
+  // a data: URL, not a blob: one: Chrome marks a canvas that drew an SVG blob as unreadable
+  pic.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await pic.decode();
+  await new Promise((r) => setTimeout(r, 300)); // fonts inside the SVG settle
+  const canvas = document.createElement("canvas");
+  canvas.width = 1920; canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#0c0d10"; ctx.fillRect(0, 0, 1920, 1080); // a post has no transparency
+  ctx.drawImage(pic, 0, 0);
+  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("PNG failed"))), "image/png"));
+}
+
 if (PREVIEW) {
   // the admin page sends the view to preview; nothing goes on air from here
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.data?.type !== "stats-overlay-preview") return;
     swap(e.data.view || null);
+  });
+  if (EXPORT) addEventListener("message", async (e) => {
+    if (e.origin !== location.origin || e.data?.type !== "stats-overlay-export") return;
+    const reply = (msg) => e.source.postMessage({ type: "stats-overlay-png", id: e.data.id, ...msg }, location.origin);
+    try {
+      await (busy = busy.then(() => render(e.data.view)));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      reply({ blob: await exportPng() });
+    } catch (err) { reply({ error: err.message || String(err) }); }
   });
   parent.postMessage({ type: "stats-overlay-ready" }, location.origin);
   render(null);

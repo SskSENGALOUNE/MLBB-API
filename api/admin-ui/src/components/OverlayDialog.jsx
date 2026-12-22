@@ -4,7 +4,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { OverlayPreview } from "@/components/OverlayPreview";
+import { DownloadPng, OverlayPreview } from "@/components/OverlayPreview";
 import { FinalsFields } from "@/components/FinalsFields";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -163,9 +163,12 @@ export function OverlayDialog({ cfg: initial, onClose, players, teams }) {
           )}
           <SceneFields cfg={cfg} onChange={setCfg} players={players} teams={teams} />
           <div className="flex items-center justify-between gap-2 pt-1">
-            <Button variant="ghost" size="sm" onClick={savePreset} disabled={!!preview.error}>
-              <Bookmark /> Save preset
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" onClick={savePreset} disabled={!!preview.error}>
+                <Bookmark /> Save preset
+              </Button>
+              <DownloadPng cfg={cfg} disabled={!!preview.error || preview.loading} />
+            </div>
             <Button onClick={onAir} disabled={busy || !!preview.error || preview.loading} className="h-11 bg-red-600 px-6 text-base font-semibold text-white hover:bg-red-600/90">
               <Radio /> ON AIR
             </Button>

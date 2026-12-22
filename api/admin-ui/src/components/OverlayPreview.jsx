@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Maximize2, Radio, RotateCcw, X } from "lucide-react";
+import { Download, Loader2, Maximize2, Radio, RotateCcw, X } from "lucide-react";
 import { OBS_PATH } from "@/lib/overlay";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 
 // The real overlay page in an iframe. It gets the view by postMessage and never goes on air.
 function OverlayFrame({ view, error, className, replay = 0 }) {
@@ -24,6 +26,61 @@ function OverlayFrame({ view, error, className, replay = 0 }) {
   }, [ready, view, error, replay]);
 
   return <iframe ref={frame} src={`${OBS_PATH}?preview=1`} title="Overlay preview" style={{ colorScheme: "normal" }} className={cn("pointer-events-none absolute inset-0 size-full", className)} />;
+}
+
+// The scene as a 1920x1080 PNG with the full-screen background, for posting. A hidden overlay frame
+// draws it (same page and styles as on air) and hands back the image.
+function renderPng(view) {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement("iframe");
+    frame.src = `${OBS_PATH}?preview=1&export=1`;
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "position:fixed;left:-20000px;top:0;width:1920px;height:1080px;border:0;visibility:hidden";
+    const id = Math.random().toString(36).slice(2);
+    const done = () => { clearTimeout(timer); window.removeEventListener("message", onMsg); frame.remove(); };
+    const timer = setTimeout(() => { done(); reject(new Error("Timed out making the image")); }, 30000);
+    function onMsg(e) {
+      if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+      if (e.data?.type === "stats-overlay-ready") frame.contentWindow.postMessage({ type: "stats-overlay-export", id, view }, location.origin);
+      if (e.data?.type === "stats-overlay-png" && e.data.id === id) {
+        done();
+        if (e.data.blob) resolve(e.data.blob); else reject(new Error(e.data.error || "Could not make the image"));
+      }
+    }
+    window.addEventListener("message", onMsg);
+    document.body.appendChild(frame);
+  });
+}
+
+const fileName = (view) => {
+  const date = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Vientiane" });
+  const what = [view.scene, view.player?.name || view.title, view.round].filter(Boolean).join(" ");
+  return `${what} ${date}`.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "-").slice(0, 120) + ".png";
+};
+
+export function DownloadPng({ cfg, disabled }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const { view } = await api(`/api/overlay/preview?cfg=${encodeURIComponent(JSON.stringify({ ...cfg, bg: "full" }))}`);
+      const url = URL.createObjectURL(await renderPng(view));
+      const a = Object.assign(document.createElement("a"), { href: url, download: fileName(view) });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (cfg.scene === "lower") return null; // a bar at the bottom of the screen: not a picture to post
+  return (
+    <Button variant="ghost" size="sm" onClick={download} disabled={disabled || busy} title="1920×1080 image with the full-screen background, for posting">
+      {busy ? <Loader2 className="animate-spin" /> : <Download />} PNG
+    </Button>
+  );
 }
 
 // Backgrounds to judge the overlay against: what's behind it on stream varies

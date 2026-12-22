@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { CopyId } from "@/components/CopyId";
 import { useToast } from "@/components/ui/toast";
-import { OverlayPreview } from "@/components/OverlayPreview";
+import { DownloadPng, OverlayPreview } from "@/components/OverlayPreview";
 import { SceneFields } from "@/components/OverlayDialog";
 import { OBS_PATH, SCENES, LOOP_INTERVALS, showOverlay, playLoop, useOverlayState, usePreview } from "@/lib/overlay";
 
@@ -173,9 +173,12 @@ export default function Overlay() {
             <Step n="3" label="Check & go on air">
               <OverlayPreview {...preview} onAir={() => onAir()} busy={busy} label={`${SCENES[cfg.scene]?.label} · ${preview.view?.title || ""}`} />
               <div className="flex items-center justify-between gap-2">
-                <Button variant="ghost" size="sm" onClick={savePreset} disabled={!!preview.error || !cfg.tournament_id}>
-                  <Bookmark /> Save preset
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={savePreset} disabled={!!preview.error || !cfg.tournament_id}>
+                    <Bookmark /> Save preset
+                  </Button>
+                  <DownloadPng cfg={cfg} disabled={!!preview.error || preview.loading || !cfg.tournament_id} />
+                </div>
                 <Button onClick={() => onAir()} disabled={busy || !!preview.error || preview.loading || !cfg.tournament_id}
                   className="h-11 bg-red-600 px-6 text-base font-semibold text-white hover:bg-red-600/90">
                   <Radio /> ON AIR
