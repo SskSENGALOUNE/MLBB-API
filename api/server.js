@@ -333,6 +333,15 @@ function buildSlimVmix(data, picks, bans, view) {
       items: p.equip_names || [],
       item_ids: Array.isArray(p.equip_list) ? p.equip_list : [],
       gold: p.gold ?? p.total_money ?? 0, // the player's gold so far (live data calls it gold)
+      // for the LWC in-game player panels: seat (the game's own list is in seat order), level,
+      // dead + seconds to revive, ultimate / battle spell cooldowns in seconds (0 = ready)
+      pos: p.pos || 0,
+      level: p.level || 0,
+      dead: !!p.dead,
+      revive: p.revive_left_time || 0,
+      ult_cd: p.major_left_time || 0,
+      spell_cd: p.skill_left_time || 0,
+      spell_image: p.skillid ? getSpellImage(p.skillid) : "",
       picking: !!p.picking,
       banning: !!p.banning
     }))

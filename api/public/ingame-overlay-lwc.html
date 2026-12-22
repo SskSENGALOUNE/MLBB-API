@@ -6,6 +6,9 @@
 <!--
   In-game HUD for UNITEL LEGENDARY WINTER CLASH 2026 (1920x1080, transparent, vMix Web Browser input over the game).
   Data: /ingame (the live game, updated by the server every 0.5 s). Blue side (camp 1) on the left.
+  Left / right: themed player panels over the game's own lists (same seat order): name, hero, level,
+  K/D/A, ultimate and battle spell cooldowns; a dead player's row turns grey with the seconds to revive.
+  Each row has a see-through window where the game draws that hero's HP bar, so the live HP shows through.
   Top: team logo, turtles / towers / lords / gold, team name, kills, series wins, game time, event logo;
   frame around the minimap (top left); round + match + best-of, PRESENTED BY unitel and the casters (top right).
   ITEM BUILD panel (bottom): each player's hero, 6 items and gold. It covers the game, so it has its own URL
@@ -19,6 +22,7 @@
     ?round=TEXT      the title top right instead of the round picked on the Live page
     ?map=0           no frame around the minimap
     ?sponsor=0       no PRESENTED BY unitel
+    ?players=0       keep the game's own player lists (left / right) instead of the themed panels
     ?demo=1          sample data, no game needed
     ?bg=1            dark background, to look at it in a normal browser
 -->
@@ -119,6 +123,36 @@
   .caster .mic { position: absolute; left: 49px; top: 5px; width: 34px; height: 31px; background: #fff; display: grid; place-items: center; }
   .caster .mic svg { width: 18px; height: 24px; }
   .caster .txt { position: absolute; left: 106px; top: 0; width: 226px; height: 40px; line-height: 40px; font-size: 29px; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
+
+  /* ---------- player panels over the game's lists (left / right) ---------- */
+  body.no-players .prow { display: none; }
+  .prow { width: 172px; height: 89px; }
+  .prow .pbg {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, #0a1422, #102032); /* solid: the game's own list must not show through */
+    border-top: 1px solid rgba(55, 193, 255, .25);
+    transition: filter .3s;
+  }
+  .prow .pbg::before { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; background: var(--orange); }
+  .prow.side-1 .pbg::before { left: 0; } .prow.side-2 .pbg::before { right: 0; }
+  .prow > .pi { position: absolute; transition: filter .3s, opacity .3s; }
+  .prow .pname { top: 3px; width: 156px; font-size: 18px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow.side-2 .pname { text-align: right; }
+  .prow .phero { top: 25px; width: 58px; height: 52px; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+  .prow .phero img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+  .prow .plevel { top: 61px; min-width: 19px; height: 16px; padding: 0 3px; background: var(--orange); font-size: 13px; line-height: 16px; text-align: center; }
+  .prow .pkda { top: 26px; width: 88px; font-size: 21px; line-height: 22px; white-space: nowrap; }
+  .prow.side-2 .pkda { text-align: right; }
+  .prow .pult { top: 54px; width: 38px; height: 22px; font-size: 13px; line-height: 22px; text-align: center; letter-spacing: .5px; background: #4a5363; color: #dfe6ee; }
+  .prow .pult.ready { background: var(--orange); color: #fff; box-shadow: 0 0 10px rgba(255, 95, 0, .7); }
+  .prow .pspell { top: 49px; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px rgba(255, 210, 150, .55); }
+  .prow .pspell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prow .pspell b { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0, 0, 0, .6); font-size: 14px; }
+  .prow .pspell.cd b { display: grid; }
+  .prow .previve { top: 25px; width: 58px; height: 52px; display: none; place-items: center; font: 400 32px/1 "Anton", "Oswald", sans-serif; text-shadow: 0 2px 6px #000; }
+  /* dead: the whole row goes grey until they revive; the revive countdown sits on the hero */
+  .prow.dead .pbg, .prow.dead > .pi { filter: grayscale(1) brightness(.6); }
+  .prow.dead > .previve { display: grid; filter: none; }
 
   /* ---------- ITEM BUILD panel (bottom) ---------- */
   .ib-bg {
@@ -226,6 +260,64 @@ const casterEl = el("caster hud", 1580, 132, 340, 1,
 // the team box bracket on the right sits on top of the caster bar, as in the design
 for (const e of document.querySelectorAll(".bk.side-2")) stage.appendChild(e);
 
+// ---------- player panels over the game's own lists ----------
+// The game's lists: one row per seat, 89.5 px apart; each hero's HP bar sits at x 12-69 (left) / 1854-1912 (right),
+// y 425 + 89.5 * row. Each panel row leaves a see-through window there so the game's live HP bar shows through.
+if (params.get("players") === "0") document.body.classList.add("no-players");
+const PROW_TOP = [345, 434, 524, 613, 703];
+const PROW_W = 172, PROW_H = 89;
+const HOLE = { x: 10, y: 78, w: 62, h: 11 }; // inside the row, from its outer edge
+const PANEL_AXIS = 962; // the right-hand list sits 4 px further right than a true mirror
+const prow = { 1: [], 2: [] };
+for (const side of [1, 2]) {
+  PROW_TOP.forEach(y => {
+    const row = el("prow hud", 0, y, PROW_W, side, "", PANEL_AXIS);
+    row.style.height = `${PROW_H}px`;
+    // the see-through window: an even-odd hole in the row (x from the row's left edge)
+    const hx0 = side === 1 ? HOLE.x : PROW_W - HOLE.x - HOLE.w, hx1 = hx0 + HOLE.w, hy0 = HOLE.y, hy1 = HOLE.y + HOLE.h;
+    row.style.clipPath = `polygon(evenodd, 0 0, ${PROW_W}px 0, ${PROW_W}px ${PROW_H}px, 0 ${PROW_H}px, 0 0, ` +
+      `${hx0}px ${hy0}px, ${hx1}px ${hy0}px, ${hx1}px ${hy1}px, ${hx0}px ${hy1}px, ${hx0}px ${hy0}px)`;
+    const part = (cls, x, html = "") => {
+      const e = document.createElement("div");
+      e.className = `pi ${cls}`;
+      e.style[side === 1 ? "left" : "right"] = `${x}px`;
+      e.innerHTML = html;
+      row.appendChild(e);
+      return e;
+    };
+    row.innerHTML = '<div class="pbg"></div>';
+    const r = {
+      row,
+      name: part("pname", 10),
+      hero: part("phero", 12),
+      level: part("plevel", 12),
+      kda: part("pkda", 78),
+      ult: part("pult", 78, "ULT"),
+      spell: part("pspell", 122, "<b></b>"),
+      revive: part("previve", 12)
+    };
+    r.revive.classList.remove("pi"); // stays bright on a grey row
+    r.revive.style.position = "absolute";
+    prow[side].push(r);
+  });
+}
+// seconds to revive / cooldowns tick down locally between polls
+let pState = { at: 0, rows: [] };
+function tickPanels() {
+  const gone = (Date.now() - pState.at) / 1000;
+  for (const { r, p } of pState.rows) {
+    const rev = Math.ceil((p.revive || 0) - gone);
+    setText(r.revive, p.dead && rev > 0 ? String(rev) : "");
+    const ult = Math.ceil((p.ult_cd || 0) - gone);
+    r.ult.classList.toggle("ready", ult <= 0);
+    setText(r.ult, ult > 0 ? String(ult) : "ULT");
+    const sp = Math.ceil((p.spell_cd || 0) - gone);
+    r.spell.classList.toggle("cd", sp > 0);
+    setText(r.spell.querySelector("b"), sp > 0 ? String(sp) : "");
+  }
+}
+setInterval(tickPanels, 250);
+
 // ---------- ITEM BUILD panel ----------
 const IB_AXIS = 955.5; // the panel's own middle
 el("ib-bg items-panel", 303, 731, 1305);
@@ -326,6 +418,30 @@ function render(d) {
       row.gold.querySelector("i").style.visibility = p.name || p.hero_id ? "visible" : "hidden";
     });
   }
+  // player panels, in seat order like the game's own lists
+  pState = { at: Date.now(), rows: [] };
+  for (const side of [1, 2]) {
+    const t = teams.find(x => x.campid === side) || teams[side - 1] || {};
+    const seated = (t.players || []).slice().sort((a, b) => (a.pos || 99) - (b.pos || 99));
+    prow[side].forEach((r, i) => {
+      const p = seated[i] || {};
+      const has = !!(p.name || p.hero_id);
+      r.row.style.visibility = has ? "visible" : "hidden";
+      if (!has) return;
+      if (r.name.textContent !== (p.name || "")) r.name.textContent = p.name || "";
+      const heroUrl = localUrl(p.hero_image);
+      if (r.hero.dataset.url !== heroUrl) { r.hero.dataset.url = heroUrl; r.hero.innerHTML = img(heroUrl); }
+      setText(r.level, p.level ? String(p.level) : "");
+      r.level.style.display = p.level ? "" : "none";
+      setText(r.kda, `${p.kill ?? 0}/${p.death ?? 0}/${p.assist ?? 0}`);
+      const sUrl = localUrl(p.spell_image);
+      if (r.spell.dataset.url !== sUrl) { r.spell.dataset.url = sUrl; r.spell.innerHTML = img(sUrl) + "<b></b>"; }
+      r.row.classList.toggle("dead", !!p.dead);
+      pState.rows.push({ r, p });
+    });
+  }
+  tickPanels();
+
   setRound(params.get("round") || mi.title || mi.round || "");
   const bits = [];
   if (mi.match) bits.push(`MATCH ${pad2(mi.match)}`);
@@ -366,7 +482,13 @@ function demo() {
       tower: campid === 1 ? 3 : 6, tortoise: campid === 1 ? 1 : 2, lord: campid === 1 ? 0 : 1,
       players: heroes[campid - 1].map((h, i) => ({
         name: names[campid - 1][i], hero_id: h, hero_image: `/images/pick/${h}.png`,
-        item_ids: items[(i + campid) % 5], gold: 4800 + i * 913 + campid * 377 + Math.floor(sec / 3)
+        item_ids: items[(i + campid) % 5], gold: 4800 + i * 913 + campid * 377 + Math.floor(sec / 3),
+        pos: (campid - 1) * 5 + 1 + i, level: 9 + ((i + campid) % 5), kill: (i * 3 + campid) % 7, death: (i + 2 * campid) % 4,
+        assist: (i * 5 + campid) % 9, spell_image: `/images/spells/${[20020, 20030, 20040, 20050, 20070][i]}.png`,
+        // one player on each side dies for a while; cooldowns run down and come back
+        dead: i === campid && sec % 40 >= 22, revive: i === campid && sec % 40 >= 22 ? 40 - (sec % 40) : 0,
+        ult_cd: (sec + i * 7 + campid * 3) % 30 < 12 ? 12 - ((sec + i * 7 + campid * 3) % 30) : 0,
+        spell_cd: (sec + i * 11) % 50 < 20 ? 20 - ((sec + i * 11) % 50) : 0
       }))
     }));
     render({ game_time: `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`, teams,
