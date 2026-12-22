@@ -857,6 +857,7 @@ app.get("/win_mvp", async (req, res) => {
       team_logo: team.logo,
       mvp_name: mvp?.name || "",
       mvp_hero_id: mvp?.heroid || 0,
+      mvp_hero_name: mvp ? heroName(mvp.heroid) : "",
       mvp_hero_image: mvp ? getHeroImage(mvp.heroid, "pick") : "",
       mvp_player_image: mvp ? getPlayerImage(mvp.roleid) : "",
       mvp_lane: mvp ? (playerLane(mvp.roleid) || seatLaneFor(mvp.roleid) || "") : "",
