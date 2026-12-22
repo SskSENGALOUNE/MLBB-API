@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Upload, ImageOff, Pencil, Trash2, Plus, X, UserPlus, Users, Shield, Download, FileUp } from "lucide-react";
+import { ArrowLeft, Eye, Upload, ImageOff, Pencil, Trash2, Plus, X, UserPlus, Users, Shield, Download, FileUp } from "lucide-react";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
@@ -31,6 +31,8 @@ export default function TeamDetail() {
   const toast = useToast();
   // logo / photo changes: preview first, saved only on Save
   const pic = useImageChange({ onError: (m) => toast.error(m) });
+  const [viewLogo, setViewLogo] = useState(false); // the current logo, big, with Upload / Remove
+  const chooseLogo = () => { logoInput.current.value = ""; logoInput.current.click(); };
 
   const [team, setTeam] = useState(null);
   const [players, setPlayers] = useState([]);
@@ -245,16 +247,16 @@ export default function TeamDetail() {
           <div className="flex items-center gap-5">
             <button
               type="button"
-              onClick={() => { logoInput.current.value = ""; logoInput.current.click(); }}
+              onClick={() => (team.logo ? setViewLogo(true) : chooseLogo())}
               className="group relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-border bg-background shadow-lg transition-all hover:border-primary"
-              title={team.logo ? "Change logo" : "Upload logo"}
+              title={team.logo ? "View / change logo" : "Upload logo"}
             >
               {team.logo
                 ? <img src={localUrl(team.logo)} alt="" className="size-full object-contain" />
                 : <ImageOff className="size-7 text-muted-foreground" />
               }
               <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                <Upload className="size-5 text-white" />
+                {team.logo ? <Eye className="size-5 text-white" /> : <Upload className="size-5 text-white" />}
               </div>
             </button>
             <div className="min-w-0 flex-1">
@@ -281,6 +283,19 @@ export default function TeamDetail() {
         </div>
         <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onLogo} />
         <ImageChangeDialog pic={pic} />
+        <Dialog open={viewLogo} onClose={() => setViewLogo(false)} title={`${team.short || team.name} logo`} className="max-w-md"
+          description="The logo as the overlays use it. Upload a new one to see it next to this one before saving."
+          footer={<>
+            <Button variant="outline" className="mr-auto text-destructive hover:text-destructive" onClick={() => { setViewLogo(false); removeLogo(); }}><ImageOff className="size-4" /> Remove</Button>
+            <Button variant="outline" onClick={() => setViewLogo(false)}>Close</Button>
+            <Button onClick={() => { setViewLogo(false); chooseLogo(); }}><Upload className="size-4" /> Upload new logo</Button>
+          </>}>
+          {team.logo && (
+            <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-[repeating-conic-gradient(#2a2f3a_0%_25%,#1c2029_0%_50%)] bg-[length:20px_20px]">
+              <img src={localUrl(team.logo)} alt="" className="size-full object-contain p-4" />
+            </div>
+          )}
+        </Dialog>
         <input ref={importInput} type="file" accept=".csv,.xlsx,.xls,text/csv" hidden onChange={onImportFile} />
       </Card>
 
