@@ -78,7 +78,13 @@
 
   /* ---------- the line between bans and picks: white across, blue in the middle ---------- */
   .rule { position: absolute; left: 0; right: 0; top: 768px; height: 11px; background: #fff; }
-  .rule::after { content: ""; position: absolute; left: 413px; right: 411px; top: 0; bottom: 0; background: var(--blue); }
+  /* timer bar: grows from the centre out to both sides as the turn's countdown runs; between turns
+     it rests at the design's width (413-1509 px) */
+  .rule .fill {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--blue);
+    transform-origin: 50% 50%; transform: scaleX(.571); transition: transform .2s linear, background .3s;
+  }
+  .rule .fill.low { background: var(--orange); }
 
   /* ---------- pick cards ---------- */
   .cards { position: absolute; top: 779px; height: 301px; display: flex; gap: 0; }
@@ -210,7 +216,7 @@
 <div class="stage">
   <div class="bans side-1" id="bans-1"><div class="bracket"></div></div>
   <div class="bans side-2" id="bans-2"><div class="bracket"></div></div>
-  <div class="rule"></div>
+  <div class="rule"><div class="fill" id="timer-bar"></div></div>
   <div class="cards side-1" id="cards-1"></div>
   <div class="cards side-2" id="cards-2"></div>
 
@@ -411,25 +417,41 @@ function updateBans(side, players) {
 
 // ---------- countdown: synced from each poll, ticks locally in between ----------
 let clock = { left: 0, syncedAt: 0, paused: false, state: "" };
+// The turn's full time (for the timer bar): the countdown as it was when the turn started
+let turnTimer = { key: "", total: 0 };
+const exactLeft = () => Math.max(0, clock.left - (clock.paused ? 0 : (Date.now() - clock.syncedAt) / 1000));
 function renderClock() {
   const el = document.getElementById("time");
   const counting = ["ban", "pick", "adjust"].includes(clock.state);
   let text = "VS", small = false, low = false;
   if (counting && clock.paused) { text = "PAUSE"; small = true; }
   else if (counting) {
-    const left = Math.max(0, Math.ceil(clock.left - (Date.now() - clock.syncedAt) / 1000));
+    const left = Math.ceil(exactLeft());
     text = String(left);
     low = left <= 10 && left > 0;
   }
   if (el.textContent !== text) el.textContent = text;
   el.classList.toggle("small", small);
   el.classList.toggle("low", low);
+  const bar = document.getElementById("timer-bar");
+  const done = counting && turnTimer.total > 0 ? Math.min(1, 1 - exactLeft() / turnTimer.total) : 0.571;
+  bar.style.transform = `scaleX(${done.toFixed(4)})`;
+  bar.classList.toggle("low", low && turnTimer.total > 10); // a very short turn (the demo) stays blue
+}
+// A new turn (other side / action / phase) or a countdown that jumped back up starts the bar again
+function syncTurnTimer(data) {
+  const left = Number(data.state_left_time) || 0;
+  const t = data.turn;
+  const key = `${data.state}|${t ? t.campid + t.action : ""}`;
+  if (key !== turnTimer.key || left > exactLeft() + 1.5) turnTimer = { key, total: left };
+  else turnTimer.total = Math.max(turnTimer.total, left);
 }
 setInterval(renderClock, 200);
 
 // ---------- render one /draftv2 response ----------
 function render(data) {
   const turn = data.turn;
+  syncTurnTimer(data);
   clock = { left: Number(data.state_left_time) || 0, syncedAt: Date.now(), paused: !!data.paused, state: data.state || "" };
   renderClock();
   setRound(data.round_title || data.round || "");
