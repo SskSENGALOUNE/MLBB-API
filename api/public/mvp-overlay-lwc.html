@@ -22,14 +22,15 @@
 <style>
   :root { --blue: #37c1ff; --orange: #ff6a00; --slot: #0f172a; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #000814; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  /* the background fills the whole window (the 1920x1080 picture is fitted inside it), so a window
+     that isn't 16:9 has no black bars; in a 1920x1080 vMix input it's exactly the design */
+  body { background: #000814 url("/lwc/winner-bg.jpg") center / cover no-repeat; }
   body.no-bg { background: transparent; }
   .stage {
     position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
-    background: url("/lwc/winner-bg.jpg") center / cover no-repeat;
     font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; font-weight: 700; color: #fff;
   }
-  body.no-bg .stage { background: none; }
 
   /* ---------- hero (right half, behind everything) ---------- */
   .hero { position: absolute; left: 880px; top: 0; width: 1040px; height: 1080px; }
