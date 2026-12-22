@@ -87,7 +87,18 @@ module.exports = function createImages({ root, port, host }) {
     catch { return null; }
   }
 
+  // A theme's logo (PNG) and full-screen background (JPEG): images/themes/theme-<id>-logo.png / -bg.jpg
+  const THEME_DIR = path.join(IMAGES, "themes");
+  const themeFilePath = (id, kind) => path.join(THEME_DIR, kind === "bg" ? `theme-${id}-bg.jpg` : `theme-${id}-logo.png`);
+  function themeFileUrl(id, kind) {
+    if (!id) return null;
+    const file = themeFilePath(id, kind);
+    try { return `/images/themes/${path.basename(file)}?v=${mtime(file)}`; }
+    catch { return null; }
+  }
+
   return {
+    THEME_DIR, themeFilePath, themeFileUrl,
     IMAGES, PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO,
     getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
     teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl

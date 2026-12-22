@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;700&family=Noto+Sans+Lao:wght@500;700&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet" />
 <style>
   /* --c = the tournament theme colour (event red), --gold = the event's second colour, as in end-match / MVP */
-  :root { --c: #e30613; --gold: #f5b335; --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
+  :root { --c: #e30613; --gold: var(--t-second, #f5b335); --line: rgba(255, 255, 255, 0.08); --muted: rgba(255, 255, 255, 0.55); }
   /* panel background, chosen per scene: clear (transparent, default) / glass / solid */
   #scene { --panel: transparent; --fade: transparent; --tile: rgba(255,255,255,.06); --shadow: none; --edge: transparent; }
   #scene.bg-glass { --panel: rgba(16, 18, 24, 0.6); --fade: rgba(16, 18, 24, 0.65); --tile: rgba(255,255,255,.06); --shadow: 0 20px 50px rgba(0,0,0,.35); --edge: rgba(255,255,255,.12); }
@@ -24,7 +24,7 @@
     background:
       radial-gradient(ellipse 60% 70% at 8% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%),
       radial-gradient(ellipse 55% 65% at 100% 100%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%),
-      linear-gradient(160deg, #16181d 0%, #0c0d10 55%, #131418 100%); }
+      var(--bd-base, linear-gradient(160deg, #16181d 0%, #0c0d10 55%, #131418 100%)); } /* --bd-base: the theme's background */
   .show .bd { opacity: 1; }
   .leave .bd { opacity: 0; transition-duration: .35s; }
   .bd::before { content: ""; position: absolute; inset: 0; opacity: .5;
@@ -41,9 +41,9 @@
   .bd .foot b { color: var(--c); font-weight: 500; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
-  body { font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; color: #fff; }
-  .name { font-family: "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
-  .big { font-family: "Anton", "Oswald", sans-serif; letter-spacing: 0.01em; }
+  body { font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; color: #fff; }
+  .name { font-family: var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif; }
+  .big { font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), sans-serif; letter-spacing: 0.01em; }
 
   /* 1920x1080 stage, scaled to the window (the admin preview is a small iframe) */
   #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
@@ -103,7 +103,7 @@
   .stat { background: var(--tile); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
   .stat .k { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .stat .v { font-size: 50px; line-height: 1.05; }
-  .stat .v small { font-size: 22px; color: var(--muted); font-family: "Oswald", sans-serif; margin-left: 6px; }
+  .stat .v small { font-size: 22px; color: var(--muted); font-family: var(--t-font-body, "Oswald"), sans-serif; margin-left: 6px; }
   .stat.hl { border-color: var(--c); }
   .stat.hl .v { color: var(--c); }
   .rows { display: grid; grid-template-columns: auto 1fr; gap: 18px 26px; align-items: center; margin-top: auto; }
@@ -130,7 +130,7 @@
   .fmvp .body { min-width: 0; padding: 38px 54px 40px 34px; display: flex; flex-direction: column; }
   .fmvp .ev { display: flex; align-items: center; gap: 14px; font-size: 24px; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.85); white-space: nowrap; }
   .fmvp .ev img { height: 56px; width: auto; }
-  .fmvp .award { font-size: 128px; line-height: 1.08; text-transform: uppercase; white-space: nowrap; color: var(--gold); background: linear-gradient(180deg, #fff3cf 8%, var(--gold) 55%, #b9791a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; }
+  .fmvp .award { font-size: 128px; line-height: 1.08; text-transform: uppercase; white-space: nowrap; color: var(--gold); background: linear-gradient(180deg, var(--t-second-soft, #fff3cf) 8%, var(--gold) 55%, var(--t-second-deep, #b9791a) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; }
   #scene.bg-clear .fmvp .award { filter: drop-shadow(0 3px 8px rgba(0,0,0,.9)); }
   .fmvp .pname { font-size: 88px; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fmvp .line { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 8px; }
@@ -138,7 +138,7 @@
   .fmvp .team img { width: 60px; height: 60px; object-fit: contain; }
   .fmvp .score { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); font-size: 30px; }
   .fmvp .score img { width: 46px; height: 46px; object-fit: contain; }
-  .fmvp .score b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 44px; line-height: 1; }
+  .fmvp .score b { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 44px; line-height: 1; }
   .fmvp .score b:first-of-type { color: var(--gold); }
   .fmvp .stats { grid-template-columns: 1fr 1.35fr 1.1fr 1fr 1fr; margin-top: 24px; }
   .fmvp .stat { padding: 12px 16px; white-space: nowrap; }
@@ -173,7 +173,7 @@
   .mid { background: var(--tile); border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 30px 26px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
   .vs { text-align: center; font-size: 80px; line-height: 1; color: var(--c); }
   .meet { text-align: center; font-size: 20px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  .meet b { display: block; font-family: "Anton", sans-serif; font-weight: 400; font-size: 46px; color: #fff; letter-spacing: .04em; }
+  .meet b { display: block; font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 46px; color: #fff; letter-spacing: .04em; }
   .cmp .k { text-align: center; font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
   .cmp .r { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; gap: 10px; font-size: 26px; }
   .cmp .r span:first-child { text-align: right; }
@@ -200,13 +200,13 @@
   .meta2.both { grid-template-columns: 1fr 1fr; width: 1560px; }
   .meta2.single { grid-template-columns: 1fr; width: 960px; }
   .hcol { background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 22px 26px; box-shadow: var(--shadow); }
-  .hcol h3 { font-family: "Anton", sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
-  .hcol h3 span { font-family: "Oswald", sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
+  .hcol h3 { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 38px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .hcol h3 span { font-family: var(--t-font-body, "Oswald"), sans-serif; font-size: 18px; color: var(--muted); letter-spacing: .06em; }
   .hcol.pick h3 { color: var(--gold); }
   .hcol.ban h3 { color: var(--c); }
   .hrow { display: grid; grid-template-columns: 44px 92px 1fr auto; gap: 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   .hrow:first-of-type { border-top: 0; }
-  .hrow .rk { font-family: "Anton", sans-serif; font-size: 40px; color: var(--muted); text-align: center; }
+  .hrow .rk { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 40px; color: var(--muted); text-align: center; }
   .hcol.pick .hrow:first-of-type .rk { color: var(--gold); }
   .hcol.ban .hrow:first-of-type .rk { color: var(--c); }
   .hrow img { width: 92px; height: 92px; border-radius: 14px; object-fit: cover; }
@@ -216,27 +216,27 @@
   .hrow .hb i { display: block; height: 100%; background: var(--gold); border-radius: 5px; }
   .hcol.ban .hrow .hb i { background: var(--c); }
   .hrow .hv { text-align: right; font-size: 18px; color: var(--muted); }
-  .hrow .hv b { display: block; font-family: "Anton", sans-serif; font-weight: 400; font-size: 46px; color: #fff; line-height: 1; }
+  .hrow .hv b { display: block; font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 46px; color: #fff; line-height: 1; }
   .hrow .hv em { font-style: normal; color: var(--gold); }
 
   /* ---- Standings ---- */
   .stand { width: 1180px; background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 30px 20px; box-shadow: var(--shadow); }
   .srow { display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) 80px 80px 80px 250px 100px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 30px; }
   .srow.th { border-top: 0; font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 6px 0; }
-  .srow .rk { font-family: "Anton", sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
+  .srow .rk { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 36px; text-align: center; color: var(--muted); }
   .srow.top .rk { color: var(--c); }
   .srow img { width: 56px; height: 56px; object-fit: contain; }
-  .srow.th .c { font-family: "Oswald", sans-serif; }
+  .srow.th .c { font-family: var(--t-font-body, "Oswald"), sans-serif; }
   .srow .tn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .srow .tn b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 36px; margin-right: 12px; }
+  .srow .tn b { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 36px; margin-right: 12px; }
   .srow .tn span { font-size: 22px; color: var(--muted); }
-  .srow .c { text-align: center; font-family: "Anton", sans-serif; }
-  .srow .wr { display: flex; align-items: center; gap: 12px; font-family: "Anton", sans-serif; }
+  .srow .c { text-align: center; font-family: var(--t-font-head, "Anton"), sans-serif; }
+  .srow .wr { display: flex; align-items: center; gap: 12px; font-family: var(--t-font-head, "Anton"), sans-serif; }
   .srow .wr .bar { flex: 1; }
   .srow .wr .bar i:first-child { background: var(--c); }
 
   /* ---- All-star ---- */
-  .card .laneTag { position: absolute; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; font-family: "Anton", sans-serif; font-size: 34px; text-transform: uppercase; text-shadow: 0 3px 10px rgba(0,0,0,.8); }
+  .card .laneTag { position: absolute; left: 14px; top: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 34px; text-transform: uppercase; text-shadow: 0 3px 10px rgba(0,0,0,.8); }
   .card .laneTag img { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.8)); }
   .card.empty .photo { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 22px; }
 
@@ -247,7 +247,7 @@
   .dside::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, var(--fade)), linear-gradient(90deg, transparent 72%, var(--fade)); }
   .dside.r::after { background: linear-gradient(transparent 45%, var(--fade)), linear-gradient(270deg, transparent 72%, var(--fade)); }
   .dside .who { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: 22px; }
-  .dside .who .n { font-family: "Anton", sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dside .who .n { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 56px; line-height: 1.02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dside .who .t { display: flex; align-items: center; gap: 10px; font-size: 24px; color: rgba(255,255,255,.85); }
   .dside .who .t img { width: 40px; height: 40px; object-fit: contain; }
   .dside .who .hs { display: flex; gap: 8px; margin-top: 12px; }
@@ -264,26 +264,26 @@
   .lower { display: flex; align-items: stretch; height: 132px; background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); white-space: nowrap; }
   .lower .tag { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 0 24px; background: var(--c); color: #fff; min-width: 150px; text-shadow: 0 2px 6px rgba(0,0,0,.35); }
   .lower .tag img { height: 54px; width: auto; }
-  .lower .tag b { font-family: "Anton", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
+  .lower .tag b { font-family: var(--t-font-head, "Anton"), sans-serif; font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
   .lower .tag span { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
   .lower .ph { width: 132px; height: 132px; object-fit: cover; object-position: top; background: rgba(255,255,255,.04); }
   .lower .who { display: flex; flex-direction: column; justify-content: center; padding: 0 28px 0 22px; border-right: 1px solid var(--line); }
-  .lower .who .n { font-family: "Anton", sans-serif; font-size: 50px; line-height: 1.02; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  .lower .who .n { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 50px; line-height: 1.02; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
   .lower .who .t { display: flex; align-items: center; gap: 8px; font-size: 22px; color: rgba(255,255,255,.8); text-transform: uppercase; }
   .lower .who .t img { width: 30px; height: 30px; object-fit: contain; }
   .lower .st { display: flex; flex-direction: column; justify-content: center; padding: 0 26px; border-right: 1px solid var(--line); }
   .lower .st:last-child { border-right: 0; }
   .lower .st .k { font-size: 17px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-  .lower .st .v { font-family: "Anton", sans-serif; font-size: 48px; line-height: 1.05; }
+  .lower .st .v { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 48px; line-height: 1.05; }
   .lower .st.hl .v { color: var(--c); }
   .lower .ld { display: flex; align-items: center; gap: 16px; padding: 0 28px 0 16px; border-right: 1px solid var(--line); }
   .lower .ld:last-child { border-right: 0; }
-  .lower .ld .rk { font-family: "Anton", sans-serif; font-size: 52px; color: var(--muted); width: 34px; text-align: center; }
+  .lower .ld .rk { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 52px; color: var(--muted); width: 34px; text-align: center; }
   .lower .ld:nth-child(2) .rk { color: var(--c); }
   .lower .ld img.p { width: 84px; height: 108px; object-fit: cover; object-position: top; border-radius: 12px; }
   .lower .ld .n { font-size: 32px; font-weight: 700; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
   .lower .ld .t { font-size: 18px; color: var(--muted); text-transform: uppercase; }
-  .lower .ld .v { font-family: "Anton", sans-serif; font-size: 58px; color: var(--c); margin-left: 6px; }
+  .lower .ld .v { font-family: var(--t-font-head, "Anton"), sans-serif; font-size: 58px; color: var(--c); margin-left: 6px; }
 
   /* preview frame inside the admin: keep a hint of the game behind */
   /* preview (admin iframe): stay transparent so the admin's backdrop shows through */
@@ -554,6 +554,24 @@ function backdrop(v) {
     ${v.scene === "lower" ? "" : `<div class="foot">${esc(v.tournament)}${v.division ? ` · <b>${esc(v.division)}</b>` : ""}</div>`}</div>`;
 }
 
+// The tournament's event theme (src/themes.js): CSS variables, its fonts, its background image
+let themeVarsSet = [];
+function applyTheme(theme) {
+  const root = document.documentElement.style;
+  for (const k of themeVarsSet) root.removeProperty(k);
+  const vars = { ...(theme?.vars || {}) };
+  delete vars["--t-bg"];
+  // a photo behind the full-screen graphic, darkened so the panels stay readable
+  if (theme?.background) vars["--bd-base"] = `linear-gradient(rgba(10, 11, 14, .6), rgba(10, 11, 14, .6)), url("${theme.background}") center / cover no-repeat`;
+  for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+  themeVarsSet = Object.keys(vars);
+  let link = document.getElementById("theme-fonts");
+  if (theme?.fonts_url) {
+    if (!link) document.head.appendChild(Object.assign(link = document.createElement("link"), { id: "theme-fonts", rel: "stylesheet" }));
+    if (link.getAttribute("href") !== theme.fonts_url) link.setAttribute("href", theme.fonts_url);
+  } else link?.remove();
+}
+
 const RENDER = { fmvp, top5, player, h2h, heroes, standings, allstar, duel, lower };
 let shownRev = null;
 let busy = Promise.resolve();
@@ -565,6 +583,7 @@ function render(view) {
   fit();
   sceneEl.className = `pos-${view.position || "center"} bg-${view.bg || "clear"}`;
   document.documentElement.style.setProperty("--c", view.color || "#e30613");
+  applyTheme(view.theme);
   sceneEl.innerHTML = (view.bg === "full" || EXPORT ? backdrop(view) : "") + (RENDER[view.scene] || (() => ""))(view);
   const fitted = fitText(sceneEl);
   // wait for the photos so they don't pop in mid-animation (at most 1.2 s)
@@ -591,12 +610,16 @@ function swap(view) {
 // needs goes inside the SVG: this page's styles, the photos and logos, and the fonts.
 const asDataUrl = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
 const fetchData = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return asDataUrl(await r.blob()); };
-let fontCss = null;
+const fontCache = new Map(); // stylesheet URL → its fonts inlined
 async function embeddedFonts() {
-  if (fontCss) return fontCss;
-  const link = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis.com"]');
+  const links = [...document.querySelectorAll('link[rel=stylesheet][href*="fonts.googleapis.com"]')];
+  return (await Promise.all(links.map((l) => fontsOf(l.href)))).join("");
+}
+async function fontsOf(href) {
+  if (fontCache.has(href)) return fontCache.get(href);
+  let fontCss;
   try {
-    const css = await (await fetch(link.href)).text();
+    const css = await (await fetch(href)).text();
     // only the scripts the overlay writes in; each block is "/* subset */ @font-face {...}"
     const blocks = css.split(/(?=\/\*\s*[\w-]+\s*\*\/)/).filter((b) => /^\/\*\s*(latin|latin-ext|thai|lao)\s*\*\//.test(b));
     fontCss = (await Promise.all(blocks.map(async (b) => {
@@ -604,6 +627,7 @@ async function embeddedFonts() {
       return m ? b.replace(m[1], await fetchData(m[1]).catch(() => m[1])) : b;
     }))).join("");
   } catch (e) { fontCss = ""; } // no fonts: the image still comes, with fallback fonts
+  fontCache.set(href, fontCss);
   return fontCss;
 }
 async function exportPng() {
@@ -615,10 +639,18 @@ async function exportPng() {
     try { i.setAttribute("src", await fetchData(src)); } catch (e) { i.remove(); }
   }));
   const css = document.querySelector("style").textContent.replace(/:root\b/g, ".x-root");
-  const color = document.documentElement.style.getPropertyValue("--c");
+  // the variables set on this page (tournament colour, theme), with the background image inlined
+  const rootStyle = document.documentElement.style;
+  let vars = "";
+  for (const k of rootStyle) {
+    if (!k.startsWith("--")) continue;
+    let v = rootStyle.getPropertyValue(k);
+    for (const [, url] of v.matchAll(/url\("([^"]+)"\)/g)) v = v.replace(url, await fetchData(url).catch(() => url));
+    vars += `${k}:${v};`;
+  }
   const html = new XMLSerializer().serializeToString(clone);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject x="0" y="0" width="1920" height="1080">` +
-    `<div xmlns="http://www.w3.org/1999/xhtml" class="x-root" style="position:relative;width:1920px;height:1080px;overflow:hidden;--c:${color};font-family:Oswald,'Noto Sans Lao','Noto Sans Thai',sans-serif;color:#fff">` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" class="x-root" style="position:relative;width:1920px;height:1080px;overflow:hidden;${vars.replace(/"/g, "'")}font-family:var(--t-font-body,Oswald),'Noto Sans Lao','Noto Sans Thai',sans-serif;color:#fff">` +
     `<style>${(await embeddedFonts()).replace(/</g, "")}${css}.x-root *{transition:none!important;animation:none!important}</style>${html}</div></foreignObject></svg>`;
   const pic = new Image();
   // a data: URL, not a blob: one: Chrome marks a canvas that drew an SVG blob as unreadable

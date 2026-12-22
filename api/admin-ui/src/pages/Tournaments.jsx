@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, Trash2, Upload, ImageOff, BarChart3 } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, ImageOff, BarChart3, Palette } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api, readFileAsDataUrl } from "@/lib/api";
 import { useCanEdit } from "@/lib/useMe";
 import { localUrl, cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 
-const EMPTY = { id: null, name: "", accent: "#f2b155", record: true, category: "", logo: null };
+const EMPTY = { id: null, name: "", accent: "#f2b155", record: true, category: "", logo: null, theme_id: "" };
 const CATEGORY = { men: "Men", women: "Women", mixed: "Mixed" };
 // same colours as the division buttons on the Live page
 const CAT_STYLE = {
@@ -40,12 +41,14 @@ export default function Tournaments() {
   const [logoEdit, setLogoEdit] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const fileInput = useRef(null);
+  const [themes, setThemes] = useState([]); // for the theme picker
 
   async function load() {
     try {
-      const { tournaments, activeId } = await api("/api/tournaments");
+      const [{ tournaments, activeId }, th] = await Promise.all([api("/api/tournaments"), api("/api/themes").catch(() => ({ themes: [] }))]);
       setTournaments(tournaments);
       setActiveId(activeId);
+      setThemes(th.themes);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -57,7 +60,7 @@ export default function Tournaments() {
   }, []);
 
   function openForm(t) {
-    setForm(t ? { id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record, category: t.category || "", logo: t.logo || null } : EMPTY);
+    setForm(t ? { id: t.id, name: t.name || "", accent: isHex(t.accent) ? t.accent : "#f2b155", record: !!t.record, category: t.category || "", logo: t.logo || null, theme_id: String(t.theme_id || "") } : { ...EMPTY, theme_id: String(themes[0]?.id || "") });
     setLogoEdit(null);
     setOpen(true);
   }
@@ -66,7 +69,7 @@ export default function Tournaments() {
     if (!form.name.trim()) return toast.error("Name is required");
     if (!form.category) return toast.error("Pick a division: Men / Women / Mixed");
     try {
-      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record, category: form.category } });
+      const t = await api("/api/tournaments", { method: "POST", body: { id: form.id || undefined, name: form.name.trim(), accent: form.accent, record: form.record, category: form.category, theme_id: Number(form.theme_id) || undefined } });
       if (logoEdit?.dataUrl) await api(`/api/tournaments/${t.id}/logo`, { method: "POST", body: { image: logoEdit.dataUrl } });
       else if (logoEdit?.remove && form.logo) await api(`/api/tournaments/${t.id}/logo`, { method: "DELETE" });
       toast.ok(`${form.id ? "Saved" : "Added"} ${t.name}${logoEdit ? " — reload open overlays to see the new logo" : ""}`);
@@ -148,6 +151,9 @@ export default function Tournaments() {
                           ) : (
                             <span>Stats off{t.games > 0 ? ` · ${t.games} games` : ""}</span>
                           )}
+                          {themes.length > 0 && (
+                            <span className="flex items-center gap-1"><Palette className="size-3" /> {themes.find((x) => x.id === t.theme_id)?.name || "No theme"}</span>
+                          )}
                         </div>
                       </div>
                       {canEdit && (
@@ -227,7 +233,14 @@ export default function Tournaments() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Logo</Label>
+            <Label>Theme</Label>
+            <Select value={form.theme_id} onChange={(e) => setForm({ ...form, theme_id: e.target.value })}>
+              {themes.map((th) => <option key={th.id} value={String(th.id)}>{th.name || "(no name)"}</option>)}
+            </Select>
+            <p className="text-xs text-muted-foreground">Colours, fonts, logo and background of the overlays · <Link to="/themes" className="underline hover:text-foreground">edit themes</Link></p>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Logo <span className="font-normal text-muted-foreground">— optional, else the theme's logo</span></Label>
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => { fileInput.current.value = ""; fileInput.current.click(); }} title="Choose file"
                 className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-input bg-secondary hover:opacity-80">
@@ -242,7 +255,7 @@ export default function Tournaments() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Theme color</Label>
+            <Label>Accent colour <span className="font-normal text-muted-foreground">— this division (draft frame, stats)</span></Label>
             <div className="flex items-center gap-3">
               <input type="color" value={form.accent} onChange={(e) => setForm({ ...form, accent: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1" />
               <Input value={form.accent} maxLength={7} className="w-32" onChange={(e) => setForm({ ...form, accent: e.target.value })} />

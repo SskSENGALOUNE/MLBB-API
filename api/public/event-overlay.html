@@ -16,10 +16,10 @@
       ?test=turtle|lord        fire a test banner once
     Team colours: camp 1 = red (left), camp 2 = gold (right).
   */
-  :root { --red: #e4141b; --gold: #f5b335; }
+  :root { --red: var(--t-primary, #e4141b); --gold: var(--t-second, #f5b335); }
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
-    font-family: "Oswald", "Arial Narrow", sans-serif; }
+    font-family: var(--t-font-body, "Oswald"), "Arial Narrow", sans-serif; }
   body.bg { background: #10141c; }
   .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 
@@ -49,7 +49,7 @@
     -webkit-mask-position: center; mask-position: center;
     filter: drop-shadow(0 0 10px var(--c)); }
   .alert .txt { line-height: 1; }
-  .alert .ev { font-family: "Anton", "Oswald", sans-serif; font-size: 56px; font-weight: 700; color: #fff; letter-spacing: 1px; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+  .alert .ev { font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), sans-serif; font-size: 56px; font-weight: 700; color: #fff; letter-spacing: 1px; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
   .alert .team { margin-top: 8px; font-size: 26px; font-weight: 700; letter-spacing: 2px; color: var(--c); text-transform: uppercase; }
   .alert .logo { width: 70px; height: 70px; object-fit: contain; flex: none; display: none; }
   .alert.has-logo .logo { display: block; }
@@ -68,6 +68,7 @@
   <div class="debug" id="debug"></div>
 </div>
 
+<script src="/theme.js"></script>
 <script>
 const POLL_MS = 1200;
 const params = new URLSearchParams(location.search);

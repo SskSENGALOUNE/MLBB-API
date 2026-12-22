@@ -8,6 +8,7 @@ import Tournaments from "@/pages/Tournaments";
 import Stats from "@/pages/Stats";
 import Settings from "@/pages/Settings";
 import Overlay from "@/pages/Overlay";
+import Themes from "@/pages/Themes";
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
           <Route path="/tournaments" element={<Tournaments />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/overlay" element={<Overlay />} />
+          <Route path="/themes" element={<Themes />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </Layout>

@@ -15,8 +15,8 @@
     URL: ?demo=1  ?dur=10  ?bg=1
   */
       :root {
-        --red: #e4141b;
-        --gold: #f5b335;
+        --red: var(--t-primary, #e4141b);
+        --gold: var(--t-second, #f5b335);
         --ink: #16181d;
         --bg: rgba(10, 12, 16, 0.96);
       }
@@ -31,7 +31,7 @@
         height: 100%;
         overflow: hidden;
         background: transparent;
-        font-family: "Oswald", Impact, "Arial Narrow", sans-serif;
+        font-family: var(--t-font-body, "Oswald"), Impact, "Arial Narrow", sans-serif;
         color: #fff;
       }
       body.bg {
@@ -110,7 +110,7 @@
         background: linear-gradient(
           90deg,
           var(--red),
-          rgba(228, 20, 27, 0.25),
+          rgba(var(--t-primary-rgb, 228,20,27), 0.25),
           transparent
         );
       }
@@ -118,7 +118,7 @@
         background: linear-gradient(
           -90deg,
           var(--gold),
-          rgba(245, 179, 53, 0.25),
+          rgba(var(--t-second-rgb, 245,179,53), 0.25),
           transparent
         );
         flex-direction: row-reverse;
@@ -131,7 +131,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-family: "Anton", "Oswald", sans-serif;
+        font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), sans-serif;
         font-size: 28px;
         font-weight: 700;
         letter-spacing: 4px;
@@ -299,10 +299,10 @@
         flex-shrink: 0;
       }
       .row-left .photo {
-        border: 2px solid rgba(228, 20, 27, 0.5);
+        border: 2px solid rgba(var(--t-primary-rgb, 228,20,27), 0.5);
       }
       .row-right .photo {
-        border: 2px solid rgba(245, 179, 53, 0.5);
+        border: 2px solid rgba(var(--t-second-rgb, 245,179,53), 0.5);
       }
       .photo img {
         width: 100%;
@@ -376,7 +376,8 @@
       </div>
     </div>
 
-    <script>
+    <script src="/theme.js"></script>
+<script>
       const $ = (id) => document.getElementById(id);
       const P = new URLSearchParams(location.search);
       const isDemo = P.get("demo") === "1";

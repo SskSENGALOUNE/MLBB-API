@@ -37,7 +37,7 @@
   html, body {
     margin: 0; width: 100%; height: 100%; overflow: hidden;
     background: transparent; color: var(--text);
-    font-family: "Oswald", Impact, "Arial Narrow", "Noto Sans Thai", "Noto Sans Lao", sans-serif;
+    font-family: var(--t-font-body, "Oswald"), Impact, "Arial Narrow", "Noto Sans Thai", "Noto Sans Lao", sans-serif;
   }
   body.bg {
     background:
@@ -48,8 +48,8 @@
   /* Designed at 1920x1080; fit() scales it to any window, so it previews fine in a normal browser */
   .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
   /* Left side (side-1) is blue; right side (side-2) keeps the theme accent */
-  .side-1 { --side: #e4141b; --side-soft: rgba(228, 20, 27, 0.35); }
-  .side-2 { --side: #f5b335; --side-soft: rgba(245, 179, 53, 0.35); }
+  .side-1 { --side: var(--t-primary, #e4141b); --side-soft: rgba(var(--t-primary-rgb, 228, 20, 27), 0.35); }
+  .side-2 { --side: var(--t-second, #f5b335); --side-soft: rgba(var(--t-second-rgb, 245, 179, 53), 0.35); }
 
   /* ---------- centre panel: event logo · team logos + turn arrow · phase + timer ---------- */
   .center {
@@ -287,7 +287,7 @@ const PHASE_LABEL = {
   loading: "LOADING", play: "IN GAME", end: "GAME END"
 };
 const SIDE_NAME = { 1: "RED", 2: "GOLD" };
-const SIDE_COLOR = { 1: "#e4141b", 2: "#f5b335" };
+const SIDE_COLOR = { 1: "var(--t-primary, #e4141b)", 2: "var(--t-second, #f5b335)" }; // theme colours (theme.js)
 const DEFAULT_PHOTO = "/images/players/_default.png";
 
 // The server builds image URLs as http://localhost:PORT/...; load them from whatever host served

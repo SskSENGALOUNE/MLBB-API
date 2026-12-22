@@ -11,10 +11,10 @@
     />
     <style>
       :root {
-        --red: #e30613; /* solid brand red (names, stat values, outlines) */
-        --red-bright: #ff2a2a; /* title gradient top */
-        --red-deep: #9e0b0b; /* title gradient bottom */
-        --gold: #f5b335; /* gold bar & accents */
+        --red: var(--t-primary, #e30613); /* solid brand red (names, stat values, outlines) */
+        --red-bright: var(--t-primary-bright, #ff2a2a); /* title gradient top */
+        --red-deep: var(--t-primary-deep, #9e0b0b); /* title gradient bottom */
+        --gold: var(--t-second, #f5b335); /* gold bar & accents */
         --white: #ffffff; /* white labels matching the ref */
         /* Frosted translucent glass panels so the cloud background shows through */
         --ink: #262a31; /* dark labels, matching the mockup */
@@ -32,10 +32,10 @@
         overflow: hidden;
         color: var(--ink);
         font-family:
-          "Oswald", "Arial Narrow", "Noto Sans Lao", "Noto Sans Thai",
+          var(--t-font-body, "Oswald"), "Arial Narrow", "Noto Sans Lao", "Noto Sans Thai",
           sans-serif;
         background:
-          url("/images/logo/mvp-bg.png") center / cover no-repeat,
+          var(--t-bg, url("/images/logo/mvp-bg.png")) center / cover no-repeat,
           linear-gradient(160deg, #eef2f7 0%, #c8d2df 55%, #aeb9c7 100%);
       }
       body.transparent {
@@ -108,7 +108,7 @@
         transform: translate(-50%, -50%);
         object-fit: cover;
         border: 3px solid var(--red);
-        box-shadow: 0 0 60px rgba(227, 6, 19, 0.35);
+        box-shadow: 0 0 60px rgba(var(--t-primary-rgb, 227,6,19), 0.35);
         z-index: 1;
       }
       .visual.has-photo .hero {
@@ -221,7 +221,7 @@
       }
       .who .name {
         font-family:
-          "Anton", "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif;
+          var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), "Noto Sans Lao", "Noto Sans Thai", sans-serif;
         font-size: 78px;
         line-height: 1.05;
         color: var(--red);
@@ -254,7 +254,7 @@
         text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
       }
       .info .title {
-        font-family: "Anton", "Oswald", sans-serif;
+        font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), sans-serif;
         line-height: 0.93;
         text-transform: uppercase;
         width: 830px;
@@ -304,7 +304,7 @@
         text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
       }
       .stats .val {
-        font-family: "Anton", "Oswald", sans-serif;
+        font-family: var(--t-font-head, "Anton"), var(--t-font-body, "Oswald"), sans-serif;
         font-size: 72px;
         color: var(--red);
         line-height: 1.15;
@@ -516,7 +516,8 @@
       <div class="debug" id="debug"></div>
     </div>
 
-    <script>
+    <script src="/theme.js"></script>
+<script>
       const POLL_MS = 3000;
       const params = new URLSearchParams(location.search);
       if (params.has("transparent")) document.body.classList.add("transparent");

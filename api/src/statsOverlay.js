@@ -25,7 +25,7 @@ const local = u => String(u || "").replace(/^https?:\/\/[^/]+/, "");
 const one = n => (Math.round(n * 10) / 10).toFixed(1);
 const fmtSecs = s => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "-");
 
-module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamLogo, tournamentLogoUrl, getSettings, saveSettings, defaultAccent }) {
+module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamLogo, tournamentLogoUrl, themeOfTournament = () => null, getSettings, saveSettings, defaultAccent }) {
   // ---- config checking ----
   const twoTeams = raw => {
     const t = Array.isArray(raw.teams) ? raw.teams.map(s => String(s || "").trim()) : [];
@@ -186,6 +186,7 @@ module.exports = function createStatsOverlay({ store, aggregateRecords, getTeamL
       bg: cfg.bg || "clear",
       tournament: tour.name,
       tournament_logo: tournamentLogoUrl(tour.id) || "",
+      theme: themeOfTournament(tour), // the event's colours, fonts and background (src/themes.js)
       round: cfg.round || "",
       division: DIVISION[category],
       category,

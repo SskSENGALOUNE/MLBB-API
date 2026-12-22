@@ -33,8 +33,10 @@ const API_BASE = process.env.MLBB_API_BASE || "https://esportsdata-sg.mobilelege
 const {
   getHeroImage, playerPhotoPath, getPlayerImage, getItemImage, getSpellImage,
   teamLogoPath, getTeamLogo, tournamentLogoPath, tournamentLogoUrl,
+  THEME_DIR, themeFilePath, themeFileUrl,
   PLAYER_DIR, TEAM_DIR, LOGO_DIR, EVENT_LOGO
 } = require("./src/images")({ root: __dirname, port: PORT, host: process.env.PUBLIC_BASE_URL });
+const { FONTS, DEFAULT_FONTS, cleanTheme, themeVars } = require("./src/themes");
 // Only re-check which battle is latest every few seconds, so each vMix poll costs one API call instead of two
 const BATTLE_LIST_TTL = 5000;
 
@@ -1081,6 +1083,31 @@ app.delete("/api/tournaments/:id/logo", (req, res) => {
   res.json({ id, logo: null });
 });
 
+// Theme logo (PNG, up to 1024 px) or background (JPEG, cover-cropped to 1920x1080).
+// Before the global JSON parser, which would reject images over its 100kb default
+app.post(["/api/themes/:id/logo", "/api/themes/:id/background"], liveOnly, express.json({ limit: "25mb" }), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  const match = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(req.body?.image || "");
+  if (!match) return res.status(400).json({ error: "รองรับเฉพาะไฟล์ PNG, JPG หรือ WEBP" });
+  try {
+    const image = await Jimp.read(Buffer.from(match[2], "base64"));
+    fs.mkdirSync(THEME_DIR, { recursive: true });
+    if (req.path.endsWith("/logo")) {
+      if (image.width > 1024 || image.height > 1024) image.scaleToFit({ w: 1024, h: 1024 });
+      fs.writeFileSync(themeFilePath(id, "logo"), await image.getBuffer("image/png"));
+    } else {
+      image.cover({ w: 1920, h: 1080 });
+      fs.writeFileSync(themeFilePath(id, "bg"), await image.getBuffer("image/jpeg", { quality: 85 }));
+    }
+    store.themes.touch(id);
+    res.json(themeRow(store.themes.get(id)));
+  } catch (error) {
+    console.error("Error in theme image upload:", error.message);
+    res.status(400).json({ error: "อ่านไฟล์รูปไม่ได้: " + error.message });
+  }
+});
+
 app.use(express.json());
 
 const cleanText = (value, max = 40) => String(value ?? "").trim().slice(0, max);
@@ -1509,17 +1536,32 @@ function themePayload() {
   const r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
   return { accent, dim: `rgba(${r}, ${g}, ${b}, 0.35)` };
 }
-// Public: the overlays poll this so a colour / event-name change in /admin shows up without editing files
-app.get("/api/theme", (req, res) => res.json({ ...themePayload(), eventName: activeTournament().name || "" }));
+// A tournament's theme as the overlays use it (CSS variables, fonts, logo, background)
+function themeOfTournament(t) {
+  const theme = t?.theme_id ? store.themes.get(t.theme_id) : null;
+  return themeVars(theme, { logo: themeFileUrl(theme?.id, "logo"), background: themeFileUrl(theme?.id, "bg") });
+}
+// The tournament's own logo, else its theme's
+const eventLogoUrl = id => tournamentLogoUrl(id) || themeFileUrl(store.tournaments.get(id)?.theme_id, "logo");
+
+// Public: the overlays poll this so a colour / event-name change in /admin shows up without editing files.
+// ?tournament_id= for another tournament than the active one.
+app.get("/api/theme", (req, res) => {
+  const other = req.query.tournament_id ? store.tournaments.get(Number(req.query.tournament_id)) : null;
+  const t = other || activeTournament();
+  res.json({ ...(other ? {} : themePayload()), eventName: t.name || "", theme: themeOfTournament(t) });
+});
 // Shared script the overlays load to apply the accent at runtime
 app.get("/theme.js", (req, res) => res.sendFile(path.join(__dirname, "public", "theme.js")));
 app.get("/icon-turtle.png", (req, res) => res.sendFile(path.join(__dirname, "public", "icon-turtle.png")));
 app.get("/icon-lord.png", (req, res) => res.sendFile(path.join(__dirname, "public", "icon-lord.png")));
 // Public: the active tournament's logo at a stable URL (the draft overlay loads this)
 app.get("/event-logo.png", (req, res) => {
-  const id = activeTournament().id;
-  const file = id ? tournamentLogoPath(id) : null;
-  if (file && fs.existsSync(file)) { res.set("Cache-Control", "no-cache"); return res.sendFile(file); }
+  const t = activeTournament();
+  // its own logo, else its theme's
+  for (const file of [t.id && tournamentLogoPath(t.id), t.theme_id && themeFilePath(t.theme_id, "logo")]) {
+    if (file && fs.existsSync(file)) { res.set("Cache-Control", "no-cache"); return res.sendFile(file); }
+  }
   res.status(404).end();
 });
 
@@ -1535,7 +1577,8 @@ function cleanTournament(body) {
     title: String(body?.title ?? "").trim().slice(0, 40),
     accent: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#f2b155",
     record: body?.record ? 1 : 0,
-    category: ["men", "women", "mixed"].includes(body?.category) ? body.category : ""
+    category: ["men", "women", "mixed"].includes(body?.category) ? body.category : "",
+    theme_id: Number(body?.theme_id) || null // unknown or missing: unchanged (a new one: the first theme)
   };
 }
 // Add the logo URL and active flag to a tournament row for the client
@@ -1583,6 +1626,51 @@ app.delete("/api/tournaments/:id", liveOnly, async (req, res) => {
   if (!changes) return res.status(404).json({ error: "ไม่พบทัวร์นาเมนต์" });
   fs.rmSync(tournamentLogoPath(id), { force: true });
   res.json({ removed: id, activeId: activeTournament().id || null });
+});
+
+// ------------------- themes (how an event looks on the overlays; tournaments pick one) -------------------
+const themeRow = th => th && {
+  ...th, logo: themeFileUrl(th.id, "logo"), background: themeFileUrl(th.id, "bg"),
+  tournaments: store.themes.usedBy(th.id)
+};
+app.get("/api/themes", (req, res) => {
+  res.json({ themes: store.themes.list().map(themeRow), fonts: Object.keys(FONTS), defaults: { ...DEFAULT_FONTS, primary: "#e4141b", secondary: "#f5b335" } });
+});
+// What the overlays would get from unsaved form values (the admin's preview); logo + background as saved
+app.get("/api/themes/preview", (req, res) => {
+  const id = Number(req.query.id) || null;
+  res.json(themeVars({ id, ...cleanTheme(req.query) }, { logo: themeFileUrl(id, "logo"), background: themeFileUrl(id, "bg") }));
+});
+app.post("/api/themes", liveOnly, (req, res) => {
+  const id = req.body?.id ? Number(req.body.id) : null;
+  if (id && !store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  const fields = cleanTheme(req.body);
+  if (!fields.name) return res.status(400).json({ error: "ต้องใส่ชื่อธีม" });
+  res.json(themeRow(store.themes.save({ id, ...fields })));
+});
+// A copy with its logo and background, to start the next event from this one
+app.post("/api/themes/:id/copy", liveOnly, (req, res) => {
+  const from = store.themes.get(Number(req.params.id));
+  if (!from) return res.status(404).json({ error: "ไม่พบธีม" });
+  const copy = store.themes.save({ ...from, id: null, name: `${from.name} (copy)`.slice(0, 60) });
+  for (const kind of ["logo", "bg"]) {
+    try { if (fs.existsSync(themeFilePath(from.id, kind))) fs.copyFileSync(themeFilePath(from.id, kind), themeFilePath(copy.id, kind)); } catch {}
+  }
+  res.json(themeRow(copy));
+});
+app.delete("/api/themes/:id", liveOnly, (req, res) => {
+  const id = Number(req.params.id);
+  if (!store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  if (!store.themes.remove(id)) return res.status(400).json({ error: "ธีมนี้ยังมีทัวร์ใช้อยู่ (หรือเป็นธีมสุดท้าย) — เปลี่ยนธีมของทัวร์ก่อน" });
+  for (const kind of ["logo", "bg"]) fs.rmSync(themeFilePath(id, kind), { force: true });
+  res.json({ removed: id });
+});
+app.delete(["/api/themes/:id/logo", "/api/themes/:id/background"], liveOnly, (req, res) => {
+  const id = Number(req.params.id);
+  if (!store.themes.get(id)) return res.status(404).json({ error: "ไม่พบธีม" });
+  fs.rmSync(themeFilePath(id, req.path.endsWith("/logo") ? "logo" : "bg"), { force: true });
+  store.themes.touch(id);
+  res.json(themeRow(store.themes.get(id)));
 });
 
 // ------------------- rounds (stages shared across tournaments; the Live page picks the current one) -------------------
@@ -1809,7 +1897,7 @@ app.get("/api/records", (req, res) => {
 
 // ------------------- stats overlay (/overlay/stats, controlled from the admin's Stats / Overlay pages) -------------------
 const statsOverlay = require("./src/statsOverlay")({
-  store, aggregateRecords, getTeamLogo, tournamentLogoUrl,
+  store, aggregateRecords, getTeamLogo, tournamentLogoUrl: eventLogoUrl, themeOfTournament,
   getSettings: () => settings, saveSettings, defaultAccent: DEFAULT_ACCENT
 });
 const overlayError = (res, err) => res.status(400).json({ error: err.message });

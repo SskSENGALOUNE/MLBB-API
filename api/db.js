@@ -90,6 +90,30 @@ if (!tournamentColNames.includes("category")) {
   db.exec("ALTER TABLE tournaments ADD COLUMN category TEXT NOT NULL DEFAULT ''");
 }
 
+// Themes: how an event looks on the overlays (colours, fonts; logo + background are files in
+// images/themes). Tournaments point at one, so an event's divisions share it. An empty colour or
+// font means "the overlay's own default", so a new theme changes nothing until something is picked.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS themes (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL DEFAULT '',
+    primary_color   TEXT NOT NULL DEFAULT '',
+    secondary_color TEXT NOT NULL DEFAULT '',
+    font_head  TEXT NOT NULL DEFAULT '',
+    font_body  TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+if (!tournamentColNames.includes("theme_id")) {
+  db.exec("ALTER TABLE tournaments ADD COLUMN theme_id INTEGER REFERENCES themes (id) ON DELETE SET NULL");
+}
+// Every tournament has a theme: the first one, made from today's look (all defaults)
+if (!db.prepare("SELECT 1 FROM themes LIMIT 1").get()) {
+  db.prepare("INSERT INTO themes (name) VALUES ('Default')").run();
+}
+db.prepare("UPDATE tournaments SET theme_id = (SELECT MIN(id) FROM themes) WHERE theme_id IS NULL").run();
+
 const teamColNames = db.prepare("PRAGMA table_info(teams)").all().map(c => c.name);
 if (!teamColNames.includes("category")) {
   db.exec("ALTER TABLE teams ADD COLUMN category TEXT NOT NULL DEFAULT ''");
@@ -395,7 +419,7 @@ const players = {
 };
 
 // ---------- tournaments ----------
-const tournamentCols = "id, name, bo, match, game, title, accent, active, record, category";
+const tournamentCols = "id, name, bo, match, game, title, accent, active, record, category, theme_id";
 const tournaments = {
   // games = recorded games (distinct battles) in this tournament's stats
   list: () => db.prepare(`SELECT ${tournamentCols},
@@ -405,17 +429,20 @@ const tournaments = {
   get: id => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE id = ?`).get(id),
   getActive: () => db.prepare(`SELECT ${tournamentCols} FROM tournaments WHERE active = 1 LIMIT 1`).get() || null,
   count: () => db.prepare("SELECT COUNT(*) n FROM tournaments").get().n,
-  save({ id, name, bo, match, game, title, accent, record, category }) {
+  // theme_id: kept when not given (or unknown); a new tournament gets the first theme
+  save({ id, name, bo, match, game, title, accent, record, category, theme_id }) {
     const rec = record ? 1 : 0;
     const cat = ["men", "women", "mixed"].includes(category) ? category : "";
+    const theme = theme_id && themes.get(theme_id) ? Number(theme_id) : null;
     if (id) {
       db.prepare(`UPDATE tournaments SET name = ?, bo = ?, match = ?, game = ?, title = ?, accent = ?,
-        record = ?, category = ?, updated_at = datetime('now') WHERE id = ?`).run(name, bo, match, game, title, accent, rec, cat, id);
+        record = ?, category = ?, theme_id = COALESCE(?, theme_id), updated_at = datetime('now') WHERE id = ?`)
+        .run(name, bo, match, game, title, accent, rec, cat, theme, id);
       return tournaments.get(id);
     }
     const first = tournaments.count() === 0;
-    const info = db.prepare(`INSERT INTO tournaments (name, bo, match, game, title, accent, active, record, category)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, bo, match, game, title, accent, first ? 1 : 0, rec, cat);
+    const info = db.prepare(`INSERT INTO tournaments (name, bo, match, game, title, accent, active, record, category, theme_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT MIN(id) FROM themes)))`).run(name, bo, match, game, title, accent, first ? 1 : 0, rec, cat, theme);
     return tournaments.get(info.lastInsertRowid);
   },
   setActive(id) {
@@ -441,6 +468,32 @@ const tournaments = {
     }
     return changes;
   }
+};
+
+const THEME_COLS = "id, name, primary_color, secondary_color, font_head, font_body, updated_at";
+const themes = {
+  list: () => db.prepare(`SELECT ${THEME_COLS},
+      (SELECT COUNT(*) FROM tournaments t WHERE t.theme_id = themes.id) AS used
+    FROM themes ORDER BY id`).all(),
+  get: id => db.prepare(`SELECT ${THEME_COLS} FROM themes WHERE id = ?`).get(id) || null,
+  save({ id, name, primary_color, secondary_color, font_head, font_body }) {
+    const v = [name, primary_color, secondary_color, font_head, font_body];
+    if (id) {
+      db.prepare(`UPDATE themes SET name = ?, primary_color = ?, secondary_color = ?, font_head = ?, font_body = ?,
+        updated_at = datetime('now') WHERE id = ?`).run(...v, id);
+      return themes.get(id);
+    }
+    const info = db.prepare("INSERT INTO themes (name, primary_color, secondary_color, font_head, font_body) VALUES (?, ?, ?, ?, ?)").run(...v);
+    return themes.get(info.lastInsertRowid);
+  },
+  // the tournaments using it, by name
+  usedBy: id => db.prepare("SELECT id, name, category FROM tournaments WHERE theme_id = ? ORDER BY id").all(id),
+  // only a theme no tournament uses, and never the last one
+  remove(id) {
+    if (themes.usedBy(id).length || db.prepare("SELECT COUNT(*) n FROM themes").get().n <= 1) return 0;
+    return db.prepare("DELETE FROM themes WHERE id = ?").run(id).changes;
+  },
+  touch: id => db.prepare("UPDATE themes SET updated_at = datetime('now') WHERE id = ?").run(id)
 };
 
 const rounds = {
@@ -619,4 +672,4 @@ function importLegacyLanes(settingsPlayers) {
   return n;
 }
 
-module.exports = { db, LANES, autoBackup, users, teams, players, tournaments, rounds, records, sessionSecret, importLegacyLanes };
+module.exports = { db, LANES, autoBackup, users, teams, players, tournaments, themes, rounds, records, sessionSecret, importLegacyLanes };
