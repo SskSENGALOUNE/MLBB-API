@@ -87,6 +87,7 @@
   }
   .tlogo.has-logo .badge { display: none; }
   .stats { top: 58px; width: 300px; height: 30px; display: flex; justify-content: center; align-items: center; gap: 13px; }
+  .stats.side-2 { flex-direction: row-reverse; } /* mirrored: gold sits next to the middle on both sides */
   .stat { display: flex; align-items: center; gap: 5px; font-size: 27px; line-height: 1; color: var(--blue); white-space: nowrap; }
   .stat i { display: block; color: #fff; flex: none; }
   .tname { top: 14px; width: 300px; text-align: center; font-size: 31px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
@@ -154,7 +155,8 @@
       linear-gradient(270deg, #ff6a00, #f26500 45%, #a04a18);
   }
   .prow > .pi { position: absolute; transition: filter .3s, opacity .3s; }
-  .prow .pname { top: 1px; width: 156px; font-size: 17px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  .prow .plane { top: 3px; width: 16px; height: 16px; color: #fff; }
+  .prow .pname { top: 1px; width: 136px; font-size: 17px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
   .prow.side-2 .pname { text-align: right; }
   .prow .phero { top: 26px; width: 58px; height: 51px; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px var(--blue); }
   .prow .phero img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
@@ -342,7 +344,8 @@ for (const side of [1, 2]) {
     row.innerHTML = '<div class="pbg"></div>';
     const r = {
       row,
-      name: part("pname", 10),
+      lane: part("plane mask", 9),
+      name: part("pname", 30),
       hero: part("phero", 12),
       level: part("plevel", 12),
       kda: part("pkda", 78),
@@ -522,6 +525,9 @@ function render(d) {
       r.row.style.visibility = has ? "visible" : "hidden";
       if (!has) return;
       if (r.name.textContent !== (p.name || "")) r.name.textContent = p.name || "";
+      r.lane.style.setProperty("--m", p.lane ? `url("/images/lanes/${p.lane}.png")` : "none");
+      r.lane.style.visibility = p.lane ? "visible" : "hidden";
+      r.name.style[side === 1 ? "left" : "right"] = p.lane ? "30px" : "10px"; // no lane icon: the name moves up to the edge
       const heroUrl = localUrl(p.hero_image);
       if (r.hero.dataset.url !== heroUrl) { r.hero.dataset.url = heroUrl; r.hero.innerHTML = img(heroUrl); }
       setText(r.level, p.level ? String(p.level) : "");
