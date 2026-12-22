@@ -29,19 +29,19 @@
     --navy: #070c10;
     --slot-top: #1d2229;
     --slot-bottom: #0b0e13;
-    --head: "Bebas Neue";
+    --head: "Oswald";
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
   body.bg { background: #39424f radial-gradient(circle at 50% 30%, #5b6b80, #1c222b 70%); }
   .stage {
     position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0;
-    font-family: var(--head), "Bebas Neue", "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif;
-    color: #fff;
+    font-family: var(--head), "Oswald", "Noto Sans Lao", "Noto Sans Thai", sans-serif;
+    font-weight: 700; color: #fff;
   }
 
   /* ---------- sponsor box, top left: PRESENTED BY + Unitel logo ---------- */
-  .sponsor { position: absolute; left: 46px; top: 90px; width: 323px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  .sponsor { position: absolute; left: 46px; top: 47px; width: 323px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   body.no-sponsor .sponsor { display: none; }
   .sponsor .label {
     height: 41px; display: grid; place-items: center; background: #ff5f00; color: #fff;
@@ -143,7 +143,7 @@
   .card .pname {
     position: absolute; z-index: 3; left: 6px; bottom: 10px;
     writing-mode: vertical-rl; transform: rotate(180deg);
-    font-size: 32px; line-height: 1; letter-spacing: .5px; text-transform: uppercase;
+    font-size: 26px; line-height: 1; letter-spacing: .5px; text-transform: uppercase;
     color: var(--orange); white-space: nowrap; max-height: 240px;
     text-shadow: 0 0 6px rgba(0, 0, 0, .55);
   }
@@ -172,7 +172,8 @@
   .dot { width: 33px; height: 17px; background: #fff; transition: background .4s; }
   .dot.won { background: var(--blue); }
   .event-logo {
-    position: absolute; left: 50%; top: 5px; width: 160px; height: 118px; transform: translateX(-50%);
+    /* sized for the LWC logo file (1024 px square with empty space around it) to match the design */
+    position: absolute; left: 50%; top: -18px; width: 145px; height: 145px; transform: translateX(-50%);
     object-fit: contain; opacity: 0; transition: opacity .4s;
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45));
   }
@@ -188,26 +189,26 @@
   .tm.side-2 { right: 23px; }
   .tm img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
   .tm.has-logo img { display: block; }
-  .tm .badge { font-size: 34px; color: #fff; letter-spacing: 1px; }
+  .tm .badge { font-size: 28px; color: #fff; letter-spacing: 1px; }
   .tm.has-logo .badge { display: none; }
   .tm.active { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--orange), 0 0 26px 6px var(--orange); }
   .round {
-    position: absolute; left: 122px; right: 122px; top: 130px; height: 112px;
+    position: absolute; left: 122px; right: 122px; top: 120px; height: 112px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
     line-height: .95; white-space: nowrap; text-shadow: 0 3px 8px rgba(0, 0, 0, .45);
   }
-  .round .top { color: var(--orange); font-size: 40px; }
-  .round .main { color: var(--blue); font-size: 56px; }
+  .round .top { color: var(--orange); font-size: 33px; }
+  .round .main { color: var(--blue); font-size: 46px; }
   .bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 53px; display: flex; background: var(--navy); }
   .bottom .name {
     flex: 1; min-width: 0; padding: 4px 8px 0; overflow: hidden; text-align: center;
-    font-size: 32px; line-height: 49px; white-space: nowrap; text-transform: uppercase;
+    font-size: 27px; line-height: 49px; white-space: nowrap; text-transform: uppercase;
     transition: color .3s;
   }
   .bottom .name.active { color: var(--orange); }
   .timer {
     width: 94px; flex: none; display: grid; place-items: center; background: var(--blue);
-    font-size: 46px; line-height: 1; color: #fff; padding-top: 3px;
+    font-size: 40px; line-height: 1; color: #fff; padding-bottom: 3px;
   }
   .timer.small { font-size: 24px; padding-top: 0; }
   .timer.low { animation: lowPulse .5s ease-in-out infinite alternate; }
@@ -358,7 +359,7 @@ function fitTeamName(el) {
   const fits = () => el.scrollWidth <= el.clientWidth;
   for (const text of [el.dataset.full, el.dataset.short].filter(Boolean)) {
     el.textContent = text;
-    for (let size = 32; size >= 22; size -= 2) { el.style.fontSize = `${size}px`; if (fits()) return; }
+    for (let size = 27; size >= 19; size -= 2) { el.style.fontSize = `${size}px`; if (fits()) return; }
   }
 }
 function fitAll() {
@@ -368,7 +369,7 @@ function fitAll() {
 }
 function fitName(el) {
   el.style.fontSize = "";
-  let size = 32;
+  let size = 26;
   while (el.scrollHeight > 240 && size > 16) el.style.fontSize = `${--size}px`;
 }
 
