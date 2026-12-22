@@ -174,7 +174,21 @@
   .igold.side-1 { justify-content: flex-end; }
   .igold.side-2 { flex-direction: row-reverse; justify-content: flex-end; }
   .igold i { width: 28px; height: 25px; color: #fff; flex: none; --m: url("/lwc/icon-gold.png"); }
-  .ib-title { left: 860px; top: 838px; width: 200px; text-align: center; font: 400 66px/.92 "Anton", "Oswald", sans-serif; color: var(--orange); }
+  /* ITEM BUILD as a tab on the panel's top edge (the middle of the panel shows the lane gold gaps) */
+  .ib-title {
+    left: 835px; top: 697px; width: 241px; height: 36px; text-align: center; background: #10171f;
+    border-top: 3px solid var(--orange); font: 400 27px/33px "Anton", "Oswald", sans-serif; letter-spacing: 1px; color: var(--orange);
+  }
+  /* gold gap per lane, in the middle of each row: the arrow points to the side that is ahead */
+  .ldiff { width: 151px; height: 55px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 26px; white-space: nowrap; }
+  .ldiff b { font-size: 20px; }
+  .ldiff .l { color: var(--blue); } .ldiff .r { color: var(--orange); }
+  .ldiff.even { color: rgba(255, 255, 255, .45); }
+  /* team gold lead, under the leading team's gold */
+  .glead { top: 101px; height: 23px; padding: 0 8px; font-size: 18px; line-height: 23px; white-space: nowrap; display: none; }
+  .glead.on { display: block; }
+  .glead.side-1 { background: var(--blue); color: var(--navy); }
+  .glead.side-2 { background: var(--orange); color: #fff; }
 </style>
 </head>
 <body>
@@ -241,6 +255,8 @@ for (const side of [1, 2]) {
   ui[side].name = el("tname wide hud", 490, 14, 300, side);
   ui[side].kills = el("kills hud", 787, 6, 96, side, "0");
   ui[side].dots = el("dots hud", 787, 105, 102, side);
+  ui[side].lead = el("glead hud", 700, 101, 0, side);
+  ui[side].lead.style.width = "auto";
 }
 const evLogo = document.createElement("img");
 evLogo.className = "abs event-logo hud";
@@ -325,9 +341,10 @@ setInterval(tickPanels, 250);
 const IB_AXIS = 955.5; // the panel's own middle
 el("ib-bg items-panel", 303, 731, 1305);
 for (const side of [1, 2]) bracket([[285, 712, 17, 36], [285, 712, 35, 18]], side, "items-panel", IB_AXIS);
-el("ib-title items-panel", 860, 838, 200, 1, "ITEM<br>BUILD");
+el("ib-title items-panel", 835, 697, 241, 1, "ITEM BUILD");
 const IB_ROWS = [752, 815, 878, 942, 1005];
 const IB_SLOTS = [320, 383, 446, 510, 573, 637];
+const ldiff = IB_ROWS.map(y => el("ldiff items-panel", 880, y, 151, 1));
 const ib = { 1: [], 2: [] };
 for (const side of [1, 2]) {
   IB_ROWS.forEach(y => {
@@ -425,6 +442,32 @@ function render(d) {
       row.gold.querySelector("i").style.visibility = p.name || p.hero_id ? "visible" : "hidden";
     });
   }
+  // who is ahead on gold: the team (top) and each lane (item build rows)
+  const sideOf = n => teams.find(x => x.campid === n) || teams[n - 1] || {};
+  const goldOf = p => Number(p && p.gold) || 0;
+  const sums = [1, 2].map(n => (sideOf(n).players || []).reduce((a, p) => a + goldOf(p), 0));
+  const gap = n => `${(Math.floor(Math.abs(n) / 100) / 10).toFixed(1)}K`;
+  for (const side of [1, 2]) {
+    const lead = ui[side].lead;
+    const ahead = sums[0] && sums[1] && (side === 1 ? sums[0] - sums[1] : sums[1] - sums[0]) >= 100;
+    lead.classList.toggle("on", !!ahead);
+    if (ahead) {
+      setText(lead, `+${gap(sums[0] - sums[1])}`);
+      // centred under that team's gold figure
+      const st = ui[side].stats, g = st.querySelector('[data-k="gold"]').parentElement;
+      const cx = st.offsetLeft + g.offsetLeft + g.offsetWidth / 2;
+      lead.style.left = `${Math.round(cx - lead.offsetWidth / 2)}px`;
+    }
+  }
+  ldiff.forEach((e, i) => {
+    const a = (sideOf(1).players || [])[i], b = (sideOf(2).players || [])[i];
+    if (!a || !b || (!a.name && !a.hero_id) || (!b.name && !b.hero_id)) { e.innerHTML = ""; return; }
+    const d = goldOf(a) - goldOf(b);
+    e.classList.toggle("even", Math.abs(d) < 100);
+    const html = Math.abs(d) < 100 ? "-" : d > 0 ? `<b class="l">◀</b><span>${gap(d)}</span>` : `<span>${gap(d)}</span><b class="r">▶</b>`;
+    if (e.dataset.h !== html) { e.dataset.h = html; e.innerHTML = html; }
+  });
+
   // player panels, in seat order like the game's own lists
   pState = { at: Date.now(), rows: [] };
   for (const side of [1, 2]) {
@@ -489,7 +532,7 @@ function demo() {
       tower: campid === 1 ? 3 : 6, tortoise: campid === 1 ? 1 : 2, lord: campid === 1 ? 0 : 1,
       players: heroes[campid - 1].map((h, i) => ({
         name: names[campid - 1][i], hero_id: h, hero_image: `/images/pick/${h}.png`,
-        item_ids: items[(i + campid) % 5], gold: 4800 + i * 913 + campid * 377 + Math.floor(sec / 3),
+        item_ids: items[(i + campid) % 5], gold: i === 2 ? 7300 + Math.floor(sec / 3) : 4800 + i * 913 + campid * 377 + (campid === 1 && i === 4 ? 900 : 0) + Math.floor(sec / 3),
         lane: ["exp", "jungle", "mid", "roam", "gold"][i], pos: (campid - 1) * 5 + 1 + i, level: 9 + ((i + campid) % 5), kill: (i * 3 + campid) % 7, death: (i + 2 * campid) % 4,
         assist: (i * 5 + campid) % 9, spell_image: `/images/spells/${[20020, 20030, 20040, 20050, 20070][i]}.png`,
         // one player on each side dies for a while; cooldowns run down and come back
