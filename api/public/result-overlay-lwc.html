@@ -19,9 +19,9 @@
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;700&family=Noto+Sans+Lao:wght@700&family=Noto+Sans+Thai:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@125,900&family=Oswald:wght@500;700&family=Noto+Sans+Lao:wght@700&family=Noto+Sans+Thai:wght@700&display=swap" rel="stylesheet">
 <style>
-  :root { --blue: #37c1ff; --orange: #ff5f00; --navy: #0f172a; --peach: #ffdcc7; --chip: #85d9ff; }
+  :root { --blue: #37c1ff; --orange: #ff5f00; --navy: #0f172a; --peach: #ffdcc7; --chip: #85d9ff; --purple: #a259ff; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
   /* the background fills the whole window; the 1920x1080 picture is fitted inside it */
@@ -54,7 +54,7 @@
     background: radial-gradient(circle, #1b2333, #080c16); box-shadow: 0 0 0 4px #d6dde6, 0 0 0 7px #1f6fd1;
   }
   .tlogo.has-logo .badge { display: none; }
-  .tname { top: 64px; width: 250px; font-size: 60px; line-height: 1.2; white-space: nowrap; text-transform: uppercase; }
+  .tname { top: 64px; width: 250px; font-size: 60px; line-height: 1.2; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
   .event-logo { left: 823px; top: -22px; width: 274px; height: 274px; object-fit: contain; opacity: 0; transition: opacity .4s; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); }
   .event-logo.loaded { opacity: 1; }
 
@@ -71,7 +71,8 @@
   .spell { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px rgba(255, 210, 150, .5); }
   .kda { width: 134px; font-size: 44px; line-height: 1; white-space: nowrap; }
   .lane { width: 34px; height: 36px; color: var(--orange); }
-  .pname { width: 205px; font-size: 36px; line-height: 1.1; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
+  .lane.none, .spell:empty { visibility: hidden; } /* lane unknown after the game / no spell */
+  .pname { width: 205px; font-size: 36px; line-height: 1.1; white-space: nowrap; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
   .num { width: 90px; font-size: 30px; line-height: 1; white-space: nowrap; }
   .bar { height: 42px; transition: width .8s cubic-bezier(.16, 1, .3, 1); }
   .bar.dealt { background: var(--blue); }
@@ -110,16 +111,20 @@
   .mface img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; display: block; }
   .mtext { width: 112px; display: flex; flex-direction: column; gap: 6px; }
   .mtext.side-2 { align-items: flex-end; text-align: right; }
-  .mtag { align-self: flex-start; font: 900 13px/1 "Archivo", "Arial Black", sans-serif; letter-spacing: 1px; padding: 4px 6px 3px; white-space: nowrap; }
+  .mtag { align-self: flex-start; font: 900 13px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: .5px; padding: 4px 6px 3px; white-space: nowrap; }
   .mtext.side-2 .mtag { align-self: flex-end; }
   .mtag.win { background: var(--blue); color: var(--navy); }
-  .mtag.lose { background: #fff; color: var(--navy); }
-  .mname { font-size: 30px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; max-width: 112px; overflow: hidden; }
+  .mtag.lose { background: var(--purple); color: #fff; }
+  .mface.lose { box-shadow: 0 0 0 3px var(--purple); }
+  .mtext.lose .mkda { color: #c9a2ff; }
+  .mname { font-size: 30px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
   .mkda { font-size: 22px; line-height: 1; color: var(--blue); white-space: nowrap; }
   /* the MVPs in the player rows: orange frame + MVP tag on the picture */
   .hero.is-mvp { box-shadow: 0 0 0 4px var(--orange), 0 0 20px rgba(255, 106, 0, .7); }
   .row-tag { font: 400 20px/1 "Anton", "Oswald", sans-serif; letter-spacing: 1px; padding: 3px 8px 2px; background: var(--orange); color: #fff; display: none; text-align: center; }
   .row-tag.on { display: block; }
+  .hero.is-mvp.lose { box-shadow: 0 0 0 4px var(--purple), 0 0 20px rgba(162, 89, 255, .7); }
+  .row-tag.lose { background: var(--purple); }
   .tv { width: 200px; font-size: 62px; line-height: 1; white-space: nowrap; }
   .ticon { color: var(--orange); }
   .tagline { left: 0; width: 1920px; top: 1018px; text-align: center; color: var(--blue); font-size: 40px; line-height: 1.1; white-space: nowrap; }
@@ -207,7 +212,7 @@ for (const side of [1, 2]) {
   ROW_TOP.forEach((y, i) => {
     const r = {};
     r.hero = el("hero row-item", 58, y, 108, side);
-    r.tag = el("row-tag row-item", 58, y + 80, 108, side, "MVP");
+    r.tag = el("row-tag row-item", 58, y + 80, 54, side, "MVP");
     r.items = [];
     for (const [k, [x, dy]] of [[172, 0], [230, 0], [287, 0], [172, 56], [230, 56], [287, 56]].entries()) {
       r.items.push(el("item row-item", x, y + dy, 52, side));
@@ -236,7 +241,8 @@ function shrink(e, base, min) {
 // ---------- render one /postdata response ----------
 let lastKey = "";
 function render(d) {
-  const key = JSON.stringify([d.battle_id, d.duration, d.teams]);
+  const mi0 = d.match_info || {};
+  const key = JSON.stringify([d.battle_id, d.duration, d.teams, mi0.title, mi0.round, mi0.game]);
   if (key === lastKey) return;
   const first = !lastKey;
   lastKey = key;
@@ -255,6 +261,7 @@ function render(d) {
     u.result.className = u.result.className.replace(/ (win|lose)/g, "") + (anyWin ? (t.is_win ? " win" : " lose") : "");
     u.name.textContent = t.name || t.short || "";
     shrink(u.name, 60, 30);
+    if (u.name.scrollWidth > u.name.clientWidth && t.short) { u.name.textContent = t.short; shrink(u.name, 60, 30); }
     const lg = u.logo, lgImg = lg.querySelector("img"), logoUrl = localUrl(t.logo);
     lg.querySelector(".badge").textContent = (t.short || t.name || "").slice(0, 3).toUpperCase();
     if (lg.dataset.url !== logoUrl) {
@@ -274,12 +281,14 @@ function render(d) {
       r.hero.innerHTML = img(localUrl(p.hero_image));
       r.tag.classList.toggle("on", !!p.mvp && !!p.name);
       r.hero.classList.toggle("is-mvp", !!p.mvp && !!p.name);
+      for (const e of [r.hero, r.tag]) e.classList.toggle("lose", anyWin && !t.is_win); // losing side = purple
       r.items.forEach((it, k) => { it.innerHTML = img(localUrl((p.item_images || [])[k])); });
       r.chip.querySelector(".g").textContent = p.name ? fmt(p.gold) : "";
       r.spell.innerHTML = img(localUrl(p.spell_image));
       r.kda.textContent = p.name ? `${p.kill || 0}/${p.death || 0}/${p.assist || 0}` : "";
       shrink(r.kda, 44, 26);
       r.lane.style.setProperty("--m", p.lane ? `url("/images/lanes/${p.lane}.png")` : "none");
+      r.lane.classList.toggle("none", !p.lane);
       r.name.textContent = p.name || "";
       shrink(r.name, 36, 20);
       r.dealtNum.textContent = p.name ? fmt(p.damage) : "";
@@ -304,7 +313,10 @@ function render(d) {
     u.face.innerHTML = img(localUrl(m.hero_image));
     const tag = u.text.querySelector(".mtag");
     tag.textContent = anyWin ? (t.is_win ? "VICTORY MVP" : "DEFEAT MVP") : "MVP";
-    tag.className = `mtag ${anyWin && !t.is_win ? "lose" : "win"}`;
+    const lose = anyWin && !t.is_win; // losing side's MVP in purple
+    tag.className = `mtag ${lose ? "lose" : "win"}`;
+    u.face.classList.toggle("lose", lose);
+    u.text.classList.toggle("lose", lose);
     const nm = u.text.querySelector(".mname");
     nm.textContent = m.name || "";
     shrink(nm, 30, 16);
