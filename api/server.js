@@ -1419,6 +1419,7 @@ app.get("/draftv2", async (req, res) => {
 app.get("/draft-overlay-v2", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-v2.html")));
 // Draft for UNITEL LEGENDARY WINTER CLASH 2026 (same /draftv2 data, its own look)
 app.get("/draft-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-lwc.html")));
+app.use("/lwc", express.static(path.join(__dirname, "public", "lwc"))); // its pictures (sponsor logo)
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));
