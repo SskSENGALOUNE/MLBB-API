@@ -209,10 +209,9 @@
   .iname { width: 95px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .8);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
   .iname:not(.side-2) { text-align: right; }
-  .igold { width: 95px; height: 38px; display: flex; align-items: center; gap: 6px; font-size: 26px; color: var(--blue); white-space: nowrap; }
+  .igold { width: 95px; height: 38px; display: flex; align-items: center; font-size: 26px; color: var(--blue); white-space: nowrap; }
   .igold:not(.side-2) { justify-content: flex-end; }
   .igold.side-2 { flex-direction: row-reverse; justify-content: flex-end; }
-  .igold i { width: 28px; height: 25px; color: #fff; flex: none; --m: url("/lwc/icon-gold.png"); }
   /* turtle / lord respawn countdowns, either side of the game time (hidden when up) */
   .spawn { top: 131px; width: 96px; height: 34px; background: rgba(10, 20, 34, .92); border-bottom: 3px solid var(--orange);
     display: none; align-items: center; justify-content: center; gap: 7px; font-size: 22px; line-height: 1; }
@@ -416,7 +415,7 @@ for (const side of [1, 2]) {
       hero: el("ihero items-panel", 732, y, 55, side, "", IB_AXIS),
       lane: el("ilane items-panel", 732, y, 21, side, '<i class="mask"></i>', IB_AXIS),
       name: el("iname items-panel", 795, y + 1, 95, side, "", IB_AXIS),
-      gold: el("igold items-panel", 795, y + 17, 95, side, '<span></span><i class="mask"></i>', IB_AXIS)
+      gold: el("igold items-panel", 795, y + 17, 95, side, "<span></span>", IB_AXIS)
     });
   });
 }
@@ -514,7 +513,6 @@ function render(d) {
       });
       setText(row.name, p.name || "");
       setText(row.gold.querySelector("span"), p.name || p.hero_id ? kGold(p.gold ?? 0) : "");
-      row.gold.querySelector("i").style.visibility = p.name || p.hero_id ? "visible" : "hidden";
     });
   }
   // who is ahead on gold: the team (top) and each lane (item build rows)
