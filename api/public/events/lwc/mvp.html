@@ -123,13 +123,24 @@
 
   /* ---------- spell + 6 items ---------- */
   .items-box { position: absolute; left: 1038px; top: 694px; width: 801px; height: 349px; }
-  .spell {
-    position: absolute; left: 1112px; top: 805px; width: 126px; height: 126px; border-radius: 50%; overflow: hidden;
-    background: var(--slot); box-shadow: 0 0 0 3px rgba(255, 210, 150, .55), 0 6px 14px rgba(0, 0, 0, .45);
+  /* each one a thin-ringed circle that floats: it bobs up and down, its shadow under it grows and fades */
+  .spell { position: absolute; left: 1112px; top: 805px; width: 126px; height: 126px; }
+  .slot { position: absolute; width: 126px; height: 126px; }
+  .orb {
+    position: absolute; inset: 5px; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #1c2a44, var(--slot) 70%);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 0 0 6px rgba(255, 255, 255, .12), 0 14px 18px rgba(70, 18, 0, .45);
+    animation: bob 3.2s ease-in-out infinite; animation-delay: var(--d, 0s);
   }
-  .slot { position: absolute; width: 126px; height: 126px; background: var(--slot); overflow: hidden; }
-  .spell img, .slot img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .4s; }
-  .spell img.on, .slot img.on { opacity: 1; }
+  .spell::after, .slot::after {
+    content: ""; position: absolute; left: 24%; right: 24%; bottom: -12px; height: 12px; border-radius: 50%;
+    background: rgba(70, 18, 0, .5); filter: blur(4px);
+    animation: shadow 3.2s ease-in-out infinite; animation-delay: var(--d, 0s);
+  }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  @keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.75); opacity: .55; } }
+  .orb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .4s; }
+  .orb img.on { opacity: 1; }
 
   /* ---------- entrance ---------- */
   .stage.play .hero { animation: heroIn 1.1s cubic-bezier(.16, 1, .3, 1) both; }
@@ -174,7 +185,7 @@
     <div class="orange"></div>
     <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
   </div>
-  <div class="spell" id="spell"><img alt=""></div>
+  <div class="spell" id="spell"><div class="orb"><img alt=""></div></div>
   <div id="slots"></div>
 </div>
 
@@ -192,11 +203,12 @@ for (const y of SLOT_Y) for (const x of SLOT_X) {
   const s = document.createElement("div");
   s.className = "slot";
   s.style.left = `${x}px`; s.style.top = `${y}px`;
-  s.innerHTML = '<img alt="">';
+  s.innerHTML = '<div class="orb"><img alt=""></div>';
   slotsEl.appendChild(s);
   slotImgs.push(s.querySelector("img"));
 }
-document.querySelectorAll(".slot").forEach((s, i) => { s.style.animationDelay = `${.8 + i * .06}s`; });
+// they come in one after another, then float out of step with each other
+document.querySelectorAll(".slot").forEach((s, i) => { s.style.animationDelay = `${.8 + i * .06}s`; s.style.setProperty("--d", `${-i * .45}s`); });
 
 function setImg(img, url) {
   img.classList.remove("on");
