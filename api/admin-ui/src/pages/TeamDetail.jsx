@@ -160,8 +160,7 @@ export default function TeamDetail() {
     e.target.value = "";
     try {
       const text = await file.text();
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const start = lines[0]?.toLowerCase().replace(/\s/g, "").includes("game_id") ? 1 : 0;
+      const lines = text.replace(/^﻿/, "").split(/\r?\n/).map(l => l.trim()).filter(l => l.replace(/[,"\s]/g, ""));
       function parseCSVLine(line) {
         const cols = []; let cur = "", inQ = false;
         for (let i = 0; i < line.length; i++) {
@@ -171,9 +170,15 @@ export default function TeamDetail() {
         }
         cols.push(cur); return cols;
       }
-      const players = lines.slice(start).map(line => {
+      // columns by header name (game_id, name, lane, role); without a header: game_id, name, lane, role
+      const head = parseCSVLine(lines[0] || "").map(h => h.toLowerCase().replace(/[\s_]/g, ""));
+      const hasHead = head.includes("gameid");
+      const col = (names, fallback) => { const i = head.findIndex(h => names.includes(h)); return hasHead ? i : fallback; };
+      const ix = { game_id: col(["gameid"], 0), name: col(["name"], 1), lane: col(["lane"], 2), role: col(["role", "sub"], 3) };
+      const players = lines.slice(hasHead ? 1 : 0).map(line => {
         const cols = parseCSVLine(line);
-        return { game_id: (cols[0] || "").trim(), name: (cols[1] || "").trim() };
+        const get = k => (ix[k] >= 0 ? (cols[ix[k]] || "") : "").trim();
+        return { game_id: get("game_id"), name: get("name"), lane: get("lane"), role: get("role") };
       }).filter(p => p.game_id);
       if (!players.length) return toast.error("No players found in the file");
       const result = await api(`/api/registry/teams/${teamId}/import`, { method: "POST", body: { players } });

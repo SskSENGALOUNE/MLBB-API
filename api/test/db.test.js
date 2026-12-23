@@ -103,3 +103,22 @@ test("a starter moved to another starter's lane swaps lanes with them", () => {
   assert.equal(store.players.get("5001").lane, "exp");
   assert.equal(store.players.byTeam(team.id).filter(p => !p.sub).length, 2);
 });
+
+test("import: the file's starters win whatever the row order; empty cells keep values", () => {
+  const team = store.teams.save({ name: "Import Squad", short: "IMP" });
+  store.players.place("5001", { name: "Old", team_id: team.id, lane: "exp", sub: 0 });
+  store.players.place("5002", { name: "Keep", team_id: team.id, lane: "mid", sub: 0 });
+  const twice = store.players.importRows(team.id, [
+    { game_id: "5003", name: "New", lane: "exp", sub: 0 },   // takes exp from 5001
+    { game_id: "5002", name: "Keep" },                        // no lane / role: stays mid starter
+    { game_id: "5004", name: "Two", lane: "exp", sub: 0 },   // exp named twice: becomes a sub
+    { game_id: "5005", name: "Bench", lane: "gold", sub: 1 },
+  ]);
+  assert.deepEqual(twice, ["exp"]);
+  const by = Object.fromEntries(store.players.byTeam(team.id).map(p => [p.game_id, p]));
+  assert.equal(by["5003"].sub, 0); assert.equal(by["5003"].lane, "exp");
+  assert.equal(by["5001"].sub, 1); assert.equal(by["5001"].lane, "exp"); // bumped, keeps lane
+  assert.equal(by["5002"].sub, 0); assert.equal(by["5002"].lane, "mid");
+  assert.equal(by["5004"].sub, 1);
+  assert.equal(by["5005"].sub, 1); assert.equal(by["5005"].lane, "gold");
+});

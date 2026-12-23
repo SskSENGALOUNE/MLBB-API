@@ -433,6 +433,30 @@ const players = {
     if (gameId) players.place(gameId, { lane, team_id: teamId, sub: 0 });
     else db.prepare("UPDATE players SET sub = 1, updated_at = datetime('now') WHERE team_id = ? AND lane = ? AND sub = 0").run(teamId, lane);
     return players.byTeam(teamId);
+  },
+  // Import a team's players from a file in one go. rows: [{ game_id, name, lane?, sub? }]; a field left
+  // undefined keeps the player's current value. The file's starters end up exactly as written, whatever
+  // the row order: other starters of those lanes become subs (keeping the lane), and when the file
+  // names two starters for one lane the first keeps it. Returns the lanes that were named twice.
+  importRows(teamId, rows) {
+    const tx = db.transaction(() => {
+      const taken = new Set(), twice = [];
+      const starters = [];
+      for (const r of rows) {
+        const fields = { name: r.name, team_id: teamId };
+        if (r.lane !== undefined) fields.lane = r.lane;
+        if (r.sub !== undefined) fields.sub = r.sub;
+        const p = players.upsert(r.game_id, fields);
+        if (!p.lane || p.sub) continue;
+        if (taken.has(p.lane)) { twice.push(p.lane); players.upsert(r.game_id, { sub: 1 }); continue; }
+        taken.add(p.lane);
+        starters.push(p);
+      }
+      const bump = db.prepare("UPDATE players SET sub = 1, updated_at = datetime('now') WHERE team_id = ? AND lane = ? AND sub = 0 AND game_id <> ?");
+      for (const p of starters) bump.run(teamId, p.lane, p.game_id);
+      return twice;
+    });
+    return tx();
   }
 };
 

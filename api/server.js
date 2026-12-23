@@ -1281,20 +1281,38 @@ app.get("/api/registry/teams/:id/template.csv", (req, res) => {
   const id = Number(req.params.id);
   const team = store.teams.get(id);
   if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
-  const existing = store.players.byTeam(id);
-  let csv = "game_id,name\n";
+  // starters in lane order, then subs
+  const rank = p => (p.sub || !p.lane ? 10 : 0) + ((LANES.indexOf(p.lane) + 1) || 9);
+  const existing = store.players.byTeam(id).sort((a, b) => rank(a) - rank(b));
+  let csv = "game_id,name,lane,role\n";
   if (existing.length > 0) {
     for (const p of existing) {
       const name = (p.name || "").replace(/"/g, '""');
-      csv += `${p.game_id},"${name}"\n`;
+      csv += `${p.game_id},"${name}",${p.lane || ""},${p.sub || !p.lane ? "sub" : "starter"}\n`;
     }
   } else {
-    for (let i = 0; i < 7; i++) csv += ",\n";
+    for (const lane of LANES) csv += `,,${lane},starter\n`;
+    csv += ",,,sub\n,,,sub\n";
   }
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="${team.short}-players.csv"`);
   res.send("﻿" + csv); // UTF-8 BOM so Excel opens Thai names correctly
 });
+
+// Lane and role cells of an imported file, as people write them ("EXP Lane", "Jungler", "Roamer",
+// "Gold lane", "SUB", "สำรอง"...). Unknown text gives null.
+function importLane(text) {
+  const t = String(text).toLowerCase().replace(/[^a-z]/g, "").replace(/lane$/, "");
+  const aliases = { exp: "exp", explaner: "exp", jungle: "jungle", jungler: "jungle", jg: "jungle", mid: "mid", middle: "mid",
+    midlaner: "mid", roam: "roam", roamer: "roam", support: "roam", gold: "gold", goldlaner: "gold", mm: "gold", marksman: "gold" };
+  return aliases[t] || null;
+}
+function importRole(text) {
+  const t = String(text).trim().toLowerCase();
+  if (["sub", "substitute", "s", "reserve", "สำรอง", "ตัวสำรอง", "ສຳຮອງ", "ສໍາຮອງ", "ຕົວສຳຮອງ"].includes(t)) return 1;
+  if (["starter", "start", "main", "ตัวจริง", "ຕົວຈິງ"].includes(t)) return 0;
+  return null;
+}
 
 // Bulk import players from CSV (client parses, sends JSON)
 app.post("/api/registry/teams/:id/import", (req, res) => {
@@ -1312,9 +1330,24 @@ app.post("/api/registry/teams/:id/import", (req, res) => {
     // never move a player away from another team by importing a file
     const existing = store.players.get(game_id);
     if (existing && existing.team_id && existing.team_id !== id) { errors.push(duplicatePlayerMessage(existing)); continue; }
-    store.players.upsert(game_id, { name, team_id: id });
-    imported.push({ game_id, name });
+    // lane / role: an empty cell (or an old file without these columns) keeps what the player has
+    const p = { game_id, name };
+    const laneText = String(row.lane ?? "").trim();
+    if (laneText) {
+      const lane = importLane(laneText);
+      if (lane) p.lane = lane;
+      else errors.push(`${name || game_id}: ไม่รู้จักเลน "${laneText}" (exp, jungle, mid, roam, gold)`);
+    }
+    const roleText = String(row.role ?? "").trim();
+    if (roleText) {
+      const sub = importRole(roleText);
+      if (sub !== null) p.sub = sub;
+      else errors.push(`${name || game_id}: role "${roleText}" ต้องเป็น starter หรือ sub`);
+    }
+    imported.push(p);
   }
+  const twice = store.players.importRows(id, imported);
+  for (const lane of twice) errors.push(`เลน ${lane} มีตัวจริงมากกว่า 1 คนในไฟล์: คนแรกเป็นตัวจริง คนอื่นเป็นตัวสำรอง`);
   res.json({ imported: imported.length, players: imported, errors });
 });
 
