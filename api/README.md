@@ -68,7 +68,7 @@ public/events/
     draft.html       served at /events/lwc/draft
     ingame.html      /events/lwc/ingame (?part=items for the item build only)
     result.html, winner.html, mvp.html
-    objective.html   TURTLE / LORD SLAIN and SPAWN banners (from /ingame); TURTLE SLAIN and LORD SPAWN only the first time in a game
+    objective.html   TURTLE / LORD SLAIN and SPAWN banners (from /ingame); TURTLE SLAIN and LORD SPAWN only the first time in a game; SLAIN shows the logo of the team that took it
     assets/          its pictures; pages load them as "assets/x.png"
 ```
 

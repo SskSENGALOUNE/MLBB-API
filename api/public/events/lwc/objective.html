@@ -9,6 +9,8 @@
     TURTLE SLAIN / LORD SLAIN   when a team's turtle / lord count goes up
     TURTLE SPAWN / LORD SPAWN   when the turtle / lord respawn countdown reaches 0
   TURTLE SLAIN and LORD SPAWN show only the first time in a game; LORD SLAIN and TURTLE SPAWN every time.
+  A SLAIN banner gets a box at the end of the orange bar with the logo of the team that took it (its short
+  name when it has no logo); the banner then moves left to stay in the middle. SPAWN banners have no box.
   Several at once wait their turn. A new game (other room or teams) starts from its own counts.
 
   URL options:
@@ -17,6 +19,7 @@
     ?spawn=0        no SPAWN banners (only SLAIN)
     ?first=0        TURTLE SLAIN and LORD SPAWN every time too, not only the first
     ?sponsor=0      hide the "PRESENTED BY unitel" box
+    ?team=0         no team logo box
     ?bg=1           dark background, to look at it in a normal browser
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,6 +72,20 @@
   }
   .word span { display: inline-block; transform-origin: 0 50%; }
 
+  /* the team that took it: a box at the end of the bar (SLAIN only) */
+  .team {
+    left: 1250px; top: 862px; width: 119px; height: 119px; display: none; place-items: center;
+    background: #040809; overflow: hidden;
+  }
+  .team img { width: 96px; height: 96px; object-fit: contain; display: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+  .team .badge { font: 400 44px/1 "Anton", "Impact", sans-serif; color: #fff; letter-spacing: .5px; }
+  .team.has-logo img { display: block; }
+  .team.has-logo .badge { display: none; }
+  .banner.has-team { transform: translateX(-60px); }
+  .banner.has-team .team { display: grid; }
+  .banner.has-team .c-tr, .banner.has-team .c-br { left: 1346px; }
+  .banner.has-team .sponsor { left: 1186px; }
+
   .sponsor { left: 1068px; top: 717px; width: 205px; }
   body.no-sponsor .sponsor { display: none; }
   .sponsor .label {
@@ -92,6 +109,10 @@
   .banner.in .word { animation: wordIn .5s .45s cubic-bezier(.2, .9, .3, 1.15) both; }
   @keyframes wordIn { from { transform: skewX(-12deg) translateX(90px) scale(1.25); opacity: 0; } to { transform: skewX(-12deg); opacity: 1; } }
   .banner.in .sponsor { animation: sponsorIn .45s .55s ease-out both; }
+  .banner.in .team { animation: teamIn .4s .5s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes teamIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .banner.in .team > * { animation: logoIn .45s .75s cubic-bezier(.2, .9, .3, 1.3) both; }
+  @keyframes logoIn { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes sponsorIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 
   .banner.out > * { animation: out .4s ease-in both !important; }
@@ -109,6 +130,7 @@
     <img class="abs art turtle" id="art" alt="">
     <div class="abs name" id="name"></div>
     <div class="abs word" id="word"><span></span></div>
+    <div class="abs team" id="team"><img alt=""><div class="badge"></div></div>
     <div class="abs sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="assets/unitel.png" alt="unitel"></div></div>
   </div>
 </div>
@@ -122,6 +144,7 @@ const POLL_MS = 500;
 const SHOW_MS = 4200; // on screen, before it goes out
 const OUT_MS = 450;
 const SPAWN_ON = params.get("spawn") !== "0";
+const TEAM_ON = params.get("team") !== "0";
 // shown only the first time in a game (the rest show every time)
 const FIRST_ONLY = params.get("first") === "0" ? [] : ["turtle", "lord-spawn"];
 
@@ -138,6 +161,11 @@ const banner = document.getElementById("banner");
 const art = document.getElementById("art");
 const nameEl = document.getElementById("name");
 const wordEl = document.querySelector("#word span");
+const teamEl = document.getElementById("team");
+const teamImg = teamEl.querySelector("img");
+const teamLogo = t => Overlay.localUrl(t && t.logo);
+const preloaded = new Set();
+function preloadLogo(t) { const u = teamLogo(t); if (u && !preloaded.has(u)) { preloaded.add(u); new Image().src = u; } }
 
 // the blue word fills its box (SLAIN and SPAWN are not the same width)
 function fitWord() {
@@ -149,24 +177,40 @@ const stage = document.getElementById("stage");
 const currentScale = () => stage.getBoundingClientRect().width / 1920 || 1;
 
 // ---------- one banner at a time ----------
-const queue = [];
+const queue = []; // { kind, team }
 let busy = false;
-function enqueue(kind) {
+// team: the team that took it ({ short, name, logo }), for a SLAIN banner
+function enqueue(kind, team) {
   if (!KINDS[kind]) return;
-  if (queue.includes(kind)) return; // the same one twice in a row is one banner
-  queue.push(kind);
+  const who = team ? team.short || team.name || "" : "";
+  if (queue.some(q => q.kind === kind && q.who === who)) return; // the same one twice in a row is one banner
+  queue.push({ kind, team: KINDS[kind].word === "SLAIN" && TEAM_ON ? team : null, who });
   pump();
+}
+function showTeam(t) {
+  banner.classList.toggle("has-team", !!t);
+  if (!t) return;
+  teamEl.querySelector(".badge").textContent = (t.short || t.name || "").slice(0, 4).toUpperCase();
+  const url = teamLogo(t);
+  teamEl.classList.remove("has-logo");
+  teamImg.onload = () => teamEl.classList.add("has-logo");
+  teamImg.onerror = () => teamEl.classList.remove("has-logo");
+  if (url) {
+    teamImg.src = url;
+    if (teamImg.complete && teamImg.naturalWidth) teamEl.classList.add("has-logo");
+  } else teamImg.removeAttribute("src");
 }
 function pump() {
   if (busy || !queue.length) return;
   busy = true;
-  const k = KINDS[queue.shift()];
+  const item = queue.shift(), k = KINDS[item.kind];
   art.className = `abs art ${k.art}`;
   art.src = `assets/obj-${k.art}.png`;
   nameEl.textContent = k.name;
   wordEl.textContent = k.word;
   fitWord();
   banner.className = "banner on";
+  showTeam(item.team);
   void banner.offsetWidth;
   banner.classList.add("in");
   setTimeout(() => {
@@ -177,18 +221,23 @@ function pump() {
 
 // ---------- watch /ingame ----------
 let prev = null; // { game, counts: { campid: { tortoise, lord } }, turtle, lord, done: Set of first-only kinds shown }
-function fire(kind) {
+function fire(kind, team) {
   if (FIRST_ONLY.includes(kind)) {
     if (prev.done.has(kind)) return;
     prev.done.add(kind);
   }
-  enqueue(kind);
+  enqueue(kind, team);
 }
 function check(d) {
   const teams = d.teams || [];
   const game = (d.roomname || "") + "|" + teams.map(t => t.short || t.name).join(",");
   const counts = {};
-  for (const t of teams) counts[t.campid] = { tortoise: Number(t.tortoise) || 0, lord: Number(t.lord) || 0 };
+  const byCamp = {};
+  for (const t of teams) {
+    counts[t.campid] = { tortoise: Number(t.tortoise) || 0, lord: Number(t.lord) || 0 };
+    byCamp[t.campid] = t;
+    preloadLogo(t);
+  }
   const turtle = Number(d.turtle_spawn) || 0, lord = Number(d.lord_spawn) || 0;
   if (!prev || prev.game !== game) {
     // new game (or the page opened mid-game): just take its counts. A turtle or lord already
@@ -202,10 +251,10 @@ function check(d) {
   }
   for (const c of Object.keys(counts)) {
     const was = prev.counts[c] || { tortoise: 0, lord: 0 };
-    if (counts[c].tortoise > was.tortoise) fire("turtle");
+    if (counts[c].tortoise > was.tortoise) fire("turtle", byCamp[c]);
     if (counts[c].lord > was.lord) {
       prev.done.add("lord-spawn"); // a lord died, so the first one has been out
-      fire("lord");
+      fire("lord", byCamp[c]);
     }
   }
   // a respawn countdown that just ran out (not a jump to 0, e.g. when the game ends)
@@ -220,13 +269,20 @@ Overlay.fit(stage);
 Overlay.fonts(['400 100px "Anton"', '900 16px "Archivo"']).then(() => {
   const test = params.get("test");
   if (params.has("demo")) {
-    const order = ["turtle", "turtle-spawn", "lord", "lord-spawn"];
-    let i = 0;
-    const next = () => { enqueue(order[i++ % order.length]); };
-    next();
-    setInterval(next, SHOW_MS + OUT_MS + 900);
+    // the teams of the game in /ingame when there is one, else a box with "TEAM"
+    let demoTeams = [{ short: "TEAM" }];
+    fetch("/ingame", { cache: "no-store" }).then(r => r.json()).then(j => {
+      const d = Array.isArray(j) ? j[0] : j;
+      if (d && d.teams && d.teams.length) { demoTeams = d.teams; demoTeams.forEach(preloadLogo); }
+    }).catch(() => {}).finally(() => {
+      const order = ["turtle", "turtle-spawn", "lord", "lord-spawn"];
+      let i = 0;
+      const next = () => { const n = i++; enqueue(order[n % order.length], demoTeams[Math.floor(n / 2) % demoTeams.length]); };
+      next();
+      setInterval(next, SHOW_MS + OUT_MS + 900);
+    });
   } else {
-    if (test) enqueue(test);
+    if (test) enqueue(test, { short: "TEAM" });
     Overlay.poll("/ingame", POLL_MS, j => {
       const d = Array.isArray(j) ? j[0] : j;
       if (d && d.teams) check(d);
