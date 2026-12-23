@@ -124,7 +124,8 @@
   /* ---------- spell + 6 items ---------- */
   .items-box { position: absolute; left: 1038px; top: 694px; width: 801px; height: 349px; }
   /* each one a thin-ringed circle that floats: it bobs up and down, its shadow under it grows and fades */
-  .spell { position: absolute; left: 1112px; top: 805px; width: 126px; height: 126px; }
+  /* spell + 3 x 2 items, centred in the orange box (x 1056-1821, y 712-1025) */
+  .spell { position: absolute; left: 1140px; top: 800px; width: 138px; height: 138px; }
   .slot { position: absolute; width: 126px; height: 126px; }
   .orb {
     position: absolute; inset: 5px; border-radius: 50%; overflow: hidden;
@@ -137,7 +138,12 @@
     background: rgba(70, 18, 0, .5); filter: blur(4px);
     animation: shadow 3.2s ease-in-out infinite; animation-delay: var(--d, 0s);
   }
-  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  /* the battle spell: a gold ring, a little bigger than the items */
+  .spell .orb { box-shadow: 0 0 0 3px #ffd36b, 0 0 0 8px rgba(255, 211, 107, .22), 0 14px 18px rgba(70, 18, 0, .45); }
+  /* no item there: a faint dashed ring that stays still */
+  .slot.empty .orb { background: rgba(60, 15, 0, .14); box-shadow: none; border: 2px dashed rgba(255, 255, 255, .45); animation: none; }
+  .slot.empty::after { display: none; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
   @keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.75); opacity: .55; } }
   .orb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .4s; }
   .orb img.on { opacity: 1; }
@@ -196,7 +202,7 @@ if (params.get("bg") === "0") document.body.classList.add("no-bg");
 const POLL_MS = 4000;
 
 // 6 item slots, 3 x 2 as in the design
-const SLOT_X = [1270, 1418, 1565], SLOT_Y = [735, 877];
+const SLOT_X = [1318, 1465, 1612], SLOT_Y = [735, 877];
 const slotsEl = document.getElementById("slots");
 const slotImgs = [];
 for (const y of SLOT_Y) for (const x of SLOT_X) {
@@ -291,7 +297,11 @@ function show(p) {
   document.getElementById("tp").textContent = Number.isFinite(Number(p.tp)) && p.tp !== "" ? `${Math.round(Number(p.tp))}%` : "-";
   setHero(p);
   setImg(document.querySelector("#spell img"), p.spell);
-  slotImgs.forEach((img, i) => setImg(img, (p.items || [])[i] || ""));
+  slotImgs.forEach((img, i) => {
+    const url = (p.items || [])[i] || "";
+    img.closest(".slot").classList.toggle("empty", !url);
+    setImg(img, url);
+  });
   const stage = document.getElementById("stage");
   stage.classList.remove("play"); void stage.offsetWidth; stage.classList.add("play");
 }
