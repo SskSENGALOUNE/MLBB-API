@@ -98,13 +98,17 @@
   /* ---------- middle ---------- */
   .round-title { width: 600px; font-size: 38px; line-height: 1; white-space: nowrap; text-align: center; text-transform: uppercase; }
   .round-title .g { color: var(--blue); margin-left: .35em; }
-  .legend-box { width: 26px; height: 26px; }
-  .legend { font-size: 21px; line-height: 26px; white-space: nowrap; }
+  /* one key in the middle: every row on both sides has both bars */
+  .legend { width: 600px; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 21px; line-height: 26px; white-space: nowrap; }
+  .legend i { width: 22px; height: 22px; flex: none; }
+  .legend i + span { margin-right: 22px; }
+  .legend span:last-child { margin-right: 0; }
   .time-box {
     left: 739px; top: 339px; width: 445px; height: 113px; background: var(--blue); color: var(--navy);
     display: flex; align-items: center; justify-content: space-between; padding: 0 46px;
   }
-  .time-box .label { font-size: 37px; line-height: 1; letter-spacing: .38em; }
+  .time-box .label { width: 128px; font-size: 37px; line-height: 1; display: flex; flex-direction: column; gap: 4px; }
+  .time-box .label > div { display: flex; justify-content: space-between; } /* both words exactly as wide */
   .time-box .t { font: 400 92px/1 "Anton", "Oswald", sans-serif; letter-spacing: 1px; }
   /* both teams' MVPs, under the game time */
   .mvp-box {
@@ -129,12 +133,14 @@
   .mtext.side-2 { align-items: flex-end; text-align: right; }
   .mtag { align-self: flex-start; font: 900 13px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: .5px; padding: 4px 6px 3px; white-space: nowrap; }
   .mtext.side-2 .mtag { align-self: flex-end; }
-  .mtag.win { background: var(--blue); color: var(--navy); }
+  .mtag.win { background: rgba(13, 26, 44, .85); color: var(--orange); box-shadow: inset 0 0 0 2px var(--orange); } /* outlined, apart from the solid MVP block */
   .mtag.lose { background: var(--purple); color: #fff; }
   .mface.lose { box-shadow: 0 0 0 3px var(--purple); }
+  .mface.lose img { filter: saturate(.45) brightness(.75); } /* the losers' MVP steps back */
+  .mtext.lose .mname { color: #c4bdd6; }
   .mtext.lose .mkda { color: #c9a2ff; }
   .mname { font-size: 30px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
-  .mkda { font-size: 22px; line-height: 1; color: var(--blue); white-space: nowrap; }
+  .mkda { font-size: 22px; line-height: 1; color: #ff8a3d; white-space: nowrap; }
   /* the MVPs in the player rows: orange frame + MVP tag on the picture */
   .hero.is-mvp { box-shadow: 0 0 0 4px var(--orange), 0 0 20px rgba(255, 106, 0, .7); }
   .row-tag { font: 400 20px/1 "Anton", "Oswald", sans-serif; letter-spacing: 1px; padding: 3px 8px 2px; background: var(--orange); color: #fff; display: none; text-align: center; }
@@ -187,11 +193,9 @@ stage.appendChild(evLogo);
 
 // Middle: round title, legend, game time, MVPs, team totals, tagline
 el("round-title mid", 660, 252, 600, 1, '<span id="round-a"></span><span class="g" id="round-b"></span>');
-el("legend-box mid", 739, 302, 26, 1).style.background = "var(--blue)";
-el("legend-box mid", 739, 302, 26, 2).style.background = "var(--peach)";
-el("legend mid", 773, 302, 120, 1, "DMG DEALT");
-el("legend mid right", 773, 302, 120, 2, "DMG TAKEN");
-const timeBox = el("time-box mid", 739, 339, 445, 1, '<div class="label">GAME<br>TIME</div><div class="t" id="time">--:--</div>');
+el("legend mid", 660, 302, 600, 1,
+  '<i style="background:var(--blue)"></i><span>DMG DEALT</span><i style="background:var(--peach)"></i><span>DMG TAKEN</span>');
+const timeBox = el("time-box mid", 739, 339, 445, 1, `<div class="label">${["GAME", "TIME"].map(w => `<div>${[...w].map(c => `<span>${c}</span>`).join("")}</div>`).join("")}</div><div class="t" id="time">--:--</div>`);
 el("mvp-box mid", 680, 462, 560, 1);
 el("mvp-badge mid", 910, 462, 100, 1, '<svg viewBox="0 0 34 24" fill="#fff"><path d="M2 6l8 7 7-11 7 11 8-7-3 16H5z"/></svg><b>MVP</b>');
 const mvpUi = {};
@@ -353,7 +357,7 @@ function render(d) {
     const u = mvpUi[side];
     u.face.innerHTML = img(localUrl(m.hero_image));
     const tag = u.text.querySelector(".mtag");
-    tag.textContent = anyWin ? (t.is_win ? "VICTORY MVP" : "DEFEAT MVP") : "MVP";
+    tag.textContent = anyWin ? (t.is_win ? "VICTORY" : "DEFEAT") : "MVP"; // the middle block already says MVP
     const lose = anyWin && !t.is_win; // losing side's MVP in purple
     tag.className = `mtag ${lose ? "lose" : "win"}`;
     u.face.classList.toggle("lose", lose);

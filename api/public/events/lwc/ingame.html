@@ -94,14 +94,15 @@
     background: radial-gradient(circle, #1b2333, #080c16); box-shadow: 0 0 0 3px #d6dde6, 0 0 0 5px #1f6fd1;
   }
   .tlogo.has-logo .badge { display: none; }
-  .stats { top: 58px; width: 300px; height: 30px; display: flex; justify-content: center; align-items: center; gap: 13px; }
+  /* 276 px, not 300: keeps a clear gap before the kills; fitStats() shrinks the figures when they still don't fit */
+  .stats { top: 58px; width: 276px; height: 30px; display: flex; justify-content: center; align-items: center; gap: 13px; font-size: 27px; }
   .stats.side-2 { flex-direction: row-reverse; } /* mirrored: gold sits next to the middle on both sides */
   /* white on orange: blue on orange is too close in brightness to read on a stream */
-  .stat { display: flex; align-items: center; gap: 5px; font-size: 27px; line-height: 1; color: #fff; white-space: nowrap;
+  .stat { display: flex; align-items: center; gap: 5px; font-size: inherit; line-height: 1; color: #fff; white-space: nowrap;
     text-shadow: 0 1px 3px rgba(60, 20, 0, .45); transform-origin: center; }
   .stat i { opacity: .9; }
   .stat i { display: block; color: #fff; flex: none; }
-  .tname { top: 14px; width: 300px; text-align: center; font-size: 31px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
+  .tname { top: 14px; width: 276px; text-align: center; font-size: 31px; line-height: 1.05; white-space: nowrap; text-transform: uppercase; overflow: hidden; }
   /* moments: kills pop, an objective taken flashes, the gold lead glides to the side ahead */
   .kills.pop { animation: killPop .7s cubic-bezier(.2, .9, .3, 1.3); }
   @keyframes killPop {
@@ -293,12 +294,12 @@ for (const side of [1, 2]) {
   el("tbox grid hud", 333, 0, 141, side, '<div class="line" style="top:11px"></div><div class="line" style="top:119px"></div>');
   bracket([[465, 42, 24, 12], [465, 54, 12, 12]], side, "hud");
   ui[side].logo = el("tlogo hud", 355, 18, 96, side, '<img alt=""><div class="badge"></div>');
-  ui[side].stats = el("stats hud", 490, 58, 300, side, // name on top, stats under it
+  ui[side].stats = el("stats hud", 490, 58, 276, side, // name on top, stats under it
     `<div class="stat">${icon("turtle", 25, 24)}<span data-k="turtle">0</span></div>` +
     `<div class="stat">${icon("tower", 17, 25)}<span data-k="tower">0</span></div>` +
     `<div class="stat">${icon("lord", 21, 27)}<span data-k="lord">0</span></div>` +
     `<div class="stat">${icon("gold", 29, 26)}<span data-k="gold">0</span></div>`);
-  ui[side].name = el("tname wide hud", 490, 14, 300, side);
+  ui[side].name = el("tname wide hud", 490, 14, 276, side);
   ui[side].kills = el("kills hud", 787, 6, 96, side, "0");
   ui[side].dots = el("dots hud", 787, 105, 102, side);
 }
@@ -472,6 +473,15 @@ for (const side of [1, 2]) {
 }
 
 // ---------- fitting helpers ----------
+// Turtles / towers / lords / gold on one line inside their box: smaller gaps first, then smaller figures
+function fitStats(box) {
+  const kids = [...box.children];
+  const need = gap => kids.reduce((w, k) => w + k.offsetWidth, 0) + gap * (kids.length - 1);
+  for (let size = 27; size >= 20; size--) {
+    box.style.fontSize = `${size}px`;
+    for (const gap of [13, 9]) { box.style.gap = `${gap}px`; if (need(gap) <= box.clientWidth) return; }
+  }
+}
 function shrink(e, base, min) {
   e.style.fontSize = `${base}px`;
   for (let s = base; s > min && (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1); s -= 1) e.style.fontSize = `${s - 1}px`;
@@ -535,6 +545,8 @@ function render(d) {
     // team gold = the players' gold added up (the team figure from the game is shortened, e.g. "31.3k")
     const goldSum = (t.players || []).reduce((n, p) => n + (Number(p.gold) || 0), 0);
     setText(u.stats.querySelector('[data-k="gold"]'), kGold(goldSum || t.money || 0));
+    const statsKey = u.stats.textContent;
+    if (u.stats.dataset.fit !== statsKey) { u.stats.dataset.fit = statsKey; fitStats(u.stats); }
     const name = t.name || t.short || (side === 1 ? "BLUE SIDE" : "RED SIDE");
     if (u.name.dataset.full !== name) {
       u.name.dataset.full = name;
@@ -544,6 +556,10 @@ function render(d) {
     }
     if (rendered && Number(t.kills ?? 0) > Number(u.kills.textContent || 0)) replay(u.kills, "pop");
     setText(u.kills, pad2(t.kills ?? 0));
+    if (u.kills.dataset.len !== String(u.kills.textContent.length)) { // 100+ kills: smaller, inside its box
+      u.kills.dataset.len = u.kills.textContent.length;
+      shrink(u.kills, 86, 56);
+    }
     const lg = u.logo, lgImg = lg.querySelector("img"), logoUrl = localUrl(t.logo);
     lg.querySelector(".badge").textContent = (t.short || t.name || "").slice(0, 3).toUpperCase();
     if (lg.dataset.url !== logoUrl) {
