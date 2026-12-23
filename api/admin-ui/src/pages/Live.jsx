@@ -641,6 +641,8 @@ function RoundSection({ toast, scores, resetScores }) {
   const [match, setMatch] = useState("");
   const [game, setGame] = useState("");
   const [caster, setCaster] = useState("");
+  const [itemBuild, setItemBuild] = useState(false);
+  const [ibBusy, setIbBusy] = useState(false);
   const savedCaster = useRef("");
   const init = useRef(false);
   const prevBo = useRef(null);
@@ -665,8 +667,9 @@ function RoundSection({ toast, scores, resetScores }) {
 
   async function load() {
     try {
-      const { rounds: rr, current, caster: c } = await api("/api/rounds");
+      const { rounds: rr, current, caster: c, item_build: ib } = await api("/api/rounds");
       setRounds(rr);
+      setItemBuild(!!ib);
       if (!init.current) {
         setCaster(c || "");
         savedCaster.current = c || "";
@@ -711,6 +714,19 @@ function RoundSection({ toast, scores, resetScores }) {
     const g = boChanged ? "1" : autoGame;
     setGame(g);
     await saveRound(id, match, g);
+  }
+
+  async function toggleItemBuild() {
+    setIbBusy(true);
+    try {
+      const r = await api("/api/item-build", { method: "POST", body: { on: !itemBuild } });
+      setItemBuild(!!r.item_build);
+      toast.ok(r.item_build ? "Item build ON" : "Item build OFF");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setIbBusy(false);
+    }
   }
 
   async function saveCaster() {
@@ -815,6 +831,22 @@ function RoundSection({ toast, scores, resetScores }) {
           }}
           className="h-full w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
         />
+      </div>
+      {/* shows / hides the ITEM BUILD panel on the Winter Clash in-game HUD */}
+      <div className="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
+        <div className="text-sm">
+          <span className="font-semibold">Item build</span>
+          <span className="ml-2 text-xs text-muted-foreground">panel on the in-game HUD (Winter Clash)</span>
+        </div>
+        <Button
+          size="sm"
+          disabled={ibBusy}
+          variant={itemBuild ? "default" : "outline"}
+          onClick={toggleItemBuild}
+          className="min-w-24 font-bold"
+        >
+          {itemBuild ? "ON · Hide" : "OFF · Show"}
+        </Button>
       </div>
     </div>
   );

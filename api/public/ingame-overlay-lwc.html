@@ -11,12 +11,13 @@
   Each row has a see-through window where the game draws that hero's HP bar, so the live HP shows through.
   Top: team logo, turtles / towers / lords / gold, team name, kills, series wins, game time, event logo;
   frame around the minimap (top left); round + match + best-of, PRESENTED BY unitel and the casters (top right).
-  ITEM BUILD panel (bottom): each player's hero, 6 items and gold. It covers the game, so it has its own URL
-  to put on a second vMix input and switch on when needed.
+  ITEM BUILD panel (bottom): each player's hero, 6 items and gold. It covers the game, so it only shows when the
+  Item build button on the Live page is on (or on its own URL, ?part=items, for a second vMix input).
 
   URL options:
-    ?part=items      only the ITEM BUILD panel (second vMix input)
-    ?part=all        HUD and ITEM BUILD panel together
+    (default)        HUD; the ITEM BUILD panel slides in / out with the Item build button on the Live page
+    ?part=items      only the ITEM BUILD panel, always shown (if you'd rather switch it in vMix)
+    ?part=all        HUD and ITEM BUILD panel, always shown
     ?caster=NAMES    the casters' names instead of the ones typed on the Live page (shown as "CASTER NAMES");
                      no names anywhere = no caster bar
     ?round=TEXT      the title top right instead of the round picked on the Live page
@@ -48,8 +49,10 @@
       linear-gradient(90deg, rgba(40, 60, 90, .2) 2px, transparent 2px);
     background-size: 34px 34px;
   }
-  .hud, .items-panel { transition: opacity .4s; }
-  body.part-items .hud, body.part-hud .items-panel { display: none; }
+  body.part-items .hud { display: none; }
+  /* on the HUD the ITEM BUILD panel comes and goes with the Live page's Item build button */
+  .items-panel { transition: opacity .45s ease, transform .6s cubic-bezier(.16, 1, .3, 1); }
+  body.part-hud:not(.ib-on) .items-panel { opacity: 0; transform: translateY(60px); }
 
   /* ---------- minimap frame (top left) ---------- */
   .map-frame { left: 0; top: 0; width: 337px; height: 340px; border: 5px solid var(--orange); border-top-width: 4px; border-right-width: 4px; }
@@ -462,6 +465,7 @@ let rendered = false; // no pops / flashes on the first picture
 function render(d) {
   const teams = d.teams || [];
   const mi = d.match_info || {};
+  document.body.classList.toggle("ib-on", !!d.item_build || params.get("items") === "1");
   setText(document.getElementById("time"), d.game_time || "00:00");
   spawnState = { at: Date.now(), turtle: Number(d.turtle_spawn) || 0, lord: Number(d.lord_spawn) || 0 };
   tickSpawn();

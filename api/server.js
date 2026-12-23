@@ -387,7 +387,8 @@ function buildSlimVmix(data, picks, bans, view) {
     // match_info: round / match / best-of from the Live page, for the in-game HUD
     // seconds until the turtle / lord (re)spawns, 0 = up or not coming (LWC in-game HUD)
     const spawn = { turtle_spawn: d.tortoise_left_time || 0, lord_spawn: d.lord_left_time || 0 };
-    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, ...spawn, teams: teamsWithMeta, match_info: matchInfo() };
+    // item_build: the ITEM BUILD panel switched on from the Live page (LWC in-game HUD)
+    return { state: d.state || "", game_time, roomname: d.roomname || "", ...center, ...objectives, ...spawn, item_build: !!settings.item_build, teams: teamsWithMeta, match_info: matchInfo() };
   }
   // /ingamev2 — flat data for vMix (left = camp 1, right = camp 2), no nested arrays
   if (view === "ingamev2") {
@@ -1763,7 +1764,7 @@ app.delete(["/api/themes/:id/logo", "/api/themes/:id/background"], liveOnly, (re
 
 // ------------------- rounds (stages shared across tournaments; the Live page picks the current one) -------------------
 app.get("/api/rounds", (req, res) => {
-  res.json({ rounds: store.rounds.list(), current: settings.round || { id: null, match: "", game: "" }, caster: settings.caster || "" });
+  res.json({ rounds: store.rounds.list(), current: settings.round || { id: null, match: "", game: "" }, caster: settings.caster || "", item_build: !!settings.item_build });
 });
 
 app.post("/api/rounds", liveOnly, (req, res) => {
@@ -1792,6 +1793,13 @@ app.post("/api/caster", liveOnly, (req, res) => {
   settings.caster = String(req.body?.caster ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   saveSettings();
   res.json({ caster: settings.caster });
+});
+
+// ITEM BUILD panel on the LWC in-game HUD, switched on / off from the Live page
+app.post("/api/item-build", liveOnly, (req, res) => {
+  settings.item_build = !!req.body?.on;
+  saveSettings();
+  res.json({ item_build: settings.item_build });
 });
 
 // The Live page sets the current round + match/game counters that feed the overlays
