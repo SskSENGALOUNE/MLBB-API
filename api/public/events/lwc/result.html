@@ -56,12 +56,12 @@
   .tlogo.has-logo .badge { display: none; }
   /* team name: both sides the same size (the longer name sets it), long names on two lines */
   .tname { top: 18px; width: 250px; height: 102px; display: flex; align-items: flex-end; font-size: 60px; line-height: 1; text-transform: uppercase; overflow: hidden; }
-  .tname.right { justify-content: flex-end; }
+  .tname, .tname.right { justify-content: center; text-align: center; } /* centred between the team logo and the event logo */
   .tname span { white-space: nowrap; }
   .tname.wrap span { white-space: normal; }
   /* series pips under the name: one bar per win needed (Bo3 -> 2), filled blue from the outer edge as the
      team wins (the +/- buttons on the admin Live page), like the draft page */
-  .pips { top: 132px; width: 250px; height: 14px; display: flex; gap: 5px; justify-content: flex-end; }
+  .pips { top: 132px; width: 250px; height: 14px; display: flex; gap: 5px; justify-content: center; }
   .pips.side-2 { flex-direction: row-reverse; }
   .pip { width: 42px; height: 14px; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); transition: background .4s; }
   .pip.won { background: var(--blue); }
@@ -174,8 +174,8 @@ for (const side of [1, 2]) {
   // DEFEAT / VICTORY, team logo, team name (the name hugs the middle)
   ui[side].result = el("result band-item", 44, 50, 360, side); // between the screen edge and the team logo
   ui[side].logo = el("tlogo band-item", 398, 37, 134, side, '<img alt=""><div class="badge"></div>');
-  ui[side].name = el(`tname band-item ${side === 1 ? "right" : ""}`, 563, 18, 250, side); // sits on the pips
-  ui[side].pips = el("pips band-item", 563, 132, 250, side); // series wins, under the name
+  ui[side].name = el(`tname band-item ${side === 1 ? "right" : ""}`, 572, 18, 250, side); // sits on the pips; centred in the gap between the two logos
+  ui[side].pips = el("pips band-item", 572, 132, 250, side); // series wins, under the name
 }
 const evLogo = document.createElement("img");
 evLogo.className = "abs event-logo band-item";
