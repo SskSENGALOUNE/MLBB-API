@@ -248,7 +248,7 @@ document.body.classList.add(`part-${part}`);
 if (params.get("bg") === "1") document.body.classList.add("bg");
 if (params.get("map") === "0") document.body.classList.add("no-map");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
-const POLL_MS = 1000;
+const POLL_MS = 500;
 // Gold in thousands (36.3K): it changes far less often than the exact figure, so it doesn't flicker
 const kGold = n => {
   const v = Number(n);
@@ -307,16 +307,51 @@ const spawnEl = {
   turtle: el("spawn hud", 795, 131, 96, 1, `${icon("turtle", 22, 21)}<span></span>`),
   lord: el("spawn hud", 795, 131, 96, 2, `${icon("lord", 18, 23)}<span></span>`)
 };
-let spawnState = { at: 0, turtle: 0, lord: 0 };
-function tickSpawn() {
-  const gone = (Date.now() - spawnState.at) / 1000;
+// A seconds count that ticks on its own between /ingame updates. The game's numbers arrive in uneven
+// steps (one second, then none, then two), so showing them as they come skips and repeats seconds; this
+// shows every second once. dir 1 counts up (game time), -1 down (respawns).
+//   set(sec, running)  a number from /ingame; not running: show it as it is (paused, ended)
+//   get()              the second to show now
+function smoothCount(dir, now = () => performance.now()) {
+  let base = null, at = 0, last = null, lastAt = 0, shown = null, running = false;
+  const guess = t => base + dir * Math.floor((t - at) / 1000);
+  return {
+    set(sec, run) {
+      const t = now();
+      const fresh = sec !== last;
+      if (fresh) lastAt = t;
+      last = sec;
+      running = run;
+      const g = base === null ? null : guess(t);
+      if (!run || g === null || Math.abs(sec - g) >= 3) { base = sec; at = t; shown = null; return; } // a jump: take it
+      if (dir * (sec - g) > 0) { base = sec; at = t; return; } // the game is ahead of us: catch up now
+      // we're ahead of the game: tick a little later from now on (no step back on screen)
+      if (fresh && sec !== g) at += 100;
+    },
+    get() {
+      if (base === null) return 0;
+      if (!running) return base;
+      const t = now();
+      if (t - lastAt > 3000) return (shown = last); // the same number for 3 s: paused
+      let v = guess(t);
+      v = dir > 0 ? Math.min(v, last + 1) : Math.max(v, last - 1, 0); // never more than a second past the game
+      if (shown !== null && t - lastAt < 3000) v = dir > 0 ? Math.max(v, shown) : Math.min(v, shown); // never back
+      return (shown = v);
+    },
+  };
+}
+const mmss = n => `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
+const toSec = t => { const m = /^(\d+):(\d\d)$/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+const clock = { time: smoothCount(1), turtle: smoothCount(-1), lord: smoothCount(-1) };
+function tickClocks() {
+  setText(document.getElementById("time"), mmss(clock.time.get()));
   for (const k of ["turtle", "lord"]) {
-    const left = Math.ceil((spawnState[k] || 0) - gone);
+    const left = clock[k].get();
     spawnEl[k].classList.toggle("on", left > 0);
-    if (left > 0) setText(spawnEl[k].querySelector("span"), `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}`);
+    if (left > 0) setText(spawnEl[k].querySelector("span"), mmss(left));
   }
 }
-setInterval(tickSpawn, 250);
+setInterval(tickClocks, 100);
 
 // top right
 el("info hud", 1587, 0, 333);
@@ -459,9 +494,14 @@ function render(d) {
   const teams = d.teams || [];
   const mi = d.match_info || {};
   document.body.classList.toggle("ib-on", !!d.item_build || params.get("items") === "1");
-  setText(document.getElementById("time"), d.game_time || "00:00");
-  spawnState = { at: Date.now(), turtle: Number(d.turtle_spawn) || 0, lord: Number(d.lord_spawn) || 0 };
-  tickSpawn();
+  const playing = d.state !== "end";
+  const sec = toSec(d.game_time);
+  clock.time.set(sec, playing && sec > 0);
+  for (const k of ["turtle", "lord"]) {
+    const left = Number(d[`${k}_spawn`]) || 0;
+    clock[k].set(left, playing && left > 0);
+  }
+  tickClocks();
   for (const side of [1, 2]) {
     const t = teams.find(x => x.campid === side) || teams[side - 1] || {};
     const u = ui[side];
