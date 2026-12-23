@@ -56,12 +56,14 @@
 
   /* ---------- minimap frame (top left) ---------- */
   .map-frame { left: 0; top: 0; width: 337px; height: 340px; border: 5px solid var(--orange); border-top-width: 4px; border-right-width: 4px; }
-  .map-corner { width: 60px; height: 60px; background: var(--orange); }
+  .map-corner { background: var(--orange); }
+  .map-corner.tl { width: 64px; height: 64px; }
+  .map-corner.br { width: 70px; height: 70px; }
   .map-corner.tl { left: 0; top: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
-  .map-corner.br { left: 277px; top: 280px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
-  .map-corner i { position: absolute; width: 22px; height: 26px; color: #fff; }
-  .map-corner.tl i { left: 6px; top: 9px; }
-  .map-corner.br i { left: 31px; top: 30px; }
+  .map-corner.br { left: 267px; top: 270px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .map-corner i { position: absolute; width: 38px; height: 38px; color: #fff; }
+  .map-corner.tl i { left: -2px; top: 2px; }
+  .map-corner.br i { left: 32px; top: 33px; width: 32px; height: 32px; }
   body.no-map .map { display: none; }
 
   /* blue L brackets: .br-v = the upright part, .br-h = the flat part */
@@ -269,8 +271,8 @@ const icon = (key, w, h) => `<i class="mask" style="--m:url('assets/icon-${key}.
 // ---------- HUD ----------
 // minimap frame
 el("map map-frame hud", 0, 0, 337);
-el("map map-corner tl hud", 0, 0, 60, 1, '<i class="mask" style="--m:url(\'/images/lanes/gold.png\')"></i>');
-el("map map-corner br hud", 277, 280, 60, 1, '<i class="mask" style="--m:url(\'/images/lanes/exp.png\')"></i>');
+el("map map-corner tl hud", 0, 0, 64, 1, '<i class="mask" style="--m:url(\'/images/lanes/gold.png\')"></i>');
+el("map map-corner br hud", 267, 270, 70, 1, '<i class="mask" style="--m:url(\'/images/lanes/exp.png\')"></i>');
 bracket([[337, 324, 15, 31], [320, 340, 32, 15]], 1, "map hud");
 
 el("band hud", 333, 0, 1254);
