@@ -1376,7 +1376,8 @@ app.post("/api/registry/teams/:id/import", (req, res) => {
     const existing = store.players.get(game_id);
     if (existing && existing.team_id && existing.team_id !== id) { errors.push(duplicatePlayerMessage(existing)); continue; }
     // lane / role: an empty cell (or an old file without these columns) keeps what the player has
-    const p = { game_id, name };
+    const p = { game_id };
+    if (name) p.name = name; // an empty name cell keeps the name the player has
     const laneText = String(row.lane ?? "").trim();
     if (laneText) {
       const lane = importLane(laneText);

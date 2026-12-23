@@ -122,3 +122,12 @@ test("import: the file's starters win whatever the row order; empty cells keep v
   assert.equal(by["5004"].sub, 1);
   assert.equal(by["5005"].sub, 1); assert.equal(by["5005"].lane, "gold");
 });
+
+test("import: an empty name keeps the player's name", () => {
+  const team = store.teams.save({ name: "Names", short: "NMS" });
+  store.players.upsert("6001", { name: "Kept", team_id: team.id });
+  store.players.importRows(team.id, [{ game_id: "6001", name: "" }, { game_id: "6002", name: "" }]);
+  assert.equal(store.players.get("6001").name, "Kept");
+  assert.equal(store.players.get("6002").name, ""); // a new player may come without a name
+  assert.equal(store.players.get("6002").team_id, team.id);
+});

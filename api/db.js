@@ -443,7 +443,8 @@ const players = {
       const taken = new Set(), twice = [];
       const starters = [];
       for (const r of rows) {
-        const fields = { name: r.name, team_id: teamId };
+        const fields = { team_id: teamId };
+        if (r.name) fields.name = r.name; // an empty name keeps the current one
         if (r.lane !== undefined) fields.lane = r.lane;
         if (r.sub !== undefined) fields.sub = r.sub;
         const p = players.upsert(r.game_id, fields);
