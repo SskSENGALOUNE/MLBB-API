@@ -16,6 +16,7 @@
 
   URL options:
     (default)        HUD; the ITEM BUILD panel slides in / out with the Item build button on the Live page
+    ?part=hud        HUD only, never the ITEM BUILD panel (with ?part=items as a second vMix input)
     ?part=items      only the ITEM BUILD panel, also in / out with the Item build button (a second vMix input)
     ?part=items&items=1   only the ITEM BUILD panel, always shown (to switch it in vMix instead)
     ?part=all        HUD and ITEM BUILD panel, always shown
@@ -51,6 +52,7 @@
     background-size: 34px 34px;
   }
   body.part-items .hud { display: none; }
+  body.no-items .items-panel { display: none; }
   /* the ITEM BUILD panel comes and goes with the Live page's Item build button (not with ?part=all) */
   .items-panel { transition: opacity .45s ease, transform .6s cubic-bezier(.16, 1, .3, 1); }
   body:is(.part-hud, .part-items):not(.ib-on) .items-panel { opacity: 0; transform: translateY(60px); }
@@ -246,6 +248,7 @@
 const { params, localUrl } = Overlay;
 const part = ["items", "all"].includes(params.get("part")) ? params.get("part") : "hud";
 document.body.classList.add(`part-${part}`);
+if (params.get("part") === "hud") document.body.classList.add("no-items"); // the panel is on its own input
 if (params.get("bg") === "1") document.body.classList.add("bg");
 if (params.get("map") === "0") document.body.classList.add("no-map");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");

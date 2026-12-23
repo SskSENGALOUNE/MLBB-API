@@ -12,6 +12,11 @@
       "demo": "ingame?demo=1&part=all&bg=1"
     },
     {
+      "label": "In-game HUD, no item build",
+      "path": "ingame?part=hud",
+      "demo": "ingame?demo=1&part=hud&bg=1"
+    },
+    {
       "label": "Item build only",
       "path": "ingame?part=items",
       "demo": "ingame?demo=1&part=items&bg=1"
