@@ -11,7 +11,8 @@
   TURTLE SLAIN and LORD SPAWN show only the first time in a game; LORD SLAIN and TURTLE SPAWN every time.
   A SLAIN banner gets a box at the end of the orange bar with the logo of the team that took it (its short
   name when it has no logo); the banner then moves left to stay in the middle. SPAWN banners have no box.
-  Several at once wait their turn. A new game (other room or teams) starts from its own counts.
+  Several at once wait their turn. A new game starts from its own counts: another room or teams, the game
+  time going back, a turtle / lord count going down, or play after the end (game 2 of the same two teams).
 
   URL options:
     ?demo=1         the four banners in turn, no game needed
@@ -220,7 +221,8 @@ function pump() {
 }
 
 // ---------- watch /ingame ----------
-let prev = null; // { game, counts: { campid: { tortoise, lord } }, turtle, lord, done: Set of first-only kinds shown }
+let prev = null; // { game, time, state, counts: { campid: { tortoise, lord } }, turtle, lord, done: Set of first-only kinds shown }
+const toSec = t => { const m = /^(\d+):(\d\d)$/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
 function fire(kind, team) {
   if (FIRST_ONLY.includes(kind)) {
     if (prev.done.has(kind)) return;
@@ -239,14 +241,21 @@ function check(d) {
     preloadLogo(t);
   }
   const turtle = Number(d.turtle_spawn) || 0, lord = Number(d.lord_spawn) || 0;
-  if (!prev || prev.game !== game) {
+  const time = toSec(d.game_time), state = d.state || "";
+  // the live room name is often empty, so the next game of the same two teams has the same key:
+  // a clock going back, counts going down or play after the end also mean a new game
+  const newGame = !prev || prev.game !== game
+    || time < prev.time - 5
+    || Object.keys(counts).some(c => prev.counts[c] && (counts[c].tortoise < prev.counts[c].tortoise || counts[c].lord < prev.counts[c].lord))
+    || (prev.state === "end" && state !== "end");
+  if (newGame) {
     // new game (or the page opened mid-game): just take its counts. A turtle or lord already
     // slain means the first turtle kill / the first lord are behind us.
     const done = new Set();
     const sum = f => Object.values(counts).reduce((n, c) => n + c[f], 0);
     if (sum("tortoise") > 0) done.add("turtle");
     if (sum("lord") > 0) done.add("lord-spawn");
-    prev = { game, counts, turtle, lord, done };
+    prev = { game, time, state, counts, turtle, lord, done };
     return;
   }
   for (const c of Object.keys(counts)) {
@@ -262,7 +271,7 @@ function check(d) {
     if (turtle === 0 && prev.turtle > 0 && prev.turtle <= 6) fire("turtle-spawn");
     if (lord === 0 && prev.lord > 0 && prev.lord <= 6) fire("lord-spawn");
   }
-  Object.assign(prev, { counts, turtle, lord });
+  Object.assign(prev, { time, state, counts, turtle, lord });
 }
 
 Overlay.fit(stage);
