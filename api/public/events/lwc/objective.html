@@ -5,20 +5,20 @@
 <title>Turtle / Lord — Unitel Legendary Winter Clash</title>
 <!--
   TURTLE / LORD banner for UNITEL LEGENDARY WINTER CLASH 2026 (1920x1080, transparent, vMix Web Browser input
-  over the game). Watches /ingame and shows, bottom centre, for a few seconds:
-    TURTLE SLAIN / LORD SLAIN   when a team's turtle / lord count goes up
-    TURTLE SPAWN / LORD SPAWN   when the turtle / lord respawn countdown reaches 0
-  TURTLE SLAIN and LORD SPAWN show only the first time in a game; LORD SLAIN and TURTLE SPAWN every time.
+  over the game). Watches /ingame and shows, bottom centre, for 3 seconds:
+    TURTLE SLAIN / LORD SLAIN   every time a team's turtle / lord count goes up
+  A spawn is shown on the HUD instead ("UP" blinks where its countdown was). The SPAWN banners are still here:
+    TURTLE SPAWN / LORD SPAWN   when the turtle / lord respawn countdown reaches 0 (with ?spawn=1)
   A SLAIN banner gets a box at the end of the orange bar with the logo of the team that took it (its short
   name when it has no logo); the banner then moves left to stay in the middle. SPAWN banners have no box.
   Several at once wait their turn. A new game starts from its own counts: another room or teams, the game
   time going back, a turtle / lord count going down, or play after the end (game 2 of the same two teams).
 
   URL options:
-    ?demo=1         the four banners in turn, no game needed
+    ?demo=1         the banners in turn, no game needed (with ?spawn=1 the SPAWN ones too)
     ?test=turtle | lord | turtle-spawn | lord-spawn   that banner once (repeat with a reload)
-    ?spawn=0        no SPAWN banners (only SLAIN)
-    ?first=0        TURTLE SLAIN and LORD SPAWN every time too, not only the first
+    ?spawn=1        SPAWN banners as well
+    ?first=1        TURTLE SLAIN and LORD SPAWN only the first time in a game
     ?sponsor=0      hide the "PRESENTED BY unitel" box
     ?team=0         no team logo box
     ?bg=1           dark background, to look at it in a normal browser
@@ -142,12 +142,12 @@ const { params } = Overlay;
 if (params.get("bg") === "1") document.body.classList.add("bg");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
 const POLL_MS = 500;
-const SHOW_MS = 4200; // on screen, before it goes out
+const SHOW_MS = 3000; // on screen, before it goes out
 const OUT_MS = 450;
-const SPAWN_ON = params.get("spawn") !== "0";
+const SPAWN_ON = params.get("spawn") === "1";
 const TEAM_ON = params.get("team") !== "0";
-// shown only the first time in a game (the rest show every time)
-const FIRST_ONLY = params.get("first") === "0" ? [] : ["turtle", "lord-spawn"];
+// ?first=1: these only the first time in a game
+const FIRST_ONLY = params.get("first") === "1" ? ["turtle", "lord-spawn"] : [];
 
 const KINDS = {
   "turtle":       { name: "TURTLE", word: "SLAIN", art: "turtle" },
@@ -284,7 +284,7 @@ Overlay.fonts(['400 100px "Anton"', '900 16px "Archivo"']).then(() => {
       const d = Array.isArray(j) ? j[0] : j;
       if (d && d.teams && d.teams.length) { demoTeams = d.teams; demoTeams.forEach(preloadLogo); }
     }).catch(() => {}).finally(() => {
-      const order = ["turtle", "turtle-spawn", "lord", "lord-spawn"];
+      const order = SPAWN_ON ? ["turtle", "turtle-spawn", "lord", "lord-spawn"] : ["turtle", "lord"];
       let i = 0;
       const next = () => { const n = i++; enqueue(order[n % order.length], demoTeams[Math.floor(n / 2) % demoTeams.length]); };
       next();

@@ -220,11 +220,16 @@
   .igold { width: 95px; height: 38px; display: flex; align-items: center; font-size: 26px; color: var(--blue); white-space: nowrap; }
   .igold:not(.side-2) { justify-content: flex-end; }
   .igold.side-2 { flex-direction: row-reverse; justify-content: flex-end; }
-  /* turtle / lord respawn countdowns, either side of the game time (hidden when up) */
+  /* turtle / lord respawn countdowns, either side of the game time (hidden when up; "UP" blinks for 5 s
+     when one runs out) */
   .spawn { top: 131px; width: 96px; height: 34px; background: rgba(10, 20, 34, .92); border-bottom: 3px solid var(--orange);
     display: none; align-items: center; justify-content: center; gap: 7px; font-size: 22px; line-height: 1; }
   .spawn.on { display: flex; }
   .spawn i { color: var(--orange); flex: none; }
+  .spawn.up { background: var(--orange); border-bottom-color: #fff; animation: upBlink .5s steps(1) infinite; }
+  .spawn.up i { color: #fff; }
+  .spawn.up span { letter-spacing: 1px; }
+  @keyframes upBlink { 50% { background: rgba(10, 20, 34, .92); border-bottom-color: var(--orange); } }
   /* gold gap per lane, in the middle of each row: the arrow points to the side that is ahead */
   .ldiff { width: 130px; height: 55px; display: grid; place-items: center; font-size: 26px; white-space: nowrap; }
   .ldiff span { position: relative; }
@@ -347,12 +352,23 @@ function smoothCount(dir, now = () => performance.now()) {
 const mmss = n => `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
 const toSec = t => { const m = /^(\d+):(\d\d)$/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
 const clock = { time: smoothCount(1), turtle: smoothCount(-1), lord: smoothCount(-1) };
+const UP_MS = 5000;
+const spawnLeft = { turtle: 0, lord: 0 }, upUntil = { turtle: 0, lord: 0 };
+let playing = false;
 function tickClocks() {
   setText(document.getElementById("time"), mmss(clock.time.get()));
+  const now = Date.now();
   for (const k of ["turtle", "lord"]) {
     const left = clock[k].get();
-    spawnEl[k].classList.toggle("on", left > 0);
+    // a countdown that ran out in play (not a jump to 0, e.g. a new game): it's up
+    if (left === 0 && spawnLeft[k] > 0 && spawnLeft[k] <= 3 && playing) upUntil[k] = now + UP_MS;
+    if (left > 0 || !playing) upUntil[k] = 0;
+    spawnLeft[k] = left;
+    const up = now < upUntil[k];
+    spawnEl[k].classList.toggle("on", left > 0 || up);
+    spawnEl[k].classList.toggle("up", up);
     if (left > 0) setText(spawnEl[k].querySelector("span"), mmss(left));
+    else if (up) setText(spawnEl[k].querySelector("span"), "UP");
   }
 }
 setInterval(tickClocks, 100);
@@ -499,7 +515,7 @@ function render(d) {
   const mi = d.match_info || {};
   // ?items=1, or the demo of the panel on its own: always shown
   document.body.classList.toggle("ib-on", !!d.item_build || params.get("items") === "1" || (part === "items" && params.has("demo")));
-  const playing = d.state !== "end";
+  playing = d.state !== "end";
   const sec = toSec(d.game_time);
   clock.time.set(sec, playing && sec > 0);
   for (const k of ["turtle", "lord"]) {
