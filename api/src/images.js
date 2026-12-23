@@ -51,7 +51,8 @@ module.exports = function createImages({ root, port, host }) {
     20160: "Arrival",
     20190: "Vengeance",
     20080: "Purify",
-    // Execute, Aegis IDs unknown — add when seen in game /postdata
+    20060: "Aegis", // seen in game (DOBACKEND, Gord, 23 Dec 2026)
+    // Execute, Flameshot IDs unknown — add when seen in game /postdata (20150 is one of them: seen on Hanabi, Karina, Nana)
   };
   function getSpellImage(skillId) {
     if (!skillId) return "";
