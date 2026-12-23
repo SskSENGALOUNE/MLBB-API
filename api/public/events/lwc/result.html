@@ -40,7 +40,9 @@
     background:
       linear-gradient(rgba(40, 60, 90, .22) 2px, transparent 2px) 0 0 / 40px 40px,
       linear-gradient(90deg, rgba(40, 60, 90, .22) 2px, transparent 2px) 0 0 / 40px 40px,
-      linear-gradient(90deg, #ff6a00 0%, #f26500 18%, #a04a18 40%, #8f4317 50%, #a04a18 60%, #f26500 82%, #ff6a00 100%);
+      /* as in the design: orange at the outer edges, dark navy under the team names, an icy blue glow behind the event logo */
+      radial-gradient(ellipse 230px 150px at 50% 50%, rgba(20, 130, 185, .75), rgba(20, 110, 160, .35) 55%, transparent 100%),
+      linear-gradient(90deg, #f75e03 0%, #cc5410 8%, #9a4417 17%, #4b3a33 25%, #2a2e31 33%, #23313a 40%, #1d4a62 46%, #1d4a62 54%, #23313a 60%, #2a2e31 67%, #4b3a33 75%, #9a4417 83%, #cc5410 92%, #f75e03 100%);
   }
   .result { font: 400 104px/1 "Anton", "Oswald", sans-serif; white-space: nowrap; text-align: center; width: 360px; top: 42px; }
   .result span { display: inline-block; transform-origin: center; }
