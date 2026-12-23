@@ -213,7 +213,9 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "เข้าสู่ระบบไม่สำเร็จ");
-      location.href = "/admin";
+      // back to the page that sent here (only pages of this site the server allows)
+      const next = new URLSearchParams(location.search).get("next");
+      location.href = ["/admin", "/endpoints"].includes(next) ? next : "/admin";
     } catch (err) {
       showError(err.message);
       $("password").value = "";

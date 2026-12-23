@@ -976,8 +976,12 @@ function noteLoginFail(ip) {
   else f.count++;
 }
 
+// Where to go after logging in: ?next= when it is a page of this site (/endpoints), else the admin
+const LOGIN_NEXT = new Set(["/admin", "/endpoints"]);
+const loginNext = req => (LOGIN_NEXT.has(String(req.query.next || "")) ? String(req.query.next) : "/admin");
+
 app.get("/login", (req, res) => {
-  if (!authEnabled() || readSession(req)) return res.redirect("/admin");
+  if (!authEnabled() || readSession(req)) return res.redirect(loginNext(req));
   res.sendFile(path.join(__dirname, "public", "login.html"));
 });
 
@@ -1529,8 +1533,10 @@ mountEvents(app, {
   liveOnly,
 });
 
-// Every overlay / demo / JSON URL on one page, by event (general first, then public/events/*)
+// Every overlay / demo / JSON URL on one page, by event (general first, then public/events/*).
+// Logged-in users only (the URLs on it stay open, for vMix); others go to the login page and back.
 app.get("/endpoints", (req, res) => {
+  if (authEnabled() && !readSession(req)) return res.redirect("/login?next=/endpoints");
   const proto = String(req.get("x-forwarded-proto") || req.protocol).split(",")[0].trim();
   const events = listEvents(path.join(__dirname, "public", "events"), settings.events || {});
   res.set("Cache-Control", "no-cache").type("html").send(renderEndpoints(events, `${proto}://${req.get("host")}`));
