@@ -17,8 +17,6 @@
     ?lesf=0     hide the LESF APPROVED logo (top right)
     ?photo=1    show player photos while they pick (off: this event shows the logo instead)
     ?debug=1    poll status at the top
-    ?order=seat cards in seat order (default: by the lane set in the admin, EXP Jungle Mid Roam Gold,
-                outer edge first, so the cards stay put wherever the players sit in the room)
 
   Colours: Unitel blue + orange (this event's own look: event themes don't apply here).
 -->
@@ -463,18 +461,6 @@ function syncTurnTimer(data) {
 }
 setInterval(renderClock, 200);
 
-// Pick cards by lane (the lane set in the admin), EXP outermost -> Gold next to the middle, so a card never
-// moves because of where its player sits. A player with no lane (or a lane taken twice) fills a free card
-// in seat order (/draftv2 sends players in seat order). ?order=seat keeps the plain seat order.
-const LANE_ORDER = ["exp", "jungle", "mid", "roam", "gold"];
-const BY_SEAT = params.get("order") === "seat";
-function cardOrder(players) {
-  if (BY_SEAT) return players;
-  const cards = LANE_ORDER.map(lane => players.find(p => p.lane === lane) || null);
-  const rest = players.filter(p => !cards.includes(p));
-  return cards.map(p => p || rest.shift() || {});
-}
-
 // ---------- render one /draftv2 response ----------
 function render(data) {
   const turn = data.turn;
@@ -489,7 +475,7 @@ function render(data) {
     setTeam(side, team, !!turn && turn.campid === side);
     setDots(side, team.score || 0, bo);
 
-    const players = cardOrder((team.players || []).slice(0, 5));
+    const players = (team.players || []).slice(0, 5); // seat order, as /draftv2 sends them
     slots[side].cards.forEach((slot, i) => {
       const p = players[i] || {};
       setLane(slot, p.lane || "");
