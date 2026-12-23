@@ -61,14 +61,18 @@
   /* ---------- player rows (positions are set by the script; side 2 is the mirror) ---------- */
   .hero { width: 108px; height: 108px; overflow: hidden; background: #111a2e; }
   .hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; display: block; }
-  .item { width: 52px; height: 52px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+  /* items: white square boxes as in the design (the round icons sit inside), so they never read as the round spell */
+  .item { width: 52px; height: 52px; background: #fff; overflow: hidden; }
+  .item:empty { background: rgba(255, 255, 255, .16); } /* empty slot */
   .item img, .spell img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .chip { width: 109px; height: 32px; background: var(--chip); color: var(--navy); display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 21px; }
   .chip .coin { width: 22px; height: 20px; flex: none; color: var(--navy); --m: url("assets/icon-gold.png"); }
   .chip .g { flex: 1; text-align: right; }
   .side-2.chip { flex-direction: row-reverse; }
   .side-2.chip .g { text-align: left; }
-  .spell { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #111a2e; box-shadow: 0 0 0 2px rgba(255, 210, 150, .5); }
+  /* battle spell: a gold-ringed circle (as on the MVP page), apart from the square items */
+  .spell { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #111a2e;
+    box-shadow: 0 0 0 2px #ffd36b, 0 0 8px 2px rgba(255, 190, 80, .45); }
   .kda { width: 126px; font-size: 37px; line-height: 1; white-space: nowrap; }
   .lane { width: 34px; height: 36px; color: var(--orange); }
   .lane.none, .spell:empty { visibility: hidden; } /* lane unknown after the game / no spell */
