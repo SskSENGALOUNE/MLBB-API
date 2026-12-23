@@ -429,12 +429,11 @@ function FontField({ label, hint, value, fallback, fonts, laoFonts = [], disable
 
 // The real overlays with the form's (unsaved) theme: the stats overlay with this event's data, and
 // the end-match + draft overlays in their demo mode
-const TABS = { stats: "Stats", mvp: "MVP", endmatch: "End-match", draft: "Draft", lwc: "Draft (Winter Clash)", hud: "HUD" };
+const TABS = { stats: "Stats", mvp: "MVP", endmatch: "End-match", draft: "Draft", hud: "HUD" };
 const FRAME_SRC = {
   mvp: "/mvp-overlay?demo=1&themepreview=1",
   endmatch: "/endmatch?demo=1&themepreview=1",
   draft: "/draft-overlay-v2?demo=1&themepreview=1",
-  lwc: "/draft-overlay-lwc?demo=1&themepreview=1",
   hud: "/ingame-hud?demo=1&themepreview=1",
 };
 function ThemePreview({ form, theme, tournaments, activeId }) {

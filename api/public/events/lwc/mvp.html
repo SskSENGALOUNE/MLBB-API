@@ -25,7 +25,7 @@
   html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
   /* the background fills the whole window (the 1920x1080 picture is fitted inside it), so a window
      that isn't 16:9 has no black bars; in a 1920x1080 vMix input it's exactly the design */
-  body { background: #000814 url("/lwc/winner-bg.jpg") center / cover no-repeat; }
+  body { background: #000814 url("assets/winner-bg.jpg") center / cover no-repeat; }
   body.no-bg { background: transparent; }
   .stage {
     position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
@@ -168,7 +168,7 @@
     <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
   </div>
 
-  <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="/lwc/unitel.png" alt="unitel"></div></div>
+  <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="assets/unitel.png" alt="unitel"></div></div>
 
   <div class="items-box">
     <div class="orange"></div>
@@ -178,11 +178,11 @@
   <div id="slots"></div>
 </div>
 
+<script src="/events/core.js"></script>
 <script>
-const params = new URLSearchParams(location.search);
+const { params, localUrl } = Overlay;
 if (params.get("bg") === "0") document.body.classList.add("no-bg");
 const POLL_MS = 4000;
-const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
 
 // 6 item slots, 3 x 2 as in the design
 const SLOT_X = [1270, 1418, 1565], SLOT_Y = [735, 877];
@@ -285,9 +285,8 @@ function show(p) {
 }
 
 // The latest finished game's MVP; while a game is on, keep showing the last one
-async function poll() {
-  try {
-    const data = await (await fetch("/win_mvp", { cache: "no-store" })).json();
+function poll() {
+  Overlay.poll("/win_mvp", POLL_MS, data => {
     const r = Array.isArray(data) ? data[0] : null;
     if (r && r.status === "done" && r.mvp_name) {
       show({
@@ -297,25 +296,12 @@ async function poll() {
         items: [1, 2, 3, 4, 5, 6].map(i => localUrl(r[`mvp_item_${i}`]))
       });
     }
-  } catch (e) {
-    // keep what is on screen; try again on the next poll
-  } finally {
-    setTimeout(poll, POLL_MS);
-  }
+  });
 }
 
-function fit() {
-  const stage = document.getElementById("stage");
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
-}
-addEventListener("resize", fit);
-fit();
+Overlay.fit(document.getElementById("stage"));
 
-const fontsReady = document.fonts
-  ? Promise.all([document.fonts.load('400 100px "Anton"'), document.fonts.load('700 100px "Oswald"')]).catch(() => {})
-  : Promise.resolve();
-fontsReady.then(() => {
+Overlay.fonts(['400 100px "Anton"', '700 100px "Oswald"']).then(() => {
   fitWord();
   if (params.has("demo")) {
     show({

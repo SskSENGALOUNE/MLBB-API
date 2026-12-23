@@ -51,6 +51,29 @@ npm test      # unit tests (node --test)
 | `/draft-overlay` | Draft pick/ban overlay (`?demo=1&bg=1` to preview) |
 | `/endmatch` | End-match scoreboard |
 | `/mvp-overlay` | Player of the game |
+| `/events/<event>/<page>` | Overlays made for one event, e.g. `/events/lwc/draft` (see below) |
+
+## Event overlays
+
+An event with a design of its own gets a folder in `public/events/<event>/` (lower-case letters,
+digits and `-`), instead of new routes in `server.js`:
+
+```
+public/events/
+  core.js            shared by all event pages: polling, fit to the window, element placing, fonts
+  lwc/               UNITEL LEGENDARY WINTER CLASH 2026
+    event.json       name + the links listed in Settings > Events (label, path, demo)
+    draft.html       served at /events/lwc/draft
+    ingame.html      /events/lwc/ingame (?part=items for the item build only)
+    result.html, winner.html, mvp.html
+    assets/          its pictures; pages load them as "assets/x.png"
+```
+
+Every page reads the same data endpoints (`/draftv2`, `/ingame`, `/postdata`, `/win_mvp`), so a
+fix to the data reaches all events. For a new event, copy a folder, rename it, change the look,
+and edit `event.json`. Settings > Events lists every event with its links and an on/off switch:
+an event that is off answers all its links with an empty, see-through page (open pages follow
+within ~15 s, and come back when it is switched on again). Nothing has to be deleted.
 
 ## Overlay data (read-only, used by vMix)
 
@@ -65,6 +88,8 @@ npm test      # unit tests (node --test)
 api/
   server.js        app bootstrap + routes (being split into src/ modules)
   db.js            SQLite layer: users, teams, players, tournaments
+  events.js        event overlays: /events/<event>/<page>, their on/off switch
+  xlsx.js          small .xlsx writer / reader (players template)
   src/
     images.js      image path/URL helpers (Jimp, cache-busting)
   public/          admin pages + overlays

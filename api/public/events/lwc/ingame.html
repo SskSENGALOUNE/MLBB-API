@@ -238,15 +238,15 @@
 <body>
 <div class="stage" id="stage"></div>
 
+<script src="/events/core.js"></script>
 <script>
-const params = new URLSearchParams(location.search);
+const { params, localUrl } = Overlay;
 const part = ["items", "all"].includes(params.get("part")) ? params.get("part") : "hud";
 document.body.classList.add(`part-${part}`);
 if (params.get("bg") === "1") document.body.classList.add("bg");
 if (params.get("map") === "0") document.body.classList.add("no-map");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
 const POLL_MS = 1000;
-const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
 // Gold in thousands (36.3K): it changes far less often than the exact figure, so it doesn't flicker
 const kGold = n => {
   const v = Number(n);
@@ -258,22 +258,13 @@ const stage = document.getElementById("stage");
 
 // Make an element at design coordinates. Side 2 is the mirror across `axis` (the middle of the screen,
 // or of the item panel, which sits a few pixels left of it).
-function el(cls, x, y, w, side = 1, html = "", axis = 960) {
-  const e = document.createElement("div");
-  e.className = `abs ${cls}${side === 2 ? " side-2" : ""}`;
-  e.style.left = `${side === 2 ? 2 * axis - x - w : x}px`;
-  e.style.top = `${y}px`;
-  e.style.width = `${w}px`;
-  e.innerHTML = html;
-  stage.appendChild(e);
-  return e;
-}
+const el = Overlay.placer(stage);
 // A blue L bracket (two blocks); side 2 mirrored
 function bracket(parts, side, cls, axis = 960) {
   for (const [x, y, w, h] of parts) el(`bk ${cls}`, x, y, w, side, "", axis).style.height = `${h}px`;
 }
 const img = url => url ? `<img src="${url}" alt="" onerror="this.remove()">` : "";
-const icon = (key, w, h) => `<i class="mask" style="--m:url('/lwc/icon-${key}.png');width:${w}px;height:${h}px"></i>`;
+const icon = (key, w, h) => `<i class="mask" style="--m:url('assets/icon-${key}.png');width:${w}px;height:${h}px"></i>`;
 
 // ---------- HUD ----------
 // minimap frame
@@ -331,7 +322,7 @@ const roundEl = el("round wide hud", 1590, 26, 150);
 const matchEl = el("match hud", 1588, 79, 154);
 el("vline sponsor hud", 1745, 12, 2);
 el("presented wide sponsor hud", 1752, 20, 168, 1, "PRESENTED BY");
-el("unitel sponsor hud", 1772, 45, 122, 1, '<img src="/lwc/unitel.png" alt="unitel" style="width:100%;display:block">');
+el("unitel sponsor hud", 1772, 45, 122, 1, '<img src="assets/unitel.png" alt="unitel" style="width:100%;display:block">');
 const casterEl = el("caster hud", 1580, 132, 340, 1,
   '<div class="mic"><svg viewBox="0 0 18 24" fill="none" stroke="#37c1ff" stroke-width="2.2" stroke-linecap="round">' +
   '<rect x="5" y="1.5" width="8" height="13" rx="4" fill="#37c1ff" stroke="none"/><path d="M2 11a7 7 0 0 0 14 0M9 18v4.5M5 22.5h8"/></svg></div><div class="txt"></div>');
@@ -586,16 +577,11 @@ function render(d) {
   if (caster && c.dataset.t !== caster) { c.dataset.t = caster; c.textContent = `CASTER ${caster}`; shrink(c, 29, 16); }
 }
 
-async function poll() {
-  try {
-    const j = await (await fetch("/ingame", { cache: "no-store" })).json();
+function poll() {
+  Overlay.poll("/ingame", POLL_MS, j => {
     const d = Array.isArray(j) ? j[0] : j;
     if (d && d.teams) render(d);
-  } catch (e) {
-    // keep the last picture; try again on the next poll
-  } finally {
-    setTimeout(poll, POLL_MS);
-  }
+  });
 }
 
 function demo() {
@@ -629,18 +615,9 @@ function demo() {
   setInterval(tick, 1000);
 }
 
-function fit() {
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
-}
-addEventListener("resize", fit);
-fit();
+Overlay.fit(stage);
 
-const fontsReady = document.fonts
-  ? Promise.all([document.fonts.load('400 80px "Anton"'), document.fonts.load('700 30px "Oswald"'),
-      document.fonts.load('900 30px "Archivo"')]).catch(() => {})
-  : Promise.resolve();
-fontsReady.then(() => (params.has("demo") ? demo() : poll()));
+Overlay.fonts(['400 80px "Anton"', '700 30px "Oswald"', '900 30px "Archivo"']).then(() => (params.has("demo") ? demo() : poll()));
 </script>
 </body>
 </html>

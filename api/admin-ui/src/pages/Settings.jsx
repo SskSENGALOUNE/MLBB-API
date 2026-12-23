@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 
 // users.created_at is stored as UTC ("YYYY-MM-DD HH:MM:SS"); show it in Laos time
 const fmtLaos = (utc) => {
@@ -36,12 +37,6 @@ const VMIX_LINKS = [
     items: [
       ["Draft overlay", "/draft-overlay"],
       ["Draft overlay v2", "/draft-overlay-v2"],
-      ["Draft overlay (Winter Clash)", "/draft-overlay-lwc"],
-      ["Winner (Winter Clash)", "/winner-overlay-lwc"],
-      ["MVP (Winter Clash)", "/mvp-overlay-lwc"],
-      ["Result (Winter Clash)", "/result-overlay-lwc"],
-      ["In-game HUD (Winter Clash)", "/ingame-overlay-lwc"],
-      ["Item build (Winter Clash)", "/ingame-overlay-lwc?part=items"],
       ["End-match", "/endmatch-overlay"],
       ["Player of the Game", "/mvp-overlay"],
       ["In-game HUD", "/ingame-hud"],
@@ -57,11 +52,6 @@ const VMIX_LINKS = [
     items: [
       ["Draft overlay", "/draft-overlay?demo=1"],
       ["Draft overlay v2", "/draft-overlay-v2?demo=1"],
-      ["Draft overlay (Winter Clash)", "/draft-overlay-lwc?demo=1"],
-      ["Winner (Winter Clash)", "/winner-overlay-lwc?demo=1"],
-      ["MVP (Winter Clash)", "/mvp-overlay-lwc?demo=1"],
-      ["Result (Winter Clash)", "/result-overlay-lwc?demo=1"],
-      ["In-game HUD (Winter Clash)", "/ingame-overlay-lwc?demo=1&part=all&bg=1"],
       ["End-match", "/endmatch-overlay?demo=1"],
       ["In-game HUD", "/ingame-hud?demo=1"],
       ["Jungle intro", "/jungle-intro?demo=1"],
@@ -94,6 +84,60 @@ function LinkRow({ label, url, toast }) {
         <Copy className="size-3.5" />
       </button>
     </div>
+  );
+}
+
+// Each event with a design of its own (public/events/<event>/): its overlay links, and an on/off switch.
+// An event that is off shows an empty, see-through page at all its links (vMix inputs left on it show
+// nothing); open pages follow within ~15 s, both ways.
+function EventsCard({ toast, canSwitch, origin }) {
+  const [events, setEvents] = useState(null);
+  const [demoFor, setDemoFor] = useState(null);
+  async function load() {
+    try { setEvents((await api("/api/events")).events); } catch (err) { toast.error(err.message); }
+  }
+  useEffect(() => { load(); }, []);
+  async function toggle(ev, on) {
+    try {
+      await api(`/api/events/${ev.slug}`, { method: "POST", body: { on } });
+      toast.ok(`${ev.name}: ${on ? "on" : "off"}`);
+      load();
+    } catch (err) { toast.error(err.message); }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Events</CardTitle>
+        <p className="text-xs text-muted-foreground">Overlays made for one event. Switch off the events you no longer use: their links then show an empty page.</p>
+      </CardHeader>
+      <CardContent className="space-y-5 text-sm">
+        {events === null && <p className="text-muted-foreground">Loading…</p>}
+        {events?.length === 0 && <p className="text-muted-foreground">No events yet.</p>}
+        {events?.map((ev) => (
+          <div key={ev.slug} className="space-y-2">
+            <div className="flex items-center gap-2">
+              {canSwitch
+                ? <Switch checked={ev.on} onCheckedChange={(v) => toggle(ev, v)} />
+                : <Badge variant={ev.on ? "default" : "outline"}>{ev.on ? "On" : "Off"}</Badge>}
+              <span className="font-medium">{ev.name}</span>
+              <span className="font-mono text-xs text-muted-foreground">{ev.slug}</span>
+              {ev.pages.some((p) => p.demo) && (
+                <button type="button" onClick={() => setDemoFor(demoFor === ev.slug ? null : ev.slug)} className="ml-auto text-xs text-primary hover:underline">
+                  {demoFor === ev.slug ? "Hide demo" : "Demo"}
+                </button>
+              )}
+            </div>
+            <div className={ev.on ? "space-y-2" : "space-y-2 opacity-50"}>
+              {ev.pages.map((p) => <LinkRow key={p.url} label={p.label} url={origin + p.url} toast={toast} />)}
+              {demoFor === ev.slug && ev.pages.filter((p) => p.demo).map((p) => (
+                <LinkRow key={p.demo} label={`${p.label} (demo)`} url={origin + p.demo} toast={toast} />
+              ))}
+            </div>
+            {!ev.on && <p className="pl-1 text-xs text-muted-foreground">Off: these links show an empty page.</p>}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -221,6 +265,9 @@ export default function Settings() {
           ))}
         </CardContent>
       </Card>
+
+      {/* Event overlays (public/events/<event>) */}
+      <EventsCard toast={toast} canSwitch={isLive} origin={origin} />
 
       {/* Users */}
       <Card>

@@ -20,6 +20,7 @@ try {
 }
 
 const { buildXlsx, readXlsx } = require("./xlsx");
+const { mountEvents } = require("./events");
 const store = require("./db"); // SQLite: users, registered teams and players (after .env, which may set DB_FILE)
 
 const AUTHKEY = process.env.MLBB_AUTHKEY;
@@ -1513,16 +1514,19 @@ app.get("/draftv2", async (req, res) => {
   }
 });
 app.get("/draft-overlay-v2", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-v2.html")));
-// Draft for UNITEL LEGENDARY WINTER CLASH 2026 (same /draftv2 data, its own look)
-app.get("/draft-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "draft-overlay-lwc.html")));
-app.use("/lwc", express.static(path.join(__dirname, "public", "lwc"))); // its pictures (sponsor logo)
-// WINNER scene for the same event (the latest game's winning team, from /win_mvp)
-app.get("/winner-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "winner-overlay-lwc.html")));
-// MVP scene for the same event (the latest game's MVP, from /win_mvp)
-app.get("/mvp-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "mvp-overlay-lwc.html")));
-// Post-game RESULT for the same event (scoreboard from /postdata)
-app.get("/result-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "result-overlay-lwc.html")));
-app.get("/ingame-overlay-lwc", (req, res) => res.sendFile(path.join(__dirname, "public", "ingame-overlay-lwc.html")));
+// Event overlays: public/events/<event>/<page>.html at /events/<event>/<page> (see events.js);
+// switched on / off per event in the admin (Settings > Events), kept in settings.events
+mountEvents(app, {
+  dir: path.join(__dirname, "public", "events"),
+  getFlags: () => settings.events || {},
+  setFlag: (slug, on) => {
+    const flags = { ...(settings.events || {}) };
+    if (on) delete flags[slug]; else flags[slug] = false;
+    settings.events = flags;
+    saveSettings();
+  },
+  liveOnly,
+});
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.
 app.get(["/endmatch-overlay", "/endmatch"], (req, res) => res.sendFile(path.join(__dirname, "public", "endmatch.html")));

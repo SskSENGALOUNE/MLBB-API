@@ -18,8 +18,7 @@
     ?photo=1    show player photos while they pick (off: this event shows the logo instead)
     ?debug=1    poll status at the top
 
-  Colours: Unitel blue + orange. With an event theme other than "Default" on the tournament, its primary
-  colour replaces the blue and its secondary colour the orange; its heading font is used too.
+  Colours: Unitel blue + orange (this event's own look: event themes don't apply here).
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -235,8 +234,8 @@
 </head>
 <body>
 <div class="stage">
-  <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="/lwc/unitel.png" alt="unitel"></div></div>
-  <img class="lesf" src="/lwc/lesf-approved.png" alt="LESF APPROVED">
+  <div class="sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="assets/unitel.png" alt="unitel"></div></div>
+  <img class="lesf" src="assets/lesf-approved.png" alt="LESF APPROVED">
   <div class="bans side-1" id="bans-1"><div class="bracket"></div></div>
   <div class="bans side-2" id="bans-2"><div class="bracket"></div></div>
   <div class="rule"><div class="fill" id="timer-bar"></div></div>
@@ -260,10 +259,10 @@
   <div class="debug" id="debug"></div>
 </div>
 
-<script src="/theme.js"></script>
+<script src="/events/core.js"></script>
 <script>
 const POLL_MS = 500;
-const params = new URLSearchParams(location.search);
+const { params, localUrl } = Overlay;
 if (params.has("bg")) document.body.classList.add("bg");
 if (params.has("debug")) document.body.classList.add("show-debug");
 if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
@@ -271,30 +270,13 @@ if (params.get("lesf") === "0") document.body.classList.add("no-lesf");
 
 const DEFAULT_PHOTO = "/images/players/_default.png";
 // No player photos at this event: the logo in the card lights up on their turn instead (?photo=1 brings them back)
-const SHOW_PHOTOS = new URLSearchParams(location.search).get("photo") === "1";
+const SHOW_PHOTOS = params.get("photo") === "1";
 if (SHOW_PHOTOS) document.body.classList.add("photos");
 const SIDE_NAME = { 1: "BLUE", 2: "RED" };
 const X_SVG = `<svg viewBox="0 0 62 44" fill="currentColor"><path d="M0 0h17l14 14L45 0h17L40 22l22 22H45L31 30 17 44H0l22-22z"/></svg>`;
 
-// The server builds image URLs as http://localhost:PORT/...; load them from whatever host served this page
-const localUrl = url => (url || "").replace(/^https?:\/\/[^/]+/, "");
 
-// ---------- theme: Unitel colours unless the tournament uses an event theme of its own ----------
-const root = document.documentElement.style;
-let eventLogoKey = "";
-addEventListener("themechange", e => {
-  const th = (e.detail && e.detail.theme) || {};
-  const vars = th.vars || {};
-  const own = th.name && th.name !== "Default";
-  for (const [prop, v] of [["--blue", "--t-primary"], ["--orange", "--t-second"], ["--head", "--t-font-head"]]) {
-    if (own && vars[v]) root.setProperty(prop, vars[v]); else root.removeProperty(prop);
-  }
-  // reload the event logo when the theme's logo changes (the tournament's own logo wins on the server)
-  const key = String(th.logo || "");
-  if (key !== eventLogoKey) { eventLogoKey = key; loadEventLogo(); }
-  requestAnimationFrame(fitAll);
-});
-
+const eventLogoKey = Date.now(); // the tournament's logo, fresh each time the page loads
 function loadEventLogo() {
   const url = "/event-logo.png?v=" + encodeURIComponent(eventLogoKey);
   for (const img of document.querySelectorAll(".event-logo, .card .wait")) {
@@ -505,18 +487,13 @@ function render(data) {
 }
 
 // ---------- data source: the live /draftv2 endpoint, or a fake draft with ?demo=1 ----------
-async function poll() {
-  try {
-    const res = await fetch("/draftv2", { cache: "no-store" });
-    const data = await res.json();
+function poll() {
+  const debug = document.getElementById("debug");
+  Overlay.poll("/draftv2", POLL_MS, data => {
     if (data.error) throw new Error(data.error);
     render(data);
-    document.getElementById("debug").textContent = `${data.state} · ${new Date().toLocaleTimeString()}`;
-  } catch (err) {
-    document.getElementById("debug").textContent = "error: " + err.message; // keep the last good draft
-  } finally {
-    setTimeout(poll, POLL_MS);
-  }
+    debug.textContent = `${data.state} · ${new Date().toLocaleTimeString()}`;
+  }, err => { debug.textContent = "error: " + err.message; }); // keep the last good draft
 }
 
 function startDemo() {
@@ -573,13 +550,7 @@ function startDemo() {
 
 // Scale the 1920x1080 stage to fit the window (exactly 1x in a 1920x1080 vMix input): the whole
 // picture always shows, centred across and pinned to the bottom, so nothing is cut off in a browser
-function fit() {
-  const stage = document.querySelector(".stage");
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${innerHeight - 1080 * s}px) scale(${s})`;
-}
-addEventListener("resize", fit);
-fit();
+Overlay.fit(document.querySelector(".stage"), { bottom: true });
 // sizes are measured in the real font: measure again once a web font finishes loading
 if (document.fonts) { document.fonts.ready.then(fitAll); document.fonts.addEventListener("loadingdone", fitAll); }
 
