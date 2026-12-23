@@ -12,11 +12,12 @@
   Top: team logo, turtles / towers / lords / gold, team name, kills, series wins, game time, event logo;
   frame around the minimap (top left); round + match + best-of, PRESENTED BY unitel and the casters (top right).
   ITEM BUILD panel (bottom): each player's hero, 6 items and gold. It covers the game, so it only shows when the
-  Item build button on the Live page is on (or on its own URL, ?part=items, for a second vMix input).
+  Item build button on the Live page is on (on the HUD, or on its own URL, ?part=items, for a second vMix input).
 
   URL options:
     (default)        HUD; the ITEM BUILD panel slides in / out with the Item build button on the Live page
-    ?part=items      only the ITEM BUILD panel, always shown (if you'd rather switch it in vMix)
+    ?part=items      only the ITEM BUILD panel, also in / out with the Item build button (a second vMix input)
+    ?part=items&items=1   only the ITEM BUILD panel, always shown (to switch it in vMix instead)
     ?part=all        HUD and ITEM BUILD panel, always shown
     ?caster=NAMES    the casters' names instead of the ones typed on the Live page (shown as "CASTER NAMES");
                      no names anywhere = no caster bar
@@ -50,9 +51,9 @@
     background-size: 34px 34px;
   }
   body.part-items .hud { display: none; }
-  /* on the HUD the ITEM BUILD panel comes and goes with the Live page's Item build button */
+  /* the ITEM BUILD panel comes and goes with the Live page's Item build button (not with ?part=all) */
   .items-panel { transition: opacity .45s ease, transform .6s cubic-bezier(.16, 1, .3, 1); }
-  body.part-hud:not(.ib-on) .items-panel { opacity: 0; transform: translateY(60px); }
+  body:is(.part-hud, .part-items):not(.ib-on) .items-panel { opacity: 0; transform: translateY(60px); }
 
   /* ---------- minimap frame (top left) ---------- */
   .map-frame { left: 0; top: 0; width: 337px; height: 340px; border: 5px solid var(--orange); border-top-width: 4px; border-right-width: 4px; }
@@ -493,7 +494,8 @@ let rendered = false; // no pops / flashes on the first picture
 function render(d) {
   const teams = d.teams || [];
   const mi = d.match_info || {};
-  document.body.classList.toggle("ib-on", !!d.item_build || params.get("items") === "1");
+  // ?items=1, or the demo of the panel on its own: always shown
+  document.body.classList.toggle("ib-on", !!d.item_build || params.get("items") === "1" || (part === "items" && params.has("demo")));
   const playing = d.state !== "end";
   const sec = toSec(d.game_time);
   clock.time.set(sec, playing && sec > 0);
