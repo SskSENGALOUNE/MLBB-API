@@ -149,8 +149,8 @@ export default function TeamDetail() {
 
   function downloadTemplate() {
     const a = document.createElement("a");
-    a.href = `/api/registry/teams/${teamId}/template.csv`;
-    a.download = `${team?.short || teamId}-players.csv`;
+    a.href = `/api/registry/teams/${teamId}/template.xlsx`; // Excel, with Lane / Role drop-downs
+    a.download = `${team?.short || teamId}-players.xlsx`;
     a.click();
   }
 
@@ -159,6 +159,13 @@ export default function TeamDetail() {
     if (!file) return;
     e.target.value = "";
     try {
+      if (/\.xls$/i.test(file.name)) return toast.error("Old .xls files can't be read: save it as .xlsx or .csv");
+      if (/\.xlsx$/i.test(file.name)) { // the server reads Excel files
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return showImport(await api(`/api/registry/teams/${teamId}/import`, { method: "POST", body: { xlsx: btoa(bin) } }));
+      }
       const text = await file.text();
       const lines = text.replace(/^﻿/, "").split(/\r?\n/).map(l => l.trim()).filter(l => l.replace(/[,"\s]/g, ""));
       function parseCSVLine(line) {
@@ -181,10 +188,13 @@ export default function TeamDetail() {
         return { game_id: get("game_id"), name: get("name"), lane: get("lane"), role: get("role") };
       }).filter(p => p.game_id);
       if (!players.length) return toast.error("No players found in the file");
-      const result = await api(`/api/registry/teams/${teamId}/import`, { method: "POST", body: { players } });
-      if (result.errors?.length) toast.error(result.errors.join(" | "));
-      if (result.imported > 0) { toast.ok(`Imported ${result.imported} players`); load(); }
+      showImport(await api(`/api/registry/teams/${teamId}/import`, { method: "POST", body: { players } }));
     } catch (err) { toast.error(err.message); }
+  }
+
+  function showImport(result) {
+    if (result.errors?.length) toast.error(result.errors.join(" | "));
+    if (result.imported > 0) { toast.ok(`Imported ${result.imported} players`); load(); }
   }
 
   async function saveEdit() {
@@ -301,7 +311,7 @@ export default function TeamDetail() {
             </div>
           )}
         </Dialog>
-        <input ref={importInput} type="file" accept=".csv,.xlsx,.xls,text/csv" hidden onChange={onImportFile} />
+        <input ref={importInput} type="file" accept=".xlsx,.csv,text/csv" hidden onChange={onImportFile} />
       </Card>
 
       {/* ===== LINEUP - ตัวจริง ===== */}
@@ -394,7 +404,7 @@ export default function TeamDetail() {
               <Badge variant="outline" className="ml-1">{players.length}</Badge>
             </div>
             <div className="flex gap-1.5">
-              <Button size="sm" variant="outline" onClick={downloadTemplate} title="Download CSV template">
+              <Button size="sm" variant="outline" onClick={downloadTemplate} title="Download the Excel template (Lane / Role drop-downs)">
                 <Download className="size-4" /><span className="hidden sm:inline ml-1.5">Template</span>
               </Button>
               <Button size="sm" variant="outline" onClick={() => importInput.current.click()} title="Import from CSV">

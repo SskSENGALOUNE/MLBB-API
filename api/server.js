@@ -19,6 +19,7 @@ try {
   if (err.code !== "ENOENT") throw err;
 }
 
+const { buildXlsx, readXlsx } = require("./xlsx");
 const store = require("./db"); // SQLite: users, registered teams and players (after .env, which may set DB_FILE)
 
 const AUTHKEY = process.env.MLBB_AUTHKEY;
@@ -1022,6 +1023,9 @@ function liveOnly(req, res, next) {
 // Before any other /admin or /api route, so all of them are covered
 app.use(["/admin", "/api"], requireLogin);
 
+// An imported .xlsx comes as base64, over the global JSON parser's 100kb default (the route is further down)
+app.post("/api/registry/teams/:id/import", express.json({ limit: "5mb" }));
+
 // Registered before the global JSON parser, which would reject photos over its 100kb default
 app.post("/api/players/:roleid/photo", express.json({ limit: "15mb" }), async (req, res) => {
   const { roleid } = req.params;
@@ -1276,28 +1280,65 @@ app.post("/api/registry/teams/:id/lineup", (req, res) => {
   res.json({ players: store.players.setLineup(teamId, lane, gameId) });
 });
 
-// Download a CSV template for a team's players (pre-filled if players already registered)
+// The players template: game_id, name, lane, role. Filled with the team's players (starters in lane
+// order, then subs), or blank rows with the five lanes and two subs. As .xlsx it has drop-down lists.
+const LANE_NAMES = { exp: "EXP", jungle: "Jungle", mid: "Mid", roam: "Roam", gold: "Gold" };
+const ROLE_NAMES = ["Starter", "Sub"];
+function templateRows(teamId) {
+  const rank = p => (p.sub || !p.lane ? 10 : 0) + ((LANES.indexOf(p.lane) + 1) || 9);
+  const existing = store.players.byTeam(teamId).sort((a, b) => rank(a) - rank(b));
+  const rows = [["game_id", "name", "lane", "role"]];
+  if (existing.length) {
+    for (const p of existing) rows.push([p.game_id, p.name || "", LANE_NAMES[p.lane] || "", ROLE_NAMES[p.sub || !p.lane ? 1 : 0]]);
+  } else {
+    for (const lane of LANES) rows.push(["", "", LANE_NAMES[lane], ROLE_NAMES[0]]);
+    rows.push(["", "", "", ROLE_NAMES[1]], ["", "", "", ROLE_NAMES[1]]);
+  }
+  return rows;
+}
+
+app.get("/api/registry/teams/:id/template.xlsx", (req, res) => {
+  const id = Number(req.params.id);
+  const team = store.teams.get(id);
+  if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
+  const buf = buildXlsx(templateRows(id), {
+    sheet: team.short || "Players",
+    widths: [16, 26, 12, 12],
+    textCols: [0],
+    listRows: 40,
+    lists: [
+      { col: 2, values: Object.values(LANE_NAMES), title: "Lane", error: "Choose EXP, Jungle, Mid, Roam or Gold" },
+      { col: 3, values: ROLE_NAMES, title: "Role", error: "Choose Starter or Sub" },
+    ],
+  });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="${team.short}-players.xlsx"`);
+  res.send(buf);
+});
+
 app.get("/api/registry/teams/:id/template.csv", (req, res) => {
   const id = Number(req.params.id);
   const team = store.teams.get(id);
   if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
-  // starters in lane order, then subs
-  const rank = p => (p.sub || !p.lane ? 10 : 0) + ((LANES.indexOf(p.lane) + 1) || 9);
-  const existing = store.players.byTeam(id).sort((a, b) => rank(a) - rank(b));
-  let csv = "game_id,name,lane,role\n";
-  if (existing.length > 0) {
-    for (const p of existing) {
-      const name = (p.name || "").replace(/"/g, '""');
-      csv += `${p.game_id},"${name}",${p.lane || ""},${p.sub || !p.lane ? "sub" : "starter"}\n`;
-    }
-  } else {
-    for (const lane of LANES) csv += `,,${lane},starter\n`;
-    csv += ",,,sub\n,,,sub\n";
-  }
+  const cell = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const csv = templateRows(id).map(r => r.map(cell).join(",")).join("\n") + "\n";
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="${team.short}-players.csv"`);
-  res.send("﻿" + csv); // UTF-8 BOM so Excel opens Thai names correctly
+  res.send("\uFEFF" + csv); // UTF-8 BOM so Excel opens Thai names correctly
 });
+
+// Rows of a sheet (header first) as players: columns found by header name, else game_id, name, lane, role
+function sheetPlayers(rows) {
+  const clean = rows.filter(r => r.some(v => String(v ?? "").trim()));
+  const head = (clean[0] || []).map(h => String(h).toLowerCase().replace(/[\s_]/g, ""));
+  const hasHead = head.includes("gameid");
+  const col = (names, fallback) => hasHead ? head.findIndex(h => names.includes(h)) : fallback;
+  const ix = { game_id: col(["gameid"], 0), name: col(["name"], 1), lane: col(["lane"], 2), role: col(["role", "sub"], 3) };
+  return clean.slice(hasHead ? 1 : 0).map(r => {
+    const get = k => ix[k] >= 0 ? String(r[ix[k]] ?? "").trim() : "";
+    return { game_id: get("game_id"), name: get("name"), lane: get("lane"), role: get("role") };
+  }).filter(p => p.game_id);
+}
 
 // Lane and role cells of an imported file, as people write them ("EXP Lane", "Jungler", "Roamer",
 // "Gold lane", "SUB", "สำรอง"...). Unknown text gives null.
@@ -1314,12 +1355,16 @@ function importRole(text) {
   return null;
 }
 
-// Bulk import players from CSV (client parses, sends JSON)
+// Bulk import players: { players: [...] } from a CSV the page parsed, or { xlsx: base64 } for an Excel file
 app.post("/api/registry/teams/:id/import", (req, res) => {
   const id = Number(req.params.id);
   const team = store.teams.get(id);
   if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
-  const rows = req.body?.players;
+  let rows = req.body?.players;
+  if (req.body?.xlsx) { // an .xlsx file, base64
+    try { rows = sheetPlayers(readXlsx(Buffer.from(String(req.body.xlsx), "base64"))); }
+    catch (e) { return res.status(400).json({ error: "อ่านไฟล์ Excel ไม่ได้: " + e.message }); }
+  }
   if (!Array.isArray(rows) || !rows.length) return res.status(400).json({ error: "ไม่มีข้อมูล" });
   const imported = [], errors = [];
   for (const row of rows) {
