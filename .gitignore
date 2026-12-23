@@ -5,6 +5,9 @@ node_modules/
 PSD/
 *.psd
 
+# Event design files (PNG mock-ups); what the overlays use is copied into api/public/events/<event>/assets
+Them unitel/
+
 # Build / dist output
 .dist/
 dist/
