@@ -8,12 +8,14 @@
   over the game). Watches /ingame and shows, bottom centre, for a few seconds:
     TURTLE SLAIN / LORD SLAIN   when a team's turtle / lord count goes up
     TURTLE SPAWN / LORD SPAWN   when the turtle / lord respawn countdown reaches 0
+  TURTLE SLAIN and LORD SPAWN show only the first time in a game; LORD SLAIN and TURTLE SPAWN every time.
   Several at once wait their turn. A new game (other room or teams) starts from its own counts.
 
   URL options:
     ?demo=1         the four banners in turn, no game needed
     ?test=turtle | lord | turtle-spawn | lord-spawn   that banner once (repeat with a reload)
     ?spawn=0        no SPAWN banners (only SLAIN)
+    ?first=0        TURTLE SLAIN and LORD SPAWN every time too, not only the first
     ?sponsor=0      hide the "PRESENTED BY unitel" box
     ?bg=1           dark background, to look at it in a normal browser
 -->
@@ -120,6 +122,8 @@ const POLL_MS = 500;
 const SHOW_MS = 4200; // on screen, before it goes out
 const OUT_MS = 450;
 const SPAWN_ON = params.get("spawn") !== "0";
+// shown only the first time in a game (the rest show every time)
+const FIRST_ONLY = params.get("first") === "0" ? [] : ["turtle", "lord-spawn"];
 
 const KINDS = {
   "turtle":       { name: "TURTLE", word: "SLAIN", art: "turtle" },
@@ -172,25 +176,44 @@ function pump() {
 }
 
 // ---------- watch /ingame ----------
-let prev = null; // { game, counts: { campid: { tortoise, lord } }, turtle, lord }
+let prev = null; // { game, counts: { campid: { tortoise, lord } }, turtle, lord, done: Set of first-only kinds shown }
+function fire(kind) {
+  if (FIRST_ONLY.includes(kind)) {
+    if (prev.done.has(kind)) return;
+    prev.done.add(kind);
+  }
+  enqueue(kind);
+}
 function check(d) {
   const teams = d.teams || [];
   const game = (d.roomname || "") + "|" + teams.map(t => t.short || t.name).join(",");
   const counts = {};
   for (const t of teams) counts[t.campid] = { tortoise: Number(t.tortoise) || 0, lord: Number(t.lord) || 0 };
   const turtle = Number(d.turtle_spawn) || 0, lord = Number(d.lord_spawn) || 0;
-  if (!prev || prev.game !== game) { prev = { game, counts, turtle, lord }; return; } // new game: just take its counts
+  if (!prev || prev.game !== game) {
+    // new game (or the page opened mid-game): just take its counts. A turtle or lord already
+    // slain means the first turtle kill / the first lord are behind us.
+    const done = new Set();
+    const sum = f => Object.values(counts).reduce((n, c) => n + c[f], 0);
+    if (sum("tortoise") > 0) done.add("turtle");
+    if (sum("lord") > 0) done.add("lord-spawn");
+    prev = { game, counts, turtle, lord, done };
+    return;
+  }
   for (const c of Object.keys(counts)) {
     const was = prev.counts[c] || { tortoise: 0, lord: 0 };
-    if (counts[c].tortoise > was.tortoise) enqueue("turtle");
-    if (counts[c].lord > was.lord) enqueue("lord");
+    if (counts[c].tortoise > was.tortoise) fire("turtle");
+    if (counts[c].lord > was.lord) {
+      prev.done.add("lord-spawn"); // a lord died, so the first one has been out
+      fire("lord");
+    }
   }
   // a respawn countdown that just ran out (not a jump to 0, e.g. when the game ends)
   if (SPAWN_ON && d.state !== "end") {
-    if (turtle === 0 && prev.turtle > 0 && prev.turtle <= 6) enqueue("turtle-spawn");
-    if (lord === 0 && prev.lord > 0 && prev.lord <= 6) enqueue("lord-spawn");
+    if (turtle === 0 && prev.turtle > 0 && prev.turtle <= 6) fire("turtle-spawn");
+    if (lord === 0 && prev.lord > 0 && prev.lord <= 6) fire("lord-spawn");
   }
-  prev = { game, counts, turtle, lord };
+  Object.assign(prev, { counts, turtle, lord });
 }
 
 Overlay.fit(stage);
