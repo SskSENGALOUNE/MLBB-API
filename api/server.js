@@ -20,7 +20,8 @@ try {
 }
 
 const { buildXlsx, readXlsx } = require("./xlsx");
-const { mountEvents } = require("./events");
+const { mountEvents, listEvents } = require("./events");
+const { renderEndpoints } = require("./src/endpoints");
 const store = require("./db"); // SQLite: users, registered teams and players (after .env, which may set DB_FILE)
 
 const AUTHKEY = process.env.MLBB_AUTHKEY;
@@ -1526,6 +1527,13 @@ mountEvents(app, {
     saveSettings();
   },
   liveOnly,
+});
+
+// Every overlay / demo / JSON URL on one page, by event (general first, then public/events/*)
+app.get("/endpoints", (req, res) => {
+  const proto = String(req.get("x-forwarded-proto") || req.protocol).split(",")[0].trim();
+  const events = listEvents(path.join(__dirname, "public", "events"), settings.events || {});
+  res.set("Cache-Control", "no-cache").type("html").send(renderEndpoints(events, `${proto}://${req.get("host")}`));
 });
 // Post-game scoreboard (1920x1080 full screen); see the comment at the top of the file for URL options
 // End-match scoreboard overlay. /endmatch is kept as an alias so old vMix inputs keep working.

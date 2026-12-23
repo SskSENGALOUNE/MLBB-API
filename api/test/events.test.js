@@ -24,6 +24,7 @@ test("events: pages from event.json, or every .html; folders without pages are s
     { label: "Items", url: "/events/lwc/ingame?part=items", demo: "" },
   ]);
   assert.deepEqual(list[1].pages, [{ label: "result", url: "/events/old/result", demo: "/events/old/result?demo=1" }]);
+  assert.deepEqual(list[1].json, []);
 });
 
 test("events: only safe names are read", () => {

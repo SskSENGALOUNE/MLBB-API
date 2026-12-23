@@ -245,7 +245,14 @@ export default function Settings() {
 
       {/* vMix Links */}
       <Card>
-        <CardHeader><CardTitle>vMix links</CardTitle></CardHeader>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <CardTitle>vMix links</CardTitle>
+            <a href="/endpoints" target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline">
+              All endpoints, by event <ExternalLink className="size-3" />
+            </a>
+          </div>
+        </CardHeader>
         <CardContent className="space-y-5 text-sm">
           {VMIX_LINKS.map((group) => (
             <div key={group.title} className="space-y-2">

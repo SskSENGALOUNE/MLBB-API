@@ -1,8 +1,9 @@
 // Event overlays: each event (tournament) with a design of its own is a folder in public/events/<event>/:
 //   <page>.html     one overlay page, served at /events/<event>/<page> (e.g. /events/lwc/draft)
 //   assets/         its pictures, served at /events/<event>/assets/... (pages use relative "assets/x.png")
-//   event.json      { "name": "...", "pages": [{ "label": "Draft", "path": "draft", "demo": "draft?demo=1" }] }
-//                   (optional: without it every .html is listed by its file name)
+//   event.json      { "name": "...", "pages": [{ "label": "Draft", "path": "draft", "demo": "draft?demo=1" }],
+//                     "json": [{ "label": "Draft", "path": "/draftv2", "note": "draft" }] }
+//                   (optional: without it every .html is listed by its file name; json = data its pages read)
 // All of them read the same data endpoints (/draftv2, /ingame, /postdata, /win_mvp) and share
 // public/events/core.js. An event is on unless switched off in the admin (Settings > Events): an
 // event that is off answers every page with an empty transparent page, so a vMix input left on it
@@ -26,7 +27,10 @@ function readEvent(dir, slug) {
   const pages = Array.isArray(meta.pages) && meta.pages.length
     ? meta.pages.filter(p => p && typeof p.path === "string").map(p => ({ label: String(p.label || p.path), path: p.path, demo: p.demo || "" }))
     : html.map(p => ({ label: p, path: p, demo: `${p}?demo=1` }));
-  return { slug, name: String(meta.name || slug), pages, files: html };
+  // the data endpoints its pages read (listed on /endpoints)
+  const json = Array.isArray(meta.json) ? meta.json.filter(j => j && typeof j.path === "string" && j.path.startsWith("/"))
+    .map(j => ({ label: String(j.label || j.path), url: j.path, note: String(j.note || "") })) : [];
+  return { slug, name: String(meta.name || slug), pages, json, files: html };
 }
 
 // Every event folder, with on/off from flags ({ slug: false } = off) and full page URLs
@@ -37,6 +41,7 @@ function listEvents(dir, flags = {}) {
     .map(e => ({
       slug: e.slug, name: e.name, on: flags[e.slug] !== false,
       pages: e.pages.map(p => ({ label: p.label, url: `/events/${e.slug}/${p.path}`, demo: p.demo ? `/events/${e.slug}/${p.demo}` : "" })),
+      json: e.json,
     }))
     .sort((a, b) => Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
 }

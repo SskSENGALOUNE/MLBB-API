@@ -52,6 +52,7 @@ npm test      # unit tests (node --test)
 | `/endmatch` | End-match scoreboard |
 | `/mvp-overlay` | Player of the game |
 | `/events/<event>/<page>` | Overlays made for one event, e.g. `/events/lwc/draft` (see below) |
+| `/endpoints` | Every overlay, demo and JSON URL on one page, by event (general first, then each event folder) |
 
 ## Event overlays
 
@@ -62,7 +63,8 @@ digits and `-`), instead of new routes in `server.js`:
 public/events/
   core.js            shared by all event pages: polling, fit to the window, element placing, fonts
   lwc/               UNITEL LEGENDARY WINTER CLASH 2026
-    event.json       name + the links listed in Settings > Events (label, path, demo)
+    event.json       name + the links listed in Settings > Events and /endpoints (label, path, demo),
+                     and "json": the data endpoints its pages read
     draft.html       served at /events/lwc/draft
     ingame.html      /events/lwc/ingame (?part=items for the item build only)
     result.html, winner.html, mvp.html

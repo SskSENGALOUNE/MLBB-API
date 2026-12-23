@@ -1,11 +1,57 @@
 {
   "name": "UNITEL LEGENDARY WINTER CLASH 2026",
   "pages": [
-    { "label": "Draft", "path": "draft", "demo": "draft?demo=1" },
-    { "label": "In-game HUD", "path": "ingame", "demo": "ingame?demo=1&part=all&bg=1" },
-    { "label": "Item build only", "path": "ingame?part=items", "demo": "ingame?demo=1&part=items&bg=1" },
-    { "label": "Result", "path": "result", "demo": "result?demo=1" },
-    { "label": "Winner", "path": "winner", "demo": "winner?demo=1" },
-    { "label": "MVP", "path": "mvp", "demo": "mvp?demo=1" }
+    {
+      "label": "Draft",
+      "path": "draft",
+      "demo": "draft?demo=1"
+    },
+    {
+      "label": "In-game HUD",
+      "path": "ingame",
+      "demo": "ingame?demo=1&part=all&bg=1"
+    },
+    {
+      "label": "Item build only",
+      "path": "ingame?part=items",
+      "demo": "ingame?demo=1&part=items&bg=1"
+    },
+    {
+      "label": "Result",
+      "path": "result",
+      "demo": "result?demo=1"
+    },
+    {
+      "label": "Winner",
+      "path": "winner",
+      "demo": "winner?demo=1"
+    },
+    {
+      "label": "MVP",
+      "path": "mvp",
+      "demo": "mvp?demo=1"
+    }
+  ],
+  "json": [
+    {
+      "label": "Draft (by slot)",
+      "path": "/draftv2",
+      "note": "draft"
+    },
+    {
+      "label": "In-game",
+      "path": "/ingame",
+      "note": "ingame (HUD + item build)"
+    },
+    {
+      "label": "Post-game",
+      "path": "/postdata",
+      "note": "result (records the latest game)"
+    },
+    {
+      "label": "Winner + MVP",
+      "path": "/win_mvp",
+      "note": "winner, mvp"
+    }
   ]
 }
