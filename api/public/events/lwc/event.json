@@ -17,6 +17,11 @@
       "demo": "ingame?demo=1&part=items&bg=1"
     },
     {
+      "label": "Turtle / Lord",
+      "path": "objective",
+      "demo": "objective?demo=1&bg=1"
+    },
+    {
       "label": "Result",
       "path": "result",
       "demo": "result?demo=1"
@@ -41,7 +46,7 @@
     {
       "label": "In-game",
       "path": "/ingame",
-      "note": "ingame (HUD + item build)"
+      "note": "ingame (HUD + item build), objective (turtle / lord)"
     },
     {
       "label": "Post-game",

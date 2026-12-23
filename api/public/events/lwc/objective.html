@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Turtle / Lord — Unitel Legendary Winter Clash</title>
+<!--
+  TURTLE / LORD banner for UNITEL LEGENDARY WINTER CLASH 2026 (1920x1080, transparent, vMix Web Browser input
+  over the game). Watches /ingame and shows, bottom centre, for a few seconds:
+    TURTLE SLAIN / LORD SLAIN   when a team's turtle / lord count goes up
+    TURTLE SPAWN / LORD SPAWN   when the turtle / lord respawn countdown reaches 0
+  Several at once wait their turn. A new game (other room or teams) starts from its own counts.
+
+  URL options:
+    ?demo=1         the four banners in turn, no game needed
+    ?test=turtle | lord | turtle-spawn | lord-spawn   that banner once (repeat with a reload)
+    ?spawn=0        no SPAWN banners (only SLAIN)
+    ?sponsor=0      hide the "PRESENTED BY unitel" box
+    ?bg=1           dark background, to look at it in a normal browser
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@125,900&display=swap" rel="stylesheet">
+<style>
+  :root { --orange: #f75c00; --blue: #37c1ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body.bg { background: #0d1b22; }
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .abs { position: absolute; }
+
+  /* ---------- the banner (design coordinates) ---------- */
+  .banner { position: absolute; inset: 0; visibility: hidden; }
+  .banner.on { visibility: visible; }
+
+  .corner { width: 45px; height: 45px; background: var(--blue); }
+  .c-tl { left: 659px; top: 839px; } .c-bl { left: 659px; top: 959px; }
+  .c-tr { left: 1227px; top: 839px; } .c-br { left: 1227px; top: 959px; }
+
+  .bar {
+    left: 681px; top: 862px; width: 569px; height: 119px; overflow: hidden;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, .13) 1.5px, transparent 1.5px) 0 0 / 17px 17px,
+      linear-gradient(0deg, rgba(0, 0, 0, .13) 1.5px, transparent 1.5px) 0 0 / 17px 17px,
+      var(--orange);
+  }
+  /* the rough darker texture towards the right end */
+  .bar::after {
+    content: ""; position: absolute; inset: 0;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='119'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.05'/></filter><rect width='300' height='119' filter='url(%23n)'/></svg>") right center / 300px 119px no-repeat;
+    -webkit-mask: linear-gradient(90deg, transparent 45%, rgba(0, 0, 0, .55) 80%, #000);
+            mask: linear-gradient(90deg, transparent 45%, rgba(0, 0, 0, .55) 80%, #000);
+    opacity: .75; mix-blend-mode: multiply;
+  }
+
+  .art { display: block; pointer-events: none; }
+  .art.turtle { left: 700px; top: 745px; width: 192px; height: 237px; }
+  .art.lord { left: 690px; top: 712px; width: 222px; height: 270px; }
+
+  .name {
+    right: calc(1920px - 951px); top: 868px; height: 110px; display: flex; align-items: center;
+    font: 400 75px/1 "Anton", "Impact", sans-serif; color: #fff; letter-spacing: 0; white-space: nowrap;
+  }
+  .word {
+    left: 962px; top: 842px; width: 276px; height: 160px; display: flex; align-items: center;
+    font: 400 160px/1 "Anton", "Impact", sans-serif; color: var(--blue); white-space: nowrap;
+    transform: skewX(-12deg); transform-origin: 50% 100%;
+  }
+  .word span { display: inline-block; transform-origin: 0 50%; }
+
+  .sponsor { left: 1068px; top: 717px; width: 205px; }
+  body.no-sponsor .sponsor { display: none; }
+  .sponsor .label {
+    height: 27px; display: grid; place-items: center; background: var(--orange); color: #fff;
+    font: 900 15.5px/1 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: .3px; padding-top: 1px;
+  }
+  .sponsor .box { position: relative; height: 72px; background: #040809; }
+  .sponsor .box img { position: absolute; left: 35px; top: 5px; width: 122px; height: auto; display: block; }
+
+  /* ---------- in / out ---------- */
+  .banner.in .corner { animation: cornerIn .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .banner.in .c-tl, .banner.in .c-bl { --dx: 280px; }
+  .banner.in .c-tr, .banner.in .c-br { --dx: -280px; }
+  @keyframes cornerIn { from { transform: translateX(var(--dx)) scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+  .banner.in .bar { animation: barIn .45s .12s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes barIn { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+  .banner.in .art { animation: artIn .55s .3s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes artIn { from { transform: translateY(70px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .banner.in .name { animation: nameIn .45s .38s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes nameIn { from { transform: translateX(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .banner.in .word { animation: wordIn .5s .45s cubic-bezier(.2, .9, .3, 1.15) both; }
+  @keyframes wordIn { from { transform: skewX(-12deg) translateX(90px) scale(1.25); opacity: 0; } to { transform: skewX(-12deg); opacity: 1; } }
+  .banner.in .sponsor { animation: sponsorIn .45s .55s ease-out both; }
+  @keyframes sponsorIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .banner.out > * { animation: out .4s ease-in both !important; }
+  @keyframes out { to { opacity: 0; transform: translateY(26px); } }
+  .banner.out .word { animation-name: wordOut !important; }
+  @keyframes wordOut { to { opacity: 0; transform: skewX(-12deg) translateY(26px); } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="banner" id="banner">
+    <div class="abs corner c-tl"></div><div class="abs corner c-bl"></div>
+    <div class="abs corner c-tr"></div><div class="abs corner c-br"></div>
+    <div class="abs bar"></div>
+    <img class="abs art turtle" id="art" alt="">
+    <div class="abs name" id="name"></div>
+    <div class="abs word" id="word"><span></span></div>
+    <div class="abs sponsor"><div class="label">PRESENTED BY</div><div class="box"><img src="assets/unitel.png" alt="unitel"></div></div>
+  </div>
+</div>
+
+<script src="/events/core.js"></script>
+<script>
+const { params } = Overlay;
+if (params.get("bg") === "1") document.body.classList.add("bg");
+if (params.get("sponsor") === "0") document.body.classList.add("no-sponsor");
+const POLL_MS = 500;
+const SHOW_MS = 4200; // on screen, before it goes out
+const OUT_MS = 450;
+const SPAWN_ON = params.get("spawn") !== "0";
+
+const KINDS = {
+  "turtle":       { name: "TURTLE", word: "SLAIN", art: "turtle" },
+  "turtle-spawn": { name: "TURTLE", word: "SPAWN", art: "turtle" },
+  "lord":         { name: "LORD",   word: "SLAIN", art: "lord" },
+  "lord-spawn":   { name: "LORD",   word: "SPAWN", art: "lord" },
+};
+// load the two pictures now, so the first banner doesn't wait for them
+for (const a of ["turtle", "lord"]) new Image().src = `assets/obj-${a}.png`;
+
+const banner = document.getElementById("banner");
+const art = document.getElementById("art");
+const nameEl = document.getElementById("name");
+const wordEl = document.querySelector("#word span");
+
+// the blue word fills its box (SLAIN and SPAWN are not the same width)
+function fitWord() {
+  wordEl.style.transform = "";
+  const room = 270, w = wordEl.getBoundingClientRect().width / currentScale();
+  wordEl.style.transform = w > 0 ? `scaleX(${Math.min(1.15, room / w)})` : "";
+}
+const stage = document.getElementById("stage");
+const currentScale = () => stage.getBoundingClientRect().width / 1920 || 1;
+
+// ---------- one banner at a time ----------
+const queue = [];
+let busy = false;
+function enqueue(kind) {
+  if (!KINDS[kind]) return;
+  if (queue.includes(kind)) return; // the same one twice in a row is one banner
+  queue.push(kind);
+  pump();
+}
+function pump() {
+  if (busy || !queue.length) return;
+  busy = true;
+  const k = KINDS[queue.shift()];
+  art.className = `abs art ${k.art}`;
+  art.src = `assets/obj-${k.art}.png`;
+  nameEl.textContent = k.name;
+  wordEl.textContent = k.word;
+  fitWord();
+  banner.className = "banner on";
+  void banner.offsetWidth;
+  banner.classList.add("in");
+  setTimeout(() => {
+    banner.classList.add("out");
+    setTimeout(() => { banner.className = "banner"; busy = false; setTimeout(pump, 250); }, OUT_MS);
+  }, SHOW_MS);
+}
+
+// ---------- watch /ingame ----------
+let prev = null; // { game, counts: { campid: { tortoise, lord } }, turtle, lord }
+function check(d) {
+  const teams = d.teams || [];
+  const game = (d.roomname || "") + "|" + teams.map(t => t.short || t.name).join(",");
+  const counts = {};
+  for (const t of teams) counts[t.campid] = { tortoise: Number(t.tortoise) || 0, lord: Number(t.lord) || 0 };
+  const turtle = Number(d.turtle_spawn) || 0, lord = Number(d.lord_spawn) || 0;
+  if (!prev || prev.game !== game) { prev = { game, counts, turtle, lord }; return; } // new game: just take its counts
+  for (const c of Object.keys(counts)) {
+    const was = prev.counts[c] || { tortoise: 0, lord: 0 };
+    if (counts[c].tortoise > was.tortoise) enqueue("turtle");
+    if (counts[c].lord > was.lord) enqueue("lord");
+  }
+  // a respawn countdown that just ran out (not a jump to 0, e.g. when the game ends)
+  if (SPAWN_ON && d.state !== "end") {
+    if (turtle === 0 && prev.turtle > 0 && prev.turtle <= 6) enqueue("turtle-spawn");
+    if (lord === 0 && prev.lord > 0 && prev.lord <= 6) enqueue("lord-spawn");
+  }
+  prev = { game, counts, turtle, lord };
+}
+
+Overlay.fit(stage);
+Overlay.fonts(['400 100px "Anton"', '900 16px "Archivo"']).then(() => {
+  const test = params.get("test");
+  if (params.has("demo")) {
+    const order = ["turtle", "turtle-spawn", "lord", "lord-spawn"];
+    let i = 0;
+    const next = () => { enqueue(order[i++ % order.length]); };
+    next();
+    setInterval(next, SHOW_MS + OUT_MS + 900);
+  } else {
+    if (test) enqueue(test);
+    Overlay.poll("/ingame", POLL_MS, j => {
+      const d = Array.isArray(j) ? j[0] : j;
+      if (d && d.teams) check(d);
+    });
+  }
+});
+</script>
+</body>
+</html>
