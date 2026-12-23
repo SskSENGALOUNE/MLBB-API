@@ -52,7 +52,8 @@ module.exports = function createImages({ root, port, host }) {
     20190: "Vengeance",
     20080: "Purify",
     20060: "Aegis", // seen in game (DOBACKEND, Gord, 23 Dec 2026)
-    // Execute, Flameshot IDs unknown — add when seen in game /postdata (20150 is one of them: seen on Hanabi, Karina, Nana)
+    20140: "Flameshot", // images/spells/20140.png is the Flameshot icon
+    20150: "Execute", // the one left once 20140 is Flameshot; seen on Hanabi, Karina, Nana, MelecioJay, huyY, nadya
   };
   function getSpellImage(skillId) {
     if (!skillId) return "";
