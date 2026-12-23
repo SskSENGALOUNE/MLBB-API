@@ -54,18 +54,17 @@
     background: radial-gradient(circle, #1b2333, #080c16); box-shadow: 0 0 0 4px #d6dde6, 0 0 0 7px #1f6fd1;
   }
   .tlogo.has-logo .badge { display: none; }
-  /* team name: both sides the same size (the longer name sets it), centred on the score box */
-  .tname { top: 40px; width: 192px; height: 120px; display: flex; align-items: center; font-size: 60px; line-height: 1; text-transform: uppercase; overflow: hidden; }
+  /* team name: both sides the same size (the longer name sets it), long names on two lines */
+  .tname { top: 18px; width: 250px; height: 102px; display: flex; align-items: flex-end; font-size: 60px; line-height: 1; text-transform: uppercase; overflow: hidden; }
   .tname.right { justify-content: flex-end; }
   .tname span { white-space: nowrap; }
   .tname.wrap span { white-space: normal; }
-  /* series score (the +/- buttons on the admin Live page), next to the event logo; the team ahead in blue */
-  .score {
-    width: 64px; height: 64px; top: 68px; display: grid; place-items: center; color: #fff;
-    font: 400 48px/1 "Anton", "Oswald", sans-serif; background: #0b1322; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 6px 14px rgba(0, 0, 0, .35);
-  }
-  .score.lead { color: var(--blue); }
-  .score:empty { visibility: hidden; }
+  /* series pips under the name: one bar per win needed (Bo3 -> 2), filled blue from the outer edge as the
+     team wins (the +/- buttons on the admin Live page), like the draft page */
+  .pips { top: 132px; width: 250px; height: 14px; display: flex; gap: 5px; justify-content: flex-end; }
+  .pips.side-2 { flex-direction: row-reverse; }
+  .pip { width: 42px; height: 14px; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); transition: background .4s; }
+  .pip.won { background: var(--blue); }
   .event-logo { left: 823px; top: -22px; width: 274px; height: 274px; object-fit: contain; opacity: 0; transition: opacity .4s; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); }
   .event-logo.loaded { opacity: 1; }
 
@@ -175,8 +174,8 @@ for (const side of [1, 2]) {
   // DEFEAT / VICTORY, team logo, team name (the name hugs the middle)
   ui[side].result = el("result band-item", 44, 50, 360, side); // between the screen edge and the team logo
   ui[side].logo = el("tlogo band-item", 398, 37, 134, side, '<img alt=""><div class="badge"></div>');
-  ui[side].name = el(`tname band-item ${side === 1 ? "right" : ""}`, 545, 40, 192, side);
-  ui[side].score = el("score band-item", 749, 68, 64, side); // between the name and the event logo
+  ui[side].name = el(`tname band-item ${side === 1 ? "right" : ""}`, 563, 18, 250, side); // sits on the pips
+  ui[side].pips = el("pips band-item", 563, 132, 250, side); // series wins, under the name
 }
 const evLogo = document.createElement("img");
 evLogo.className = "abs event-logo band-item";
@@ -277,7 +276,7 @@ function fitTeamName(e, text, short) {
 let lastKey = "";
 function render(d) {
   const mi0 = d.match_info || {};
-  const key = JSON.stringify([d.battle_id, d.duration, d.teams, mi0.title, mi0.round, mi0.game]);
+  const key = JSON.stringify([d.battle_id, d.duration, d.teams, mi0.title, mi0.round, mi0.game, mi0.bo]);
   if (key === lastKey) return;
   const first = !lastKey;
   lastKey = key;
@@ -295,9 +294,9 @@ function render(d) {
     if (word) { const w = word.offsetWidth; if (w > 320) word.style.transform = `scaleX(${(320 / w).toFixed(3)})`; } // squeeze, keep the height
     u.result.className = u.result.className.replace(/ (win|lose)/g, "") + (anyWin ? (t.is_win ? " win" : " lose") : "");
     u.nameSize = fitTeamName(u.name, t.name || t.short || "", t.short || "");
-    const other = teams.find(x => x.campid !== side) || {};
-    u.score.textContent = teams.length ? String(t.score || 0) : "";
-    u.score.classList.toggle("lead", (t.score || 0) > (other.score || 0));
+    const bo = Number(mi0.bo) || 0, need = bo > 0 ? Math.ceil(bo / 2) : 0;
+    if (u.pips.children.length !== need) u.pips.innerHTML = '<div class="pip"></div>'.repeat(need);
+    [...u.pips.children].forEach((pip, i) => pip.classList.toggle("won", i < (t.score || 0)));
     const lg = u.logo, lgImg = lg.querySelector("img"), logoUrl = localUrl(t.logo);
     lg.querySelector(".badge").textContent = (t.short || t.name || "").slice(0, 3).toUpperCase();
     if (lg.dataset.url !== logoUrl) {
@@ -396,7 +395,7 @@ function demo() {
       tower: campid === 1 ? 3 : 9, turtle: campid === 1 ? 1 : 2, lord: campid === 1 ? 0 : 2, players
     };
   });
-  render({ battle_id: "demo", duration: "19:03", teams, match_info: { title: "FINAL ROUND", round: "Final", game: "3" } });
+  render({ battle_id: "demo", duration: "19:03", teams, match_info: { title: "FINAL ROUND", round: "Final", game: "3", bo: 3 } });
 }
 
 Overlay.fit(stage);
