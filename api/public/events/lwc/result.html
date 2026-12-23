@@ -73,9 +73,10 @@
   /* ---------- player rows (positions are set by the script; side 2 is the mirror) ---------- */
   .hero { width: 108px; height: 108px; overflow: hidden; background: #111a2e; }
   .hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; display: block; }
-  /* items: white square boxes as in the design (the round icons sit inside), so they never read as the round spell */
-  .item { width: 52px; height: 52px; background: #fff; overflow: hidden; }
-  .item:empty { background: rgba(255, 255, 255, .16); } /* empty slot */
+  /* items: round like the game's icons, a thin white ring; an empty slot is a hollow ring.
+     The battle spell stays apart: smaller, with a gold ring */
+  .item { width: 52px; height: 52px; border-radius: 50%; background: #111a2e; overflow: hidden; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+  .item:empty { background: rgba(10, 14, 22, .3); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); } /* empty slot */
   .item img, .spell img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .chip { width: 109px; height: 32px; background: var(--chip); color: var(--navy); display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 21px; }
   .chip .coin { width: 22px; height: 20px; flex: none; color: var(--navy); --m: url("assets/icon-gold.png"); }
