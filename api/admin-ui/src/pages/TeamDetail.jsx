@@ -356,7 +356,7 @@ export default function TeamDetail() {
                 <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3 animate-in fade-in slide-in-from-top-1">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-sm font-medium">Player for <span className={`inline-flex rounded-full border px-2 py-px text-[10px] font-semibold ${LANE_COLORS[selectingLane]}`}>{LANE_LABELS[selectingLane]}</span></p>
-                    <Button variant="ghost" size="icon" className="size-6" onClick={() => setSelectingLane(null)}><X className="size-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="size-6" onClick={() => setSelectingLane(null)} title="Cancel"><X className="size-3.5" /></Button>
                   </div>
                   <div className="grid gap-1.5 sm:grid-cols-3">
                     {sortedPlayers.map(p => {

@@ -25,7 +25,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
             {title && <h2 className="text-lg font-semibold">{title}</h2>}
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} className="-mr-2 -mt-2">
+          <Button variant="ghost" size="icon" onClick={onClose} className="-mr-2 -mt-2" title="Close">
             <X />
           </Button>
         </div>

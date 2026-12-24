@@ -506,7 +506,7 @@ export default function Live() {
                           variant="outline"
                           size="icon"
                           className="size-14"
-                          title="−1"
+                          title="Series score −1"
                           onClick={() => setScore(short, n - 1)}
                         >
                           <Minus className="size-7" />
@@ -518,7 +518,7 @@ export default function Live() {
                           variant="outline"
                           size="icon"
                           className="size-14"
-                          title="+1"
+                          title="Series score +1"
                           onClick={() => setScore(short, n + 1)}
                         >
                           <Plus className="size-7" />

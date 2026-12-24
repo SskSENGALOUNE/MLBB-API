@@ -126,6 +126,7 @@ export default function Teams() {
           <div className="flex flex-col items-center gap-3">
             <button
               type="button"
+              title={logoPreview ? "Change logo" : "Upload logo"}
               onClick={() => fileRef.current?.click()}
               className="flex size-24 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-secondary transition-colors hover:border-primary"
             >

@@ -362,7 +362,7 @@ function ImageField({ label, hint, url, contain, disabled, onPick, onRemove }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
-      <button type="button" disabled={disabled} onClick={() => { input.current.value = ""; input.current.click(); }}
+      <button type="button" disabled={disabled} title={url ? `Change ${label}` : `Upload ${label}`} onClick={() => { input.current.value = ""; input.current.click(); }}
         className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-md border border-dashed border-input bg-secondary/40 enabled:hover:border-primary/60">
         {url ? <img src={localUrl(url)} alt="" className={cn("size-full", contain ? "object-contain p-2" : "object-cover")} />
           : <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground"><Upload className="size-4" /> Upload</span>}

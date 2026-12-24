@@ -151,7 +151,7 @@ export function Layout({ children }) {
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-border px-4 py-3 md:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+          <Button variant="ghost" size="icon" onClick={() => setOpen(true)} title="Menu">
             <Menu />
           </Button>
           <span className="font-semibold">{NAV.find((n) => n.to === location.pathname)?.label || "Admin"}</span>
