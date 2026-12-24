@@ -5,7 +5,7 @@ import { api, readFileAsDataUrl } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -291,6 +291,7 @@ export default function TeamDetail() {
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="icon" onClick={() => { setEditForm({ name: team.name, short: team.short, category: team.category || "" }); setEditOpen(true); }} title="Edit team"><Pencil className="size-4" /></Button>
+              {team.logo && <a href={`/api/registry/teams/${teamId}/logo.png`} download className={buttonVariants({ variant: "outline", size: "icon" })} title="Download logo"><Download className="size-4" /></a>}
               {team.logo && <Button variant="outline" size="icon" onClick={removeLogo} title="Remove logo"><ImageOff className="size-4" /></Button>}
               <Button variant="outline" size="icon" onClick={() => setConfirmDeleteTeam(true)} title="Delete team" className="hover:border-destructive hover:text-destructive"><Trash2 className="size-4" /></Button>
             </div>
@@ -303,6 +304,7 @@ export default function TeamDetail() {
           footer={<>
             <Button variant="outline" className="mr-auto text-destructive hover:text-destructive" onClick={() => { setViewLogo(false); removeLogo(); }}><ImageOff className="size-4" /> Remove</Button>
             <Button variant="outline" onClick={() => setViewLogo(false)}>Close</Button>
+            <a href={`/api/registry/teams/${teamId}/logo.png`} download className={buttonVariants({ variant: "outline" })}><Download className="size-4" /> Download</a>
             <Button onClick={() => { setViewLogo(false); chooseLogo(); }}><Upload className="size-4" /> Upload new logo</Button>
           </>}>
           {team.logo && (

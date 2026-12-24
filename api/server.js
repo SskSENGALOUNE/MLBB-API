@@ -19,7 +19,7 @@ try {
   if (err.code !== "ENOENT") throw err;
 }
 
-const { buildXlsx, readXlsx } = require("./xlsx");
+const { buildXlsx, readXlsx, zip } = require("./xlsx");
 const { mountEvents, listEvents } = require("./events");
 const { renderEndpoints } = require("./src/endpoints");
 const store = require("./db"); // SQLite: users, registered teams and players (after .env, which may set DB_FILE)
@@ -1084,6 +1084,49 @@ app.delete("/api/registry/teams/:id/logo", (req, res) => {
   if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
   fs.rmSync(teamLogoPath(team.id), { force: true });
   res.json({ id: team.id, logo: getTeamLogo(team) });
+});
+
+// Team logo downloads from the admin: one team's PNG, or every logo in one ZIP (named by short name).
+// The file the overlays use: team-<id>.png, else an old <short>.png
+function teamLogoFile(team) {
+  for (const file of [`team-${team.id}.png`, `${team.short}.png`]) {
+    const full = path.join(TEAM_DIR, file);
+    if (fs.existsSync(full)) return full;
+  }
+  return null;
+}
+const logoFileName = (team, taken) => {
+  const base = String(team.short || team.name || `team-${team.id}`).replace(/[\\/:*?"<>|\x00-\x1f]+/g, "_").trim() || `team-${team.id}`;
+  let name = `${base}.png`;
+  for (let n = 2; taken && taken.has(name.toLowerCase()); n++) name = `${base}-${n}.png`;
+  taken?.add(name.toLowerCase());
+  return name;
+};
+const attachment = name => `attachment; filename="${name.replace(/[^\x20-\x7e]|"/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+
+app.get("/api/registry/teams/:id/logo.png", (req, res) => {
+  const team = store.teams.get(Number(req.params.id));
+  if (!team) return res.status(404).json({ error: "ไม่พบทีม" });
+  const file = teamLogoFile(team);
+  if (!file) return res.status(404).json({ error: "ทีมนี้ยังไม่มีโลโก้" });
+  res.setHeader("Content-Type", "image/png");
+  res.setHeader("Content-Disposition", attachment(logoFileName(team)));
+  res.send(fs.readFileSync(file));
+});
+
+// ?category=men | women | none (no division) narrows it like the filter on the Teams page
+app.get("/api/registry/teams/logos.zip", (req, res) => {
+  const cat = String(req.query.category || "all");
+  const taken = new Set();
+  const files = store.teams.list()
+    .filter(t => cat === "all" || (cat === "none" ? !t.category : t.category === cat))
+    .map(t => ({ t, file: teamLogoFile(t) }))
+    .filter(x => x.file)
+    .map(({ t, file }) => ({ name: logoFileName(t, taken), data: fs.readFileSync(file) }));
+  if (!files.length) return res.status(404).json({ error: "ยังไม่มีโลโก้ทีม" });
+  res.setHeader("Content-Type", "application/zip");
+  res.setHeader("Content-Disposition", attachment(cat === "all" ? "team-logos.zip" : `team-logos-${cat}.zip`));
+  res.send(zip(files));
 });
 
 // Per-tournament logo upload (images/logo/tournament-<id>.png), shown on the draft & end-match overlays

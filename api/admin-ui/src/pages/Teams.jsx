@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, ChevronRight, ImageOff, Upload, Search, X } from "lucide-react";
+import { Plus, ChevronRight, ImageOff, Upload, Search, X, Download } from "lucide-react";
 import { CopyId } from "@/components/CopyId";
 import { api } from "@/lib/api";
 import { localUrl, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +99,16 @@ export default function Teams() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Teams" actions={<Button onClick={openModal}><Plus className="size-4" /> Add team</Button>} />
+      <PageHeader title="Teams" actions={<div className="flex flex-wrap gap-2">
+        {/* every team logo in one ZIP (named by short name), following the All / Men / Women filter below */}
+        {registry.teams.some((t) => t.logo) && (
+          <a href={`/api/registry/teams/logos.zip${filter === "all" ? "" : `?category=${filter}`}`} download
+            className={buttonVariants({ variant: "outline" })} title="Download the logos of the teams in this list as one ZIP">
+            <Download className="size-4" /> Download logos
+          </a>
+        )}
+        <Button onClick={openModal}><Plus className="size-4" /> Add team</Button>
+      </div>} />
 
       <Dialog
         open={open}
