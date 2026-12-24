@@ -117,7 +117,9 @@ function buildTeam(campid, apiName, apiShort, roleids = []) {
   if (custom.name || custom.short) {
     const registered = custom.short ? store.teams.byShort(custom.short) : null;
     return {
-      name: custom.name || registered?.name || apiName || `Camp ${campid}`,
+      // the registry's name first: the Live page saves a copy of the name when a side is picked, and a
+      // team renamed on the Teams page afterwards must show its new name without picking it again
+      name: registered?.name || custom.name || apiName || `Camp ${campid}`,
       short: custom.short || apiShort || "",
       logo: getTeamLogo(registered || custom.short),
       source: "manual"
