@@ -210,6 +210,16 @@ const STATS_SCHEMA = `
     battle_id  TEXT PRIMARY KEY,
     deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  -- Each team's total gold through a game, for the gold graph: one row every 15 s of game time,
+  -- written while the game is live (before it is in games, so no foreign key). gold_1 = left (camp 1).
+  CREATE TABLE IF NOT EXISTS gold_timeline (
+    battle_id TEXT    NOT NULL,
+    game_sec  INTEGER NOT NULL,
+    gold_1    INTEGER NOT NULL,
+    gold_2    INTEGER NOT NULL,
+    PRIMARY KEY (battle_id, game_sec)
+  );
 `;
 
 // v1 kept everything per player row (tournament_id, team_short, round_name ... repeated 10x per game)
