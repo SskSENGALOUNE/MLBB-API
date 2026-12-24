@@ -291,7 +291,6 @@ export default function TeamDetail() {
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="icon" onClick={() => { setEditForm({ name: team.name, short: team.short, category: team.category || "" }); setEditOpen(true); }} title="Edit team"><Pencil className="size-4" /></Button>
-              {team.logo && <a href={`/api/registry/teams/${teamId}/logo.png`} download className={buttonVariants({ variant: "outline", size: "icon" })} title="Download logo"><Download className="size-4" /></a>}
               {team.logo && <Button variant="outline" size="icon" onClick={removeLogo} title="Remove logo"><ImageOff className="size-4" /></Button>}
               <Button variant="outline" size="icon" onClick={() => setConfirmDeleteTeam(true)} title="Delete team" className="hover:border-destructive hover:text-destructive"><Trash2 className="size-4" /></Button>
             </div>
@@ -299,11 +298,10 @@ export default function TeamDetail() {
         </div>
         <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onLogo} />
         <ImageChangeDialog pic={pic} />
-        <Dialog open={viewLogo} onClose={() => setViewLogo(false)} title={`${team.short || team.name} logo`} className="max-w-md"
+        <Dialog open={viewLogo} onClose={() => setViewLogo(false)} title={`${team.short || team.name} logo`} className="max-w-lg"
           description="The logo as the overlays use it. Upload a new one to see it next to this one before saving."
           footer={<>
             <Button variant="outline" className="mr-auto text-destructive hover:text-destructive" onClick={() => { setViewLogo(false); removeLogo(); }}><ImageOff className="size-4" /> Remove</Button>
-            <Button variant="outline" onClick={() => setViewLogo(false)}>Close</Button>
             <a href={`/api/registry/teams/${teamId}/logo.png`} download className={buttonVariants({ variant: "outline" })}><Download className="size-4" /> Download</a>
             <Button onClick={() => { setViewLogo(false); chooseLogo(); }}><Upload className="size-4" /> Upload new logo</Button>
           </>}>
